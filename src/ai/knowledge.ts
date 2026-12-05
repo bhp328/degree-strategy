@@ -52,7 +52,7 @@ export function resolveProgram(student: AcademicProfile['student']): Program | u
   const isBS = /\bBS\b|BACHELOR OF SCIENCE/.test(text)
   const isBFA = /\bBFA\b|FINE ARTS/.test(text)
   const pick = (ids: string[]): Program | undefined => PROGRAMS.find((p) => ids.includes(p.id))
-  if (/COMPUTATIONAL AND DATA|\bCDS\b/.test(text)) return pick(['cds-bs'])
+  if (/COMPUTATIONAL\s*(?:AND|&)\s*DATA|\bCDS\b/.test(text)) return pick(['cds-bs'])
   if (/ECONOMICS/.test(text)) return isBA ? pick(['econ-ba']) : isBS ? pick(['econ-bs']) : undefined
   if (/GLOBAL AFFAIRS|\bGLOA\b/.test(text)) return pick(['gloa-ba'])
   if (/CONFLICT/.test(text)) return isBA ? pick(['conf-ba']) : pick(['conf-bs'])

@@ -223,6 +223,7 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
   if (hasAudit) {
     const near: { b: RequirementBlock; left: string }[] = []
     for (const b of open) {
+      if (b.status === 'in_progress') continue
       const opts2 = b.stillNeeded.options.filter((o) => o.mode === 'atLeast')
       const courseNeeds = opts2.filter((o) => o.unit === 'courses')
       const credNeeds = opts2.filter((o) => o.unit === 'credits')

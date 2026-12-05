@@ -309,3 +309,10 @@ details > .rowbtn::-webkit-details-marker { display: none; }
   .rowbtn { grid-template-columns: 88px 16px minmax(0, 1fr) 14px; }
   .hero-strip { --sq: 18px; }
 }
+
+.edit-hint { display: flex; gap: 4px; align-items: center; color: var(--accent-text); font-size: 12px; white-space: nowrap; }
+.rowbtn { grid-template-columns: 112px 20px minmax(0,1fr) 52px 82px; }
+.choose-hint { font-size: 12px; color: var(--accent-text); }
+.understanding { padding: 12px 0; margin-bottom: 12px; color: var(--text-2); max-width: 760px; }
+.edit-guide { color: var(--text-2); font-size: 13px; margin: 8px 0; }
+@media(max-width:760px) { .rowbtn { grid-template-columns: 82px 16px minmax(0,1fr) 60px; } .edit-hint { flex-wrap: wrap; } }

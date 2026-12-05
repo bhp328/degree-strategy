@@ -131,40 +131,25 @@ interface Need {
   satisfies: string[]
 }
 
-function collectNeeds(profile: AcademicProfile, lang: 'ko' | 'en'): Need[] {
+function collectNeeds(profile: AcademicProfile): Need[] {
   const held = new Set<string>()
   for (const a of profile.attempts) if (a.status !== 'completed' || isPassingGrade(a.grade)) held.add(a.code)
   const needs: Need[] = []
   const picked = new Set<string>()
-  let freeUpper = 0
-  let freeLower = 0
-  const freeLabel = lang === 'ko' ? '선택 과목' : 'Elective'
   const walk = (blocks: readonly RequirementBlock[]): void => {
     for (const b of blocks) {
-      const openChildren = b.children.filter((c) => c.status !== 'complete')
-      if (openChildren.length > 0) {
-        walk(openChildren)
-        continue
-      }
       if (b.status === 'complete') continue
-      for (const o of b.stillNeeded.options) {
-        if (o.mode !== 'atLeast') continue
-        const wantCredits = o.unit === 'credits' ? o.quantity : o.quantity * 3
-        const free = o.codes.filter((c) => !held.has(c) && !picked.has(c))
-        if (o.codes.length > 0) {
-          const nCourses = Math.max(1, o.unit === 'credits' ? Math.ceil(o.quantity / 3) : o.quantity)
-          for (const c of free.slice(0, nCourses)) {
-            picked.add(c)
-            needs.push({ code: c, credits: 3, why: b.title, satisfies: [b.title] })
-          }
-        } else if (o.patterns.length > 0 || o.attributes.length > 0) {
-          const upper = o.patterns.some((p) => /[34](?:XX|~|--)/i.test(p)) || o.attributes.some((a) => /upper/i.test(a))
-          for (let k = 0; k < Math.ceil(wantCredits / 3); k++) {
-            const n = upper ? 300 + freeUpper++ : 100 + freeLower++
-            needs.push({ code: `FREE ${n}`, credits: 3, why: `${freeLabel} · ${b.title}`, satisfies: [b.title] })
-          }
-        }
-      }
+      if (b.children.length) { walk(b.children); continue }
+      // Automatic choices among alternative tracks and cumulative audit rules are unsafe.
+      const options = b.stillNeeded.options
+      if (options.length !== 1) continue
+      const o = options[0]
+      if (!o || o.mode !== 'atLeast' || o.codes.length !== 1 || o.unit !== 'courses' || o.quantity !== 1) continue
+      const code = o.codes[0]
+      if (!code || held.has(code) || picked.has(code)) continue
+      picked.add(code)
+      const credits = code === 'CDS 151' || code === 'CDS 102' ? 1 : 3
+      needs.push({ code, credits, why: b.title, satisfies: [b.title] })
     }
   }
   walk(profile.requirements)
@@ -172,7 +157,7 @@ function collectNeeds(profile: AcademicProfile, lang: 'ko' | 'en'): Need[] {
 }
 
 export function baselinePlan(profile: AcademicProfile, prereqs: PrereqMap, lang: 'ko' | 'en'): Strategy {
-  const needs = collectNeeds(profile, lang)
+  const needs = collectNeeds(profile)
   const sum = creditSummary(profile.attempts)
   let freeUpper = needs.filter((n) => isPlaceholder(n.code) && courseNumber(n.code) >= 300).length
   let freeLower = needs.filter((n) => isPlaceholder(n.code) && courseNumber(n.code) < 300).length
@@ -183,8 +168,8 @@ export function baselinePlan(profile: AcademicProfile, prereqs: PrereqMap, lang:
   }
   let total = needs.reduce((s, n) => s + n.credits, 0)
   while (total < sum.creditsRemaining) {
-    needs.push({ code: `FREE ${100 + freeLower++}`, credits: 3, why: freeLabel, satisfies: [] })
-    total += 3
+    needs.push({ code: `FREE ${100 + freeLower++}`, credits: Math.min(3, sum.creditsRemaining - total), why: freeLabel, satisfies: [] })
+    total += Math.min(3, sum.creditsRemaining - total)
   }
   // lower-division and real courses first; placeholders last
   needs.sort((a, b) => Number(isPlaceholder(a.code)) - Number(isPlaceholder(b.code)) || courseNumber(a.code) - courseNumber(b.code))
@@ -226,8 +211,8 @@ export function baselinePlan(profile: AcademicProfile, prereqs: PrereqMap, lang:
   const semesters: Semester[] = plan.filter((p) => p.courses.length > 0).map((p) => ({ term: p.term, kind: 'study', courses: p.courses }))
   return {
     id: 'baseline',
-    name: lang === 'ko' ? '기본 계획' : 'Baseline plan',
-    thesis: lang === 'ko' ? '남은 요건을 휴학 없이 학기당 15학점으로 채운 계획' : 'Remaining requirements, 15 credits a term, no breaks',
+    name: lang === 'ko' ? '학점 배분 초안' : 'Baseline plan',
+    thesis: lang === 'ko' ? '학점 총량만 배분한 편집 초안 · 요건 선택과 휴학 일정은 아직 반영하지 않았어요' : 'Remaining requirements, 15 credits a term, no breaks',
     semesters,
     pros: [],
     cons: [],

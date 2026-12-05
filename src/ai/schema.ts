@@ -201,19 +201,19 @@ export const ContextPayloadSchema = z.object({
   completed: list(150, 40),
   inProgress: list(30, 40),
   transfer: list(60, 40),
-  remaining: list(60, 260),
+  remaining: list(80, 1800),
   satisfied: list(40, 100),
   chains: list(32, 180),
   exceptions: list(10, 160),
   notes: list(10, 160),
   codeFindings: list(12, 200),
-  policyIds: list(14, 60),
+  policyIds: list(60, 60),
   /** Max characters of each policy rule rendered into the prompt (the client lowers it to fit the budget). */
   ruleChars: z.number().int().min(80).max(600).optional(),
 })
 export type ContextPayload = z.infer<typeof ContextPayloadSchema>
 
-const goalField = short(1500).min(1)
+const goalField = short(6000).min(1)
 const lang = short(8).optional()
 
 export const AnalyzeRequestSchema = z.object({

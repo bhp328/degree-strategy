@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { buildAnalyzeRequest } from '../../ai/context'
 import { useStore } from '../store'
 import { TopBar } from './Chrome'
 import { FindingList } from './Findings'
@@ -47,7 +48,7 @@ export function GoalStep() {
           className="goal-text"
           rows={5}
           value={text}
-          maxLength={1500}
+          maxLength={6000}
           disabled={running}
           placeholder={t('goal.placeholder')}
           aria-label={t('goal.title')}
@@ -58,6 +59,12 @@ export function GoalStep() {
           }}
         />
         {empty ? <p className="field-err" role="alert">{t('goal.empty')}</p> : null}
+        <p className="edit-guide">{s.lang === 'ko' ? '휴학 시작·복학 학기, Fairfax 희망 학기, 확정 등록·대기 과목, 아직 모르는 성적을 함께 적어 주세요. PDF에는 다음 수강신청 상태와 개인 일정이 없을 수 있어요.' : 'Include leave and return terms, Fairfax plans, registered or waitlisted courses, and pending grades.'}</p>
+        {s.profile ? <details className="context-preview"><summary>{s.lang === 'ko' ? 'AI가 참고할 내 정보 확인' : 'Review the context sent to AI'}</summary>
+          <p>{s.profile.student.majors.join(' · ')} · {s.profile.student.catalogYear}</p>
+          <p>{s.lang === 'ko' ? '과목·성적, 잔여 요건, 선수과목, Mason Korea 정책을 전달합니다. 개인 메모 파일은 자동으로 읽지 않아요.' : 'Courses, remaining requirements, prerequisites and Mason Korea policies are included.'}</p>
+          <ul>{buildAnalyzeRequest(s.profile, text || '학업 계획', {lang:s.lang}).context.remaining.map((line,i)=><li key={i}>{line}</li>)}</ul>
+        </details> : null}
         <div className="chips" role="group" aria-label={t('goal.chips')}>
           {EXAMPLES.map((k) => (
             <button key={k} type="button" className="chip" disabled={running} onClick={() => setText(t(`ex.${k}.full` as 'ex.next.full'))}>

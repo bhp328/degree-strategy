@@ -27,7 +27,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
               {term.kind !== 'leave' && term.courses.length > 3 ? <em> {t('ws.codesMore', { n: term.courses.length - 3 })}</em> : null}
             </span>
             <span className="cr num">{term.kind === 'leave' ? 0 : term.courses.reduce((n, c) => n + c.credits, 0)} <small>{t('ws.credits')}</small></span>
-            <IconChev />
+            <span className="edit-hint">{s.lang === 'ko' ? '계획 수정' : 'Edit plan'}<IconChev /></span>
           </summary>
           <TermEditor strategy={strategy} term={term} />
           {(evaluation?.issuesByTerm.get(term.term) ?? []).map((issue, i) => (

@@ -10,6 +10,7 @@ test('an old transcript does not make a past term the plan start', () => {
 })
 
 test.each([
+  ['BS Computational&Data Sciences', 'cds-bs'],
   ['Business BS', 'business-bs'],
   ['Computer Game Design BFA', 'game-bfa'],
   ['Computational and Data Sciences BS', 'cds-bs'],

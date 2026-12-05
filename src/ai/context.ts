@@ -34,13 +34,8 @@ export function compactCourse(a: Pick<CourseAttempt, 'code' | 'grade' | 'term' |
 /* ---------- requirement lines ---------- */
 
 function describeNeed(o: StillNeededOption): string {
-  const what =
-    o.codes.length > 0
-      ? o.codes.length > 10
-        ? `${o.codes.slice(0, 10).join('|')}|+${o.codes.length - 10}`
-        : o.codes.join('|')
-      : ''
-  const pats = [...o.patterns, ...o.attributes].slice(0, 4).join(', ')
+  const what = o.codes.join('|')
+  const pats = [...o.patterns, ...o.attributes].join(', ')
   const unit = o.unit === 'courses' ? 'crs' : 'cr'
   return `${o.mode === 'atMost' ? 'max' : 'min'} ${o.quantity} ${unit} of ${[what, pats].filter(Boolean).join(' + ') || '?'}`
 }
@@ -57,12 +52,12 @@ function remainingLines(profile: AcademicProfile): { remaining: string[]; satisf
         satisfied.push(here.at(-1) ?? title)
         continue
       }
-      const needs = b.stillNeeded.options.filter((o) => o.mode === 'atLeast').map(describeNeed)
+      const needs = b.stillNeeded.options.map(describeNeed)
       const taking = b.courses.filter((c) => c.state === 'in_progress' || c.state === 'registered' || c.state === 'planned').map((c) => `${c.code}(${c.state === 'planned' ? 'planned' : 'now'})`)
       const cr = b.creditsRequired ? ` ${b.creditsApplied ?? 0}/${b.creditsRequired}cr` : ''
       if (needs.length > 0 || b.children.length === 0) {
-        const line = `${here.slice(-2).join(' > ')} [${b.status}${cr}]${needs.length ? `: ${needs.slice(0, 5).join('; ')}` : ''}${taking.length ? ` | taking ${taking.slice(0, 8).join(',')}` : ''}`
-        remaining.push(line.length > 250 ? `${line.slice(0, 249)}…` : line)
+        const line = `${here.slice(-2).join(' > ')} [${b.status}${cr}]${needs.length ? `: ${needs.join('; ')}` : ''}${taking.length ? ` | taking ${taking.slice(0, 8).join(',')}` : ''}`
+        remaining.push(line)
       }
       walk(b.children, here)
     }
@@ -158,13 +153,13 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
     completed: completed.slice(-150).map(compactCourse),
     inProgress: inProg.slice(0, 30).map(compactCourse),
     transfer: transfer.slice(0, 60).map(compactCourse),
-    remaining: remaining.slice(0, 60),
+    remaining: remaining.slice(0, 80),
     satisfied: satisfied.slice(0, 40),
     chains: chains.map((c) => (c.length > 180 ? `${c.slice(0, 179)}…` : c)),
     exceptions: profile.exceptions.slice(0, 10).map((e) => clean(e, profile, 160)),
     notes: notes.filter(Boolean).slice(0, 10),
     codeFindings,
-    policyIds: selectPolicyIds(goal, program?.id).slice(0, 14),
+    policyIds: selectPolicyIds(goal, program?.id),
   }
   return fitBudget(payload, opts.budgetTokens ?? CONTEXT_TOKEN_BUDGET)
 }
@@ -173,22 +168,11 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
 export function fitBudget(payload: ContextPayload, budget: number): ContextPayload {
   const p: ContextPayload = { ...payload, ruleChars: payload.ruleChars ?? 420 }
   const fits = (): boolean => estimateTokens(renderContext(p)) <= budget
+  // Academic constraints must survive token reduction. Compress wording before dropping evidence.
   const steps: (() => void)[] = [
     () => (p.ruleChars = 300),
-    () => (p.completed = p.completed.slice(-100)),
-    () => (p.chains = p.chains.slice(0, 16)),
     () => (p.ruleChars = 220),
-    () => (p.policyIds = p.policyIds.slice(0, 8)),
-    () => (p.remaining = p.remaining.slice(0, 36)),
-    () => (p.completed = p.completed.slice(-60)),
     () => (p.ruleChars = 150),
-    () => (p.policyIds = p.policyIds.slice(0, 5)),
-    () => (p.chains = p.chains.slice(0, 8)),
-    () => (p.remaining = p.remaining.slice(0, 22)),
-    () => (p.codeFindings = p.codeFindings.slice(0, 3)),
-    () => (p.satisfied = p.satisfied.slice(0, 12)),
-    () => (p.completed = p.completed.slice(-40)),
-    () => (p.policyIds = p.policyIds.slice(0, 4)),
   ]
   for (const step of steps) {
     if (fits()) break
@@ -231,7 +215,7 @@ export function buildAnalyzeRequest(profile: AcademicProfile, goal: string, opts
     .replace(controlCharsRe(), ' ')
     .replace(/[ \t]+/g, ' ')
     .trim()
-    .slice(0, 1500)
+    .slice(0, 6000)
   return {
     goal: cleanGoal || '(no goal given)',
     lang: opts.lang ?? (/[가-힯]/.test(cleanGoal) ? 'ko' : 'en'),

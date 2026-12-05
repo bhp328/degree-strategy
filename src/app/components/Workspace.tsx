@@ -47,6 +47,7 @@ export function Workspace() {
         onRetry={s.error.scope === 'analyze' && s.goal && !s.busy ? () => void s.runAnalyze(s.goal) : undefined}
         retryLabel={t('err.retry')} onClose={s.dismissError} closeLabel={t('err.dismiss')} /> : null}
       <header className="top">
+        {s.analysis?.understanding ? <p className="understanding">{s.analysis.understanding}</p> : null}
         <h1 className="h1" aria-live="polite">{headline}</h1>
         {rec && s.analysis?.recommendWhy ? <details className="recommend"><summary>{t('ws.recommended')} · {rec.name}</summary><p>{s.analysis.recommendWhy}</p></details> : null}
         <p className="validation-note">{t('ws.validated')}</p>
@@ -70,6 +71,7 @@ export function Workspace() {
               {strategy.thesis ? <p>{strategy.thesis}</p> : null}
               <ul>{[...strategy.pros, ...strategy.cons, ...strategy.risks].map((claim, i) => <li key={i}>{claim.text} <Source basis={claim.basis} t={t} /></li>)}</ul>
             </details> : null}
+            <p className="edit-guide">{s.lang === 'ko' ? '위에서 전략을 선택하고, 아래 학기를 눌러 과목을 수정하세요.' : 'Choose a strategy above, then open a term below to edit courses.'}</p>
             <TermPlan key={strategy.id} strategy={strategy} />
             <button className="btn sm" disabled={!!s.busy} onClick={() => s.edit(strategy.id, (plan) => addNextSemester(plan, startTermFor(profile)), t('ws.addTerm'))}>{t('ws.addTerm')}</button>
           </section>

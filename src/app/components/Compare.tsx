@@ -80,6 +80,7 @@ export function Compare({
               <span className="c-name">{nameOf(s)}</span>
               {rec ? <span className="rec">{t('ws.recommended')}</span> : sel ? <span className="sel">{t('ws.selected')}</span> : null}
             </span>
+            <span className="choose-hint">{sel ? t('ws.selected') : t('ws.pick')}</span>
             <span className="c-grad">
               <b className="num">
                 {grad ? (
