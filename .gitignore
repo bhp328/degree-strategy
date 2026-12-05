@@ -26,3 +26,12 @@ dist-ssr
 # Keep local academic inputs and environment settings out of Git.
 *.pdf
 .env*
+
+# Private local test material and secrets
+private/
+.dev.vars
+.wrangler/
+*.dev.vars
+
+# AI eval outputs (synthetic cases only, but keep them out of Git)
+eval/out/

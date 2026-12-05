@@ -1,0 +1,8 @@
+# Copy to .dev.vars (git-ignored) for `npm run dev:worker`. Never commit real keys.
+# Use a PAID-project Gemini key for real student data; a free-tier key only with synthetic data.
+GEMINI_API_KEY=
+GROQ_API_KEY=
+# Leave TURNSTILE_SECRET unset locally (verification is skipped when empty or on localhost).
+# TURNSTILE_SECRET=
+# Optional overrides:
+# PROVIDER_ORDER=gemini,workers-ai,groq

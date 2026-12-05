@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Degree Strategy · 05 갈림길 캔버스</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --ink:#171C2C; --ink2:#444B62; --mute:#6A7189; --line:#E2E5EE; --line2:#CBD0DF;
+  --bg:#E9ECF4; --canvas:#F6F7FB; --white:#fff;
+  --A:#2F6FE4; --A-bg:#E7EFFD; --A-ink:#1B4DB0; --A-on:#fff;
+  --B:#FF7A1A; --B-bg:#FFEBD6; --B-ink:#9C4208; --B-on:#171C2C;
+  --C:#0B8F77; --C-bg:#D9F3EC; --C-ink:#0A6B5B; --C-on:#fff;
+  --warn:#C9301A; --sun:#FFF7DD;
+  --f:'Pretendard Variable',Pretendard,system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;
+  --fd:'Bricolage Grotesque','Pretendard Variable',Pretendard,system-ui,sans-serif;
+  --dots:radial-gradient(circle at 1px 1px,#C9CFE0 1.1px,transparent 1.4px);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--f);color:var(--ink);background:var(--bg);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2.5px solid var(--ink);outline-offset:2px;border-radius:6px}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.fill{fill:currentColor;stroke:none}
+.lane-A{--lc:var(--A);--lc-bg:var(--A-bg);--lc-ink:var(--A-ink);--lc-on:var(--A-on)}
+.lane-B{--lc:var(--B);--lc-bg:var(--B-bg);--lc-ink:var(--B-ink);--lc-on:var(--B-on)}
+.lane-C{--lc:var(--C);--lc-bg:var(--C-bg);--lc-ink:var(--C-ink);--lc-on:var(--C-on)}
+
+/* ---------- 쇼케이스 페이지 ---------- */
+.intro{max-width:1520px;margin:0 auto;padding:44px 40px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:48px;align-items:end}
+.intro h1{font:800 44px/1.05 var(--fd);letter-spacing:-.035em}
+.intro h1 small{display:block;font:600 14px var(--f);color:var(--mute);letter-spacing:0;margin-bottom:10px}
+.refs{display:grid;gap:10px;font-size:13.5px}
+.refs p{display:grid;grid-template-columns:150px 1fr;gap:12px;padding-top:10px;border-top:1px solid var(--line2)}
+.refs b{font-weight:700}
+.refs span{color:var(--ink2)}
+.sec{max-width:1520px;margin:0 auto;padding:30px 0 0}
+.sec-label{padding:0 40px 12px;display:flex;align-items:baseline;gap:10px;font-weight:700;font-size:15px}
+.sec-label i{font:700 13px var(--fd);font-style:normal;background:var(--ink);color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
+.sec-label span{font-weight:500;color:var(--mute);font-size:13px}
+.scrollx{overflow-x:auto;padding:0 40px 24px}
+.frame{width:1440px;background:var(--canvas);border-radius:18px;box-shadow:0 0 0 1px var(--line2),0 40px 80px -40px rgba(23,28,44,.4);overflow:hidden;position:relative}
+
+/* ---------- 공통 조각 ---------- */
+.logo{display:flex;align-items:center;gap:9px;font:800 17px var(--fd);letter-spacing:-.03em}
+.logo svg{width:26px;height:26px}
+.src{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 7px 0 5px;border-radius:10px;font:600 10.5px/1 var(--f);white-space:nowrap;letter-spacing:0}
+.src .ic{width:11px;height:11px;stroke-width:2.2}
+.src.official{background:var(--ink);color:#fff}
+.src.audit{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.3px var(--ink)}
+.src.assume{background:transparent;color:var(--ink2);box-shadow:none;border:1.3px dashed #7C84A0}
+.src.ai{background:#FFEFB8;color:#6B4A00}
+.src.advisor{background:#FFDCD4;color:#97200E}
+.tagrow{display:flex;flex-wrap:wrap;gap:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:12px;font-weight:700;font-size:15px}
+.btn.primary{background:var(--B);color:var(--ink);box-shadow:0 2px 0 #C95A06,0 10px 20px -8px rgba(255,122,26,.6);transition:transform .12s}
+.btn.primary:hover{transform:translateY(-1px)}
+.btn.ghost{background:#fff;box-shadow:inset 0 0 0 1.3px var(--line2)}
+
+/* ---------- 칩 (과목) ---------- */
+.chip{position:relative;display:flex;align-items:center;gap:5px;width:100%;height:22px;padding:0 6px 0 4px;border-radius:7px;background:#fff;border:1px solid color-mix(in srgb,var(--lc) 38%,#fff);box-shadow:0 1px 0 rgba(23,28,44,.07);font:600 11.5px/1 var(--fd);letter-spacing:0;color:var(--ink);cursor:grab;text-align:left;user-select:none;-webkit-user-select:none;touch-action:pan-y;transition:box-shadow .12s,transform .12s,border-color .12s}
+.chip:hover{border-color:var(--lc);box-shadow:0 3px 8px -3px color-mix(in srgb,var(--lc) 60%,transparent)}
+.chip .grip{width:7px;height:12px;flex:none;background:radial-gradient(circle,var(--lc) 1.1px,transparent 1.4px) 0 0/3.5px 4px;opacity:.5;touch-action:none}
+.chip:hover .grip{opacity:1}
+.chip .cc{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .ci{width:12px;height:12px;stroke-width:2.2;flex:none}
+.chip .ci.warn{color:var(--warn)} .chip .ci.star{color:#B87400;fill:#FFC53D} .chip .ci.flag{color:#97200E}
+.chip.ph{background:transparent;border:1.3px dashed color-mix(in srgb,var(--lc) 55%,#fff);color:var(--ink2);font-family:var(--f);font-weight:500;box-shadow:none}
+.chip.new::after{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--B);box-shadow:0 0 0 2px #fff}
+.chip.lifted{opacity:.35;border-style:dashed}
+.chip.ghost{position:fixed;z-index:200;left:0;top:0;pointer-events:none;box-shadow:0 14px 24px -8px rgba(23,28,44,.45);transform-origin:20% 50%;cursor:grabbing;background:#fff;border-color:var(--lc);height:var(--h,22px)}
+.chip.warnchip{border-color:var(--warn)}
+.chip.pulse{animation:pulse 1.1s ease-out 3}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(201,48,26,.7)}100%{box-shadow:0 0 0 12px rgba(201,48,26,0)}}
+
+/* ---------- 데스크톱 작업공간 ---------- */
+.ws{height:960px;display:grid;grid-template-rows:52px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 360px}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:26px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line);position:relative;z-index:5}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2);padding-left:22px;border-left:1px solid var(--line);height:28px}
+.who b{color:var(--ink);font-weight:700}
+.meter{display:flex;align-items:center;gap:8px;font:600 12px var(--fd)}
+.meter i{display:block;width:92px;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.meter i::after{content:"";position:absolute;inset:0;width:39%;background:var(--ink);border-radius:3px}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mute)}
+.top-r .av{width:28px;height:28px;border-radius:50%;background:var(--B-bg);color:var(--B-ink);display:grid;place-items:center;font-weight:800;font-size:12px}
+.stage{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--canvas) var(--dots);background-size:auto,20px 20px;background-image:var(--dots);background-size:20px 20px;background-position:10px 10px;overflow:hidden}
+.subbar{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px 0 64px}
+.cons{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.cons .ic{width:13px;height:13px}
+.cons b{font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line2);border-radius:14px;padding:3px 10px;font-size:12px}
+.legend{display:flex;align-items:center;gap:6px}
+.tools{position:absolute;left:12px;top:56px;z-index:4;display:flex;flex-direction:column;gap:2px;padding:4px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 8px 18px -10px rgba(23,28,44,.35)}
+.tools button{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--ink2)}
+.tools button:hover{background:var(--canvas)}
+.tools button.on{background:var(--ink);color:#fff}
+.tools hr{border:0;height:1px;background:var(--line);margin:3px 6px}
+.cv-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;position:relative}
+.cv{position:relative;width:max-content;padding:0 16px 0 64px;--c:74px repeat(7,110px) 84px}
+#graph{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;overflow:visible;pointer-events:none}
+.hdr,.lane{display:grid;grid-template-columns:var(--c);column-gap:6px;position:relative}
+.hdr{height:50px;align-items:end;padding-bottom:6px;z-index:1}
+.sh{display:flex;flex-direction:column;line-height:1.1;padding-left:4px}
+.sh b{font:700 15px var(--fd);letter-spacing:-.02em}
+.sh i{font:500 11px var(--fd);font-style:normal;color:var(--mute)}
+.sh.su b{color:#8A5A00}
+.sh.trunk{align-items:center;padding:0;text-align:center}
+.sh.trunk b{font-size:13px}
+.sh.gr{align-items:center;padding:0;text-align:center}
+.sh.gr b{font-size:13px}
+.lane{margin-bottom:6px}
+.lane-head{grid-column:2/9;height:46px;position:relative;z-index:2;pointer-events:none}
+.lh1{display:flex;align-items:center;gap:8px;height:28px}
+.lpill{pointer-events:auto;display:flex;align-items:center;gap:8px;height:28px;padding:0 12px 0 3px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.6px var(--lc);font-weight:700;font-size:13px;white-space:nowrap}
+.lpill .lt{width:22px;height:22px;border-radius:50%;background:var(--lc);color:var(--lc-on);display:grid;place-items:center;font:800 12px var(--fd)}
+.lpill em{font-style:normal;font-size:10.5px;font-weight:800;background:var(--B);color:var(--ink);border-radius:8px;padding:2px 7px;margin-left:2px}
+.grad{pointer-events:auto;display:flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:12px;background:#fff;font-size:12.5px;font-weight:700;box-shadow:0 0 0 1px var(--line)}
+.grad .d{font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px}
+.grad .d.ok{background:var(--C-bg);color:var(--C-ink)}
+.grad .d.late{background:#FFDCD4;color:#97200E}
+.lh2{display:flex;align-items:center;gap:5px;height:18px;margin:0 0 0 4px;font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.lh2 .ic{width:12px;height:12px;color:var(--warn)}
+.cell{position:relative;min-height:168px;padding:6px 5px 6px;background:rgba(255,255,255,.78);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:3px;z-index:1;transition:background .12s,box-shadow .12s,opacity .15s}
+.cell.su{background:rgba(255,249,229,.9);border-color:#F2E4B5}
+.cell.after{opacity:.5;border-style:dashed;background:rgba(255,255,255,.4)}
+.cl{display:flex;justify-content:space-between;align-items:center;height:15px;padding:0 2px;font:600 10.5px var(--fd);color:var(--mute);white-space:nowrap}
+.cl .fx{color:var(--B-ink);font-family:var(--f);font-weight:700;font-size:10.5px}
+.cl .over{color:var(--warn)}
+.chips{display:flex;flex-direction:column;gap:3px}
+.empty{margin:auto;font-size:11px;color:#98A0B8;text-align:center}
+.leave{background:repeating-linear-gradient(135deg,rgba(23,28,44,.05) 0 6px,transparent 6px 12px),#fff;align-items:center;justify-content:center;text-align:center;gap:2px}
+.leave b{font-size:13px}
+.leave span{font-size:11px;color:var(--mute)}
+.cell.drop-ok{background:var(--lc-bg);box-shadow:0 0 0 2px var(--lc)}
+.cell.drop-bad{background:#FFE7E2;box-shadow:0 0 0 2px var(--warn)}
+body.dz-A [data-cell]:not([data-lane="A"]),body.dz-B [data-cell]:not([data-lane="B"]),body.dz-C [data-cell]:not([data-lane="C"]){opacity:.3}
+body.dragging{cursor:grabbing;user-select:none}
+.notes{display:flex;align-items:flex-start;gap:14px;padding:12px 0 18px 4px;position:relative;z-index:1}
+.note{width:216px;min-height:112px;padding:11px 13px 10px;border-radius:3px 3px 16px 3px;font-size:12px;line-height:1.45;box-shadow:0 10px 14px -10px rgba(23,28,44,.45),0 1px 0 rgba(0,0,0,.06);text-align:left;display:block;transition:transform .15s}
+.note:hover{transform:rotate(0) translateY(-2px)!important}
+.note.n1{background:#FFEFA8;transform:rotate(-.8deg)}
+.note.n2{background:#FFD9C7;transform:rotate(.6deg)}
+.note.n3{background:#CDF1DF;transform:rotate(-.4deg)}
+.note h4{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:1.3;font-weight:800;margin-bottom:4px}
+.note h4 .ic{margin-top:1px;width:15px;height:15px}
+.note p{color:#2d3248;margin-bottom:7px}
+.toast{position:absolute;right:16px;bottom:14px;z-index:30;width:300px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px 12px;box-shadow:0 18px 30px -12px rgba(23,28,44,.6);animation:toastin .32s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes toastin{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.toast .th{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;margin-bottom:6px}
+.toast .th .ic{color:var(--B);width:15px;height:15px}
+.toast .x{margin-left:auto;opacity:.6;display:grid;place-items:center;width:22px;height:22px;border-radius:6px}
+.toast .x:hover{opacity:1;background:rgba(255,255,255,.12)}
+.df{display:grid;grid-template-columns:48px 1fr;gap:2px 8px;font-size:12.5px;align-items:baseline}
+.df dt{color:#A7AEC6;font-size:11.5px}
+.df dd{margin:0}
+.df s{color:#A7AEC6;text-decoration-thickness:1px}
+.df .to{color:var(--B);font-weight:800}
+.df .arr{margin:0 5px;color:#A7AEC6}
+.toast .tn{margin-top:7px;font-size:11.5px;color:#C9CEE0;line-height:1.4}
+.toast .undo{margin-top:8px;display:inline-flex;gap:5px;align-items:center;font-size:12px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:8px}
+.toast .undo:hover{background:rgba(255,255,255,.22)}
+.pop{position:fixed;z-index:300;width:250px;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line2),0 20px 36px -14px rgba(23,28,44,.5);font-size:12.5px}
+.pop h5{font:800 15px var(--fd);margin-bottom:2px}
+.pop p{color:var(--ink2);margin:4px 0 8px}
+.pop .meta{color:var(--mute);font-size:11.5px;margin-bottom:6px}
+
+/* ---------- AI 도크 ---------- */
+.dock{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.dock-h{display:flex;align-items:center;gap:9px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
+.dock-h .sp{width:26px;height:26px;border-radius:8px;background:var(--B);color:var(--ink);display:grid;place-items:center}
+.dock-h small{margin-left:auto;font-weight:500;color:var(--mute);font-size:11.5px}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;font-size:13.5px}
+.m{max-width:94%;line-height:1.55}
+.m.u{align-self:flex-end;background:var(--B-bg);color:var(--ink);padding:9px 12px;border-radius:14px 14px 4px 14px}
+.m.ai{align-self:flex-start;display:flex;flex-direction:column;gap:8px}
+.m.ai .bd{padding:0 2px}
+.m.sys{align-self:center;font-size:11.5px;color:var(--mute);background:var(--canvas);border-radius:10px;padding:4px 10px;max-width:100%}
+.m.sys b{color:var(--ink)}
+.dcard{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:#fff}
+.dcard .row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:3px 0}
+.dcard .row+.row{border-top:1px dashed var(--line)}
+.dcard .row span:first-child{color:var(--mute)}
+.dcard s{color:var(--mute)}
+.dcard .to{font-weight:800;color:var(--B-ink)}
+.typing{display:inline-flex;gap:4px;padding:6px 2px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--mute);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{50%{opacity:.25}}
+.composer{padding:10px 14px 14px;border-top:1px solid var(--line)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.quick button{font-size:12px;font-weight:600;padding:5px 10px;border-radius:14px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line2)}
+.quick button:hover{background:var(--B-bg);box-shadow:inset 0 0 0 1px var(--B)}
+.inp{display:flex;align-items:center;gap:8px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line2);padding:5px 5px 5px 14px}
+.inp:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.inp input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14px;background:none;height:34px}
+.inp button{width:34px;height:34px;border-radius:10px;background:var(--B);color:var(--ink);display:grid;place-items:center}
+
+/* ---------- 랜딩 ---------- */
+.l-nav{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 40px}
+.l-nav .r{display:flex;align-items:center;gap:22px;font-size:13.5px;color:var(--ink2)}
+.l-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:680px}
+.l-l{padding:34px 40px 40px 56px;display:flex;flex-direction:column}
+.l-l h1{font:800 66px/1.04 var(--fd);letter-spacing:-.045em;margin-bottom:20px}
+.l-l .lead{font-size:17px;line-height:1.6;color:var(--ink2);max-width:30em;margin-bottom:28px}
+.drops{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.drop{position:relative;display:flex;flex-direction:column;gap:6px;padding:16px;min-height:112px;border-radius:14px;border:1.8px dashed var(--line2);background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop:focus-within{border-color:var(--B);background:#FFFAF4}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{font-size:14.5px}
+.drop span{font-size:12.5px;color:var(--mute)}
+.drop .pdf{width:30px;height:36px;border-radius:5px;background:var(--B-bg);color:var(--B-ink);display:grid;place-items:end center;font:800 9px var(--fd);padding-bottom:5px;margin-bottom:2px}
+.drop.done{border-style:solid;border-color:var(--C);background:var(--C-bg)}
+.priv{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:22px}
+.priv .ic{color:var(--C)}
+.cta{display:flex;gap:10px;align-items:center;margin-bottom:34px}
+.cta .hint{font-size:12.5px;color:var(--warn);font-weight:600}
+.steps{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;padding-top:12px;border-top:2px solid var(--ink);font-size:12.5px;color:var(--mute);line-height:1.45}
+.steps li b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.steps li b::before{content:counter(s)". ";font-family:var(--fd)}
+.l-art{position:relative;background:var(--dots);background-size:20px 20px;background-position:10px 10px;border-left:1px solid var(--line);overflow:hidden}
+.l-art svg.hero{position:absolute;left:0;top:50%;transform:translateY(-52%);width:100%;height:auto}
+.l-art .toast{position:absolute;right:28px;bottom:30px;animation:none}
+.hero text{font-family:var(--f)}
+.hero .cd{font-family:var(--fd);font-weight:700;font-size:11.5px}
+
+/* ---------- 모바일 ---------- */
+.mwrap{display:flex;justify-content:center;padding:14px 0 70px}
+.phone{width:390px;height:844px;background:var(--canvas);border-radius:46px;box-shadow:0 0 0 9px #12162A,0 0 0 10px #3A4060,0 50px 80px -30px rgba(0,0,0,.55);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.m-status{height:30px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 2px;font:700 13px var(--fd)}
+.m-top{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.m-top .logo{font-size:15px}.m-top .logo svg{width:22px;height:22px}
+.m-prof{flex:none;display:flex;align-items:center;gap:10px;padding:0 16px 8px;font-size:12px;color:var(--ink2)}
+.m-prof b{color:var(--ink)}
+.m-prof .meter{margin-left:auto}
+.m-prof .meter i{width:60px}
+.m-cons{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:none}
+.m-cons::-webkit-scrollbar{display:none}
+.m-cons span{flex:none;font-size:11.5px;font-weight:600;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:3px 10px}
+.m-find{flex:none;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none}
+.m-find::-webkit-scrollbar{display:none}
+.m-find button{flex:none;display:flex;align-items:center;gap:5px;height:30px;padding:0 10px 0 8px;border-radius:15px;font-size:12px;font-weight:700;box-shadow:0 4px 8px -5px rgba(0,0,0,.35)}
+.m-find button .ic{width:13px;height:13px}
+.m-find .f1{background:#FFEFA8}.m-find .f2{background:#FFD9C7}.m-find .f3{background:#CDF1DF}
+.m-tabs{flex:none;display:flex;align-items:stretch;gap:6px;padding:0 12px 8px 12px;position:relative;z-index:2}
+.m-fork{width:26px;flex:none;align-self:center}
+.m-tab{flex:1;min-width:0;text-align:left;padding:7px 9px 8px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);position:relative;line-height:1.25;transition:box-shadow .15s}
+.m-tab b{display:flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap}
+.m-tab b i{font:800 11px var(--fd);font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--lc);color:var(--lc-on);display:grid;place-items:center;flex:none}
+.m-tab small{display:block;font:600 11px var(--fd);color:var(--mute);margin-top:2px;white-space:nowrap}
+.m-tab[aria-selected="true"]{box-shadow:inset 0 0 0 2px var(--lc);background:#fff}
+.m-tab[aria-selected="true"] small{color:var(--lc-ink)}
+.m-tab .rec{position:absolute;right:6px;top:-6px;background:var(--B);color:var(--ink);font-size:9.5px;font-weight:800;border-radius:7px;padding:1px 6px}
+.m-pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:var(--dots);background-size:20px 20px;overscroll-behavior-x:contain}
+.m-pages::-webkit-scrollbar{display:none}
+.m-page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:4px 14px 150px;scrollbar-width:none}
+.m-page::-webkit-scrollbar{display:none}
+.mh{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 0 0 1.6px var(--lc);margin-bottom:12px}
+.mh .t{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13.5px}
+.mh .t i{font:800 11px var(--fd);font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--lc);color:var(--lc-on);display:grid;place-items:center}
+.mh .t em{font-style:normal;font-size:10.5px;font-weight:800;background:var(--B);color:var(--ink);border-radius:8px;padding:2px 7px}
+.mh .g{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px}
+.mh .g strong{font:800 30px/1 var(--fd);letter-spacing:-.04em}
+.mh .g span{font-size:12px;color:var(--mute)}
+.mh .g .d{font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px;margin-left:auto}
+.mh .g .d.ok{background:var(--C-bg);color:var(--C-ink)}
+.mh .g .d.late{background:#FFDCD4;color:#97200E}
+.mh .rk{display:flex;gap:6px;font-size:12px;color:var(--ink2);line-height:1.4}
+.mh .rk .ic{width:13px;height:13px;color:var(--warn);margin-top:2px}
+.mrow{display:grid;grid-template-columns:22px 1fr;gap:6px}
+.mrail{position:relative}
+.mrail::before{content:"";position:absolute;left:9px;top:0;bottom:-8px;width:3px;border-radius:2px;background:var(--lc)}
+.mrow.after .mrail::before{background:repeating-linear-gradient(var(--lc) 0 3px,transparent 3px 8px);opacity:.4}
+.mrail i{position:absolute;left:3px;top:11px;width:15px;height:15px;border-radius:50%;background:#fff;border:3.5px solid var(--lc)}
+.mrow.gradrow .mrail i{background:var(--lc);box-shadow:0 0 0 3px #fff}
+.mc{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;transition:box-shadow .12s,background .12s}
+.mc.su{background:rgba(255,249,229,.96);border-color:#F2E4B5}
+.mrow.after .mc{opacity:.55;border-style:dashed}
+.mc .cl{height:22px;font-size:12px;padding:0 2px 4px}
+.mc .cl b{font:700 13.5px var(--fd);color:var(--ink);letter-spacing:-.01em}
+.mc .chips{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mc .chip{height:34px;font-size:13px;border-radius:9px;padding:0 8px 0 6px;--h:34px}
+.mc .chip .grip{width:9px;height:16px;background-size:4.5px 5.5px;opacity:.75;margin-right:1px}
+.mc .chip .ci{width:14px;height:14px}
+.mc.leave{display:flex;min-height:52px;flex-direction:row;gap:8px;justify-content:space-between;align-items:center;text-align:left;padding:8px 12px}
+.mc.leave b{font-size:13.5px}
+.mc .empty{padding:6px 0;font-size:12px}
+.mc.drop-ok{background:var(--lc-bg);box-shadow:0 0 0 2px var(--lc)}
+.mc.drop-bad{background:#FFE7E2;box-shadow:0 0 0 2px var(--warn)}
+.mnow .mc{background:#fff;font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;align-items:center}
+.mnow .mc b{font:700 13.5px var(--fd);color:var(--ink)}
+.m-bar{position:absolute;left:0;right:0;bottom:0;padding:28px 12px 18px;background:linear-gradient(to top,var(--canvas) 62%,transparent);z-index:20}
+.m-bar button.ask{width:100%;display:flex;align-items:center;gap:10px;height:50px;padding:0 6px 0 14px;border-radius:16px;background:#fff;box-shadow:0 0 0 1.5px var(--line2),0 12px 24px -12px rgba(23,28,44,.5);text-align:left;font-size:14px;color:var(--mute)}
+.m-bar .ask .sp{margin-left:auto;width:38px;height:38px;border-radius:12px;background:var(--B);color:var(--ink);display:grid;place-items:center}
+.m-bar .ask span.last{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-toast{position:absolute;left:12px;right:12px;bottom:78px;z-index:25}
+.m-toast .toast{position:static;width:auto;padding:10px 12px}.m-toast .tn{display:none}.m-toast .th{margin-bottom:4px}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:76%;background:#fff;border-radius:24px 24px 0 0;z-index:40;transform:translateY(102%);transition:transform .28s cubic-bezier(.3,.8,.3,1);display:flex;flex-direction:column;box-shadow:0 -20px 40px -20px rgba(0,0,0,.4)}
+.sheet.open{transform:none}
+.sheet.sm{height:auto;max-height:70%}
+.sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--line2);margin:8px auto 0;flex:none}
+.sheet .dock-h{border-bottom:1px solid var(--line)}
+.sheet .dock-h .x{margin-left:auto;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--canvas)}
+.sheet .composer{padding-bottom:22px}
+.sheet .nl{padding:14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.scrim{position:absolute;inset:0;background:rgba(23,28,44,.35);z-index:35;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.foot{max-width:1440px;margin:0 auto;padding:6px 40px 60px;font-size:12.5px;color:var(--mute);display:flex;gap:26px;flex-wrap:wrap}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media (max-width:900px){
+  .intro{grid-template-columns:1fr;padding:28px 20px 12px;gap:20px}
+  .intro h1{font-size:34px}
+  .refs p{grid-template-columns:1fr;gap:2px}
+  .sec-label{padding:0 20px 10px}
+  .scrollx{padding:0 20px 20px}
+  .frame{width:1100px}
+  #sec-ws{display:none}
+  .foot{padding:6px 20px 40px}
+}
+@media (max-width:560px){
+  .frame.land{width:100%;border-radius:14px}
+  .scrollx.l{padding:0 12px 20px;overflow:visible}
+  .l-body{grid-template-columns:1fr}.l-l{padding:20px 20px 28px}.l-l h1{font-size:40px}
+  .drops{grid-template-columns:1fr}.l-art{min-height:420px;border-left:0;border-top:1px solid var(--line)}
+  .l-nav{padding:0 20px}.l-nav .r span{display:none}
+  .steps{gap:10px}
+  #sec-m .sec-label{display:none}
+  .mwrap{padding:0}
+  .phone{width:100%;height:100svh;border-radius:0;box-shadow:none}
+  .m-status{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- 아이콘 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8L12 3Z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m5 3 14 7-6 2-2 6L5 3Z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 6-5.5 6S7 18 6 15l-1.4-3a1.5 1.5 0 0 1 2.6-1.4L8 12"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7-8-1Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" style="fill:currentColor"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" style="fill:currentColor"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1><small>Degree Strategy 시안</small>05 갈림길 캔버스</h1>
+  <div class="refs">
+    <p><b>Figma · FigJam · tldraw</b><span>학기 위에 과목 칩을 손으로 끌어 옮기고, 발견한 문제는 포스트잇처럼 캔버스에 붙여 둡니다.</span></p>
+    <p><b>GitHub 브랜치 그래프</b><span>전략이 "지금"에서 갈라졌다가 졸업 한 점에서 다시 만납니다. 갈림길마다 졸업 시점이 한눈에 비교됩니다.</span></p>
+    <p><b>Cron · Notion Calendar</b><span>학기를 깔끔한 열로 세우고 과목을 일정 블록처럼 다룹니다. 여름학기 열은 살짝 다른 색으로 구분합니다.</span></p>
+  </div>
+</header>
+
+<!-- ============ 1. 랜딩 ============ -->
+<section class="sec" id="sec-land">
+  <div class="sec-label"><i>1</i>첫 방문 <span>랜딩 · PDF 올리기</span></div>
+  <div class="scrollx l">
+  <div class="frame land">
+    <nav class="l-nav">
+      <div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="5" cy="13" r="3" fill="#171C2C"/><path d="M8 13c5 0 5-7 10-7h5M8 13h15M8 13c5 0 5 7 10 7h5" stroke="#FF7A1A" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Degree Strategy</div>
+      <div class="r"><span>Mason Korea 학생용</span><span>한국어 · English</span><button class="btn ghost" style="height:36px;font-size:13.5px">로그인</button></div>
+    </nav>
+    <div class="l-body">
+      <div class="l-l">
+        <h1>한 학기 쉬면,<br>졸업은 언제일까?</h1>
+        <p class="lead">성적표와 Degree Audit을 올리고 고민을 말해 보세요. 휴학, 계절학기, 인턴십 같은 선택마다 졸업이 어떻게 달라지는지 갈림길로 그려 드려요.</p>
+        <div class="drops">
+          <label class="drop" id="dropT"><input type="file" accept="application/pdf" aria-label="Unofficial Transcript PDF 선택"><span class="pdf">PDF</span><b>Unofficial Transcript</b><span class="st">여기에 끌어 놓거나 눌러서 선택</span></label>
+          <label class="drop" id="dropD"><input type="file" accept="application/pdf" aria-label="Degree Audit PDF 선택"><span class="pdf">PDF</span><b>Degree Audit</b><span class="st">여기에 끌어 놓거나 눌러서 선택</span></label>
+        </div>
+        <p class="priv"><svg class="ic"><use href="#i-lock"/></svg>PDF는 이 브라우저 안에서만 읽어요. 서버로 올라가지 않아요.</p>
+        <div class="cta"><button class="btn primary" id="makeBtn">내 갈림길 만들기</button><a class="btn ghost" href="#sec-ws">샘플 학생으로 보기</a><span class="hint" id="hint" role="status"></span></div>
+        <ol class="steps">
+          <li><b>PDF 올리기</b>학점과 남은 요건을 읽어 프로필을 만들어요</li>
+          <li><b>고민 말하기</b>"한 학기 쉬고 싶어"처럼 편하게 한국어로</li>
+          <li><b>갈림길 비교</b>전략별 졸업 시점과 위험을 캔버스에서 확인</li>
+        </ol>
+      </div>
+      <div class="l-art" aria-hidden="true">
+        <svg class="hero" viewBox="0 0 640 560" xmlns="http://www.w3.org/2000/svg">
+          <defs><filter id="sh" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#171C2C" flood-opacity=".3"/></filter></defs>
+          <!-- 점선 재합류 -->
+          <g fill="none" stroke-linecap="round" stroke-width="3">
+            <path d="M470 130H520C560 130 570 280 590 280" stroke="#2F6FE4" stroke-dasharray="1 7" opacity=".6"/>
+            <path d="M470 280H590" stroke="#FF7A1A" stroke-dasharray="1 7" opacity=".7"/>
+            <path d="M470 430H520C560 430 570 280 590 280" stroke="#0B8F77" stroke-dasharray="1 7" opacity=".6"/>
+            <!-- 갈라짐 -->
+            <path d="M52 280C90 280 80 130 120 130H470" stroke="#2F6FE4"/>
+            <path d="M52 280H470" stroke="#FF7A1A" stroke-width="4"/>
+            <path d="M52 280C90 280 80 430 120 430H400" stroke="#0B8F77"/>
+          </g>
+          <circle cx="52" cy="280" r="9" fill="#171C2C" stroke="#fff" stroke-width="3"/>
+          <text x="52" y="308" text-anchor="middle" font-size="12" font-weight="700" fill="#171C2C">지금</text>
+          <circle cx="590" cy="280" r="15" fill="#171C2C"/><use href="#i-cap" class="ic" x="580" y="270" width="20" height="20" style="color:#fff"/>
+          <text x="590" y="314" text-anchor="middle" font-size="12" font-weight="700" fill="#171C2C">졸업</text>
+          <!-- A -->
+          <rect x="122" y="116" width="112" height="28" rx="14" fill="#fff" stroke="#2F6FE4" stroke-width="1.8"/><circle cx="136" cy="130" r="11" fill="#2F6FE4"/><text x="136" y="134.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">A</text><text x="154" y="134.5" font-size="13" font-weight="700" fill="#171C2C">휴학만</text>
+          <rect x="244" y="117" width="146" height="26" rx="13" fill="#fff"/><text x="256" y="134.5" font-size="12.5" font-weight="700" fill="#171C2C">졸업 Fall 2029</text><text x="352" y="134.5" font-size="11" font-weight="700" fill="#97200E">+1학기</text>
+          <!-- B -->
+          <rect x="122" y="266" width="176" height="28" rx="14" fill="#fff" stroke="#FF7A1A" stroke-width="1.8"/><circle cx="136" cy="280" r="11" fill="#FF7A1A"/><text x="136" y="284.5" text-anchor="middle" font-size="12" font-weight="800" fill="#171C2C">B</text><text x="154" y="284.5" font-size="13" font-weight="700" fill="#171C2C">휴학 + 계절학기</text>
+          <rect x="308" y="267" width="152" height="26" rx="13" fill="#fff"/><text x="320" y="284.5" font-size="12.5" font-weight="700" fill="#171C2C">졸업 Spring 2029</text><text x="426" y="284.5" font-size="11" font-weight="700" fill="#0A6B5B">제때</text>
+          <!-- C -->
+          <rect x="122" y="416" width="146" height="28" rx="14" fill="#fff" stroke="#0B8F77" stroke-width="1.8"/><circle cx="136" cy="430" r="11" fill="#0B8F77"/><text x="136" y="434.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">C</text><text x="154" y="434.5" font-size="13" font-weight="700" fill="#171C2C">인턴 병행</text>
+          <circle cx="400" cy="430" r="9" fill="#0B8F77" stroke="#fff" stroke-width="3"/>
+          <!-- 칩 -->
+          <g class="cd">
+            <g fill="#fff" stroke-width="1.2">
+              <rect x="124" y="152" width="78" height="23" rx="7" stroke="#2F6FE4"/><rect x="210" y="152" width="78" height="23" rx="7" stroke="#2F6FE4"/><rect x="296" y="152" width="78" height="23" rx="7" stroke="#2F6FE4"/><rect x="382" y="152" width="78" height="23" rx="7" stroke="#2F6FE4"/>
+              <rect x="124" y="180" width="78" height="23" rx="7" stroke="#2F6FE4"/><rect x="296" y="180" width="78" height="23" rx="7" stroke="#2F6FE4"/>
+              <rect x="124" y="302" width="78" height="23" rx="7" stroke="#FF7A1A"/><rect x="210" y="302" width="78" height="23" rx="7" stroke="#FF7A1A"/><rect x="296" y="302" width="78" height="23" rx="7" stroke="#FF7A1A"/><rect x="382" y="302" width="78" height="23" rx="7" stroke="#FF7A1A"/>
+              <rect x="124" y="330" width="78" height="23" rx="7" stroke="#FF7A1A"/><rect x="210" y="330" width="78" height="23" rx="7" stroke="#FF7A1A"/><rect x="296" y="330" width="78" height="23" rx="7" stroke="#FF7A1A"/>
+              <rect x="124" y="452" width="78" height="23" rx="7" stroke="#0B8F77"/><rect x="210" y="452" width="78" height="23" rx="7" stroke="#0B8F77"/><rect x="296" y="452" width="78" height="23" rx="7" stroke="#0B8F77"/>
+              <rect x="124" y="480" width="78" height="23" rx="7" stroke="#0B8F77"/><rect x="210" y="480" width="78" height="23" rx="7" stroke="#0B8F77"/>
+            </g>
+            <g fill="#171C2C">
+              <text x="144" y="167">CDS 301</text><text x="230" y="167">STAT 344</text><text x="316" y="167">CDS 302</text><text x="402" y="167">CDS 303</text><text x="144" y="195">MATH 213</text><text x="316" y="195">CDS 403</text>
+              <text x="144" y="317">STAT 250</text><text x="230" y="317">ENGH 302</text><text x="316" y="317">CDS 302</text><text x="402" y="317">CDS 303</text>
+              <text x="144" y="345">CDS 301</text><text x="230" y="345">STAT 344</text><text x="316" y="345">CDS 351</text>
+              <text x="144" y="467">CDS 301</text><text x="230" y="467">STAT 344</text><text x="316" y="467">CDS 302</text><text x="144" y="495">MATH 213</text><text x="230" y="495">ENGH 302</text>
+            </g>
+          </g>
+          <!-- 끌리는 칩 -->
+          <g transform="translate(404 326) rotate(-4)" filter="url(#sh)"><rect width="88" height="26" rx="8" fill="#fff" stroke="#FF7A1A" stroke-width="1.8"/><circle cx="12" cy="9" r="1.3" fill="#FF7A1A"/><circle cx="12" cy="17" r="1.3" fill="#FF7A1A"/><circle cx="17" cy="9" r="1.3" fill="#FF7A1A"/><circle cx="17" cy="17" r="1.3" fill="#FF7A1A"/><text x="28" y="17.5" class="cd" fill="#171C2C">CDS 351</text></g>
+          <path d="M470 343l12 26 5-10 11 3-28-19Z" fill="#171C2C" stroke="#fff" stroke-width="2" stroke-linejoin="round" transform="translate(-6 -8)"/>
+        </svg>
+        <div class="toast" style="width:290px">
+          <div class="th"><svg class="ic"><use href="#i-check"/></svg>계절학기를 넣었어요</div>
+          <dl class="df"><dt>졸업</dt><dd><s>Fall 2029</s><span class="arr">→</span><span class="to">Spring 2029</span></dd><dt>학기</dt><dd>계절학기 +2</dd></dl>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- ============ 2. 데스크톱 ============ -->
+<section class="sec" id="sec-ws">
+  <div class="sec-label"><i>2</i>전략 작업공간 <span>데스크톱 1440 · 과목 칩을 끌어 보세요</span></div>
+  <div class="scrollx">
+  <div class="frame ws" id="ws">
+    <header class="topbar">
+      <div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="5" cy="13" r="3" fill="#171C2C"/><path d="M8 13c5 0 5-7 10-7h5M8 13h15M8 13c5 0 5 7 10 7h5" stroke="#FF7A1A" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Degree Strategy</div>
+      <div class="who"><span><b>Computational &amp; Data Sciences BS</b> · 2학년 · Mason Korea</span><span>GPA <b style="font-family:var(--fd)">3.41</b></span><span class="meter"><span>47 / 120학점</span><i></i></span></div>
+      <div class="top-r"><span>Spring 2027 수강 중</span><span class="av" aria-label="내 계정">김</span></div>
+    </header>
+    <main class="stage">
+      <div class="subbar">
+        <div class="cons"><svg class="ic"><use href="#i-lock"/></svg>내 조건<b>Fall 2027 휴학(인턴)</b><b>졸업 최대한 유지</b><b>마지막 2학기 Fairfax</b></div>
+        <div class="legend" role="group" aria-label="출처 표시">
+          <span class="src official"><svg class="ic"><use href="#i-square"/></svg>공식</span>
+          <span class="src audit"><svg class="ic"><use href="#i-half"/></svg>내 Audit</span>
+          <span class="src assume"><svg class="ic"><use href="#i-dash"/></svg>가정</span>
+          <span class="src ai"><svg class="ic fill"><use href="#i-spark"/></svg>AI 추정</span>
+          <span class="src advisor"><svg class="ic"><use href="#i-flag"/></svg>advisor 확인</span>
+        </div>
+      </div>
+      <div class="tools" role="toolbar" aria-label="캔버스 도구">
+        <button class="on" aria-label="선택" title="선택"><svg class="ic"><use href="#i-cursor"/></svg></button>
+        <button aria-label="화면 이동" title="화면 이동"><svg class="ic"><use href="#i-hand"/></svg></button>
+        <button aria-label="메모 남기기" title="메모 남기기"><svg class="ic"><use href="#i-comment"/></svg></button>
+        <hr>
+        <button id="undoD" aria-label="되돌리기" title="되돌리기"><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button aria-label="전체 보기" title="전체 보기"><svg class="ic"><use href="#i-fit"/></svg></button>
+      </div>
+      <div class="cv-scroll" data-scroll>
+        <div class="cv" id="cv">
+          <div id="lanes" style="position:relative"></div>
+          <div class="notes" id="notes"></div>
+        </div>
+      </div>
+      <div id="toastD"></div>
+    </main>
+    <aside class="dock" aria-label="AI 대화">
+      <div class="dock-h"><span class="sp"><svg class="ic fill" style="width:14px;height:14px"><use href="#i-spark"/></svg></span>AI와 계획 바꾸기<small>대화와 캔버스는 같은 계획</small></div>
+      <div class="msgs" id="msgsD" aria-live="polite"></div>
+      <div class="composer">
+        <div class="quick" id="quickD"></div>
+        <form class="inp" id="formD"><input id="inD" placeholder="계획에 대해 묻거나 바꿔 달라고 하세요" aria-label="AI에게 메시지"><button aria-label="보내기"><svg class="ic"><use href="#i-send"/></svg></button></form>
+      </div>
+    </aside>
+  </div>
+  </div>
+</section>
+
+<!-- ============ 3. 모바일 ============ -->
+<section class="sec" id="sec-m">
+  <div class="sec-label"><i>3</i>같은 작업공간, 모바일 <span>390 · 전략 레인을 옆으로 넘기고 칩 손잡이를 끌어 이동</span></div>
+  <div class="mwrap">
+    <div class="phone" id="phone">
+      <div class="m-status"><span>9:41</span><span>LTE 87%</span></div>
+      <div class="m-top"><div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="5" cy="13" r="3" fill="#171C2C"/><path d="M8 13c5 0 5-7 10-7h5M8 13h15M8 13c5 0 5 7 10 7h5" stroke="#FF7A1A" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Degree Strategy</div><span class="av" style="width:28px;height:28px;border-radius:50%;background:var(--B-bg);color:var(--B-ink);display:grid;place-items:center;font-weight:800;font-size:12px">김</span></div>
+      <div class="m-prof"><span><b>CDS BS</b> · 2학년 · GPA <b style="font-family:var(--fd)">3.41</b></span><span class="meter"><span>47 / 120</span><i></i></span></div>
+      <div class="m-cons"><span>Fall 2027 휴학(인턴)</span><span>졸업 최대한 유지</span><span>마지막 2학기 Fairfax</span></div>
+      <div class="m-find" id="mFind"></div>
+      <div class="m-tabs" id="mTabs" role="tablist" aria-label="전략"></div>
+      <div class="m-pages" id="mPages"></div>
+      <div class="m-toast" id="toastM"></div>
+      <div class="m-bar"><button class="ask" id="askM"><span class="last" id="lastM">AI에게 계획을 바꿔 달라고 하세요</span><span class="sp"><svg class="ic fill" style="width:17px;height:17px"><use href="#i-spark"/></svg></span></button></div>
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="chatSheet" role="dialog" aria-label="AI 대화">
+        <div class="grab"></div>
+        <div class="dock-h"><span class="sp"><svg class="ic fill" style="width:14px;height:14px"><use href="#i-spark"/></svg></span>AI와 계획 바꾸기<button class="x" data-close aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>
+        <div class="msgs" id="msgsM"></div>
+        <div class="composer"><div class="quick" id="quickM"></div>
+          <form class="inp" id="formM"><input id="inM" placeholder="계획에 대해 묻거나 바꿔 달라고 하세요" aria-label="AI에게 메시지"><button aria-label="보내기"><svg class="ic"><use href="#i-send"/></svg></button></form></div>
+      </div>
+      <div class="sheet sm" id="findSheet" role="dialog" aria-label="먼저 찾은 것">
+        <div class="grab"></div>
+        <div class="dock-h">먼저 찾은 것 3개<button class="x" data-close aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>
+        <div class="nl" id="findList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="foot"><span>칩 위에서 Alt + 좌우 화살표로도 옮길 수 있어요.</span><span>학점·졸업 시점은 시안용 예시 데이터입니다.</span></div>
+
+<div id="popHost"></div>
+
+<script>
+/* ================= 데이터 ================= */
+const SEMS=[
+  {k:'su27',s:'Summer',y:2027,t:'su'},{k:'f27',s:'Fall',y:2027,t:'f'},{k:'sp28',s:'Spring',y:2028,t:'sp'},
+  {k:'su28',s:'Summer',y:2028,t:'su'},{k:'f28',s:'Fall',y:2028,t:'f'},{k:'sp29',s:'Spring',y:2029,t:'sp'},{k:'f29',s:'Fall',y:2029,t:'f'}];
+const sIdx=k=>SEMS.findIndex(s=>s.k===k);
+const sName=k=>{const s=SEMS[sIdx(k)];return s.s+' '+s.y};
+const CHAIN=['CDS 301','CDS 302','CDS 303','CDS 403'];
+const LANEMETA={
+  A:{name:'휴학만',risk:'CDS 303이 Fall에만 열려 선수과목 체인이 1년 밀려요',riskSrc:'official'},
+  B:{name:'휴학 + 계절학기 2회',rec:true,risk:'여름 2회 부담 · 계절학기 개설은 아직 확정이 아니에요',riskSrc:'ai'},
+  C:{name:'인턴 병행 · 9학점',risk:'GPA 부담 · 인턴 회사 승인이 필요해요',riskSrc:'advisor'}};
+let _n=0;
+const c=(code,cr=3,o={})=>({id:'c'+(++_n),code,cr,...o});
+const ph=(code,o={})=>c(code,3,{ph:true,...o});
+function seed(){
+  return {
+  A:{leave:['f27'],ghost:null,note:{},sems:{
+    su27:[],f27:[],
+    sp28:[c('CDS 301'),c('STAT 344'),c('ENGH 302'),c('MATH 213'),ph('교양 선택')],
+    su28:[],
+    f28:[c('CDS 302',3,{kinds:['two']}),c('CDS 351'),c('CDS 410'),c('STAT 346'),ph('교양 선택')],
+    sp29:[c('CDS 401'),c('CDS 412'),c('STAT 462'),ph('전공 선택'),ph('교양 선택')],
+    f29:[c('CDS 303',3,{kinds:['flag']}),c('CDS 403',4),c('CDS 490'),ph('전공 선택')]}},
+  B:{leave:['f27'],ghost:'f29',note:{},sems:{
+    su27:[c('STAT 250',3,{kinds:['warn'],new:1}),c('ENGH 302',3,{new:1})],f27:[],
+    sp28:[c('CDS 301'),c('STAT 344'),c('MATH 213'),ph('교양 선택'),ph('전공 선택')],
+    su28:[c('CDS 302',3,{kinds:['two'],new:1}),ph('교양 선택',{new:1})],
+    f28:[c('CDS 303'),c('CDS 401'),c('STAT 346'),c('CDS 410'),ph('전공 선택')],
+    sp29:[c('CDS 403',4),c('CDS 412'),c('STAT 462'),ph('전공 선택')],
+    f29:[]}},
+  C:{leave:[],ghost:null,note:{f27:'인턴 병행'},sems:{
+    su27:[],
+    f27:[c('CDS 301'),c('STAT 344'),ph('교양 선택')],
+    sp28:[c('CDS 302',3,{kinds:['two']}),c('MATH 213'),c('CDS 351'),c('ENGH 302'),ph('교양 선택'),ph('교양 선택')],
+    su28:[],
+    f28:[c('CDS 303'),c('CDS 401'),c('CDS 410'),c('STAT 346'),ph('전공 선택')],
+    sp29:[c('CDS 403',4),c('CDS 412'),c('STAT 462'),c('CDS 490'),ph('전공 선택')],
+    f29:[]}}
+  };
+}
+let S=seed(), HIST=[];
+const INFO={
+  'CDS 301':['CDS 302의 선수과목이에요.',[]],
+  'CDS 302':['전공 필수와 Writing Intensive를 동시에 채워요. 선수: CDS 301',['audit']],
+  'CDS 303':['Fall에만 열려요. 선수: CDS 302',['official']],
+  'CDS 403':['선수: CDS 303',['official']],
+  'STAT 250':['Mason Core Quant를 이미 채웠어요. 졸업에 도움이 안 돼요.',['audit']]};
+const SRCDEF={official:['i-square','공식 · Catalog'],audit:['i-half','내 Audit 기준'],assume:['i-dash','가정'],ai:['i-spark','AI 추정'],advisor:['i-flag','advisor 확인 필요']};
+const src=(k,label)=>{const d=SRCDEF[k];return `<span class="src ${k}"><svg class="ic${k==='ai'?' fill':''}"><use href="#${d[0]}"/></svg>${label||d[1]}</span>`};
+
+/* ================= 계산 ================= */
+const creditsOf=(L,k)=>S[L].sems[k].reduce((a,x)=>a+x.cr,0);
+function gradKey(L,st=S){let g=null;SEMS.forEach(s=>{if(st[L].sems[s.k].length)g=s.k});return g}
+function fairfax(L){const ks=SEMS.filter(s=>S[L].sems[s.k].length).map(s=>s.k);return ks.slice(-2)}
+function delta(g){const d=sIdx(g)-sIdx('sp29');return d>0?{t:d+'학기 지연',late:true}:{t:'지연 없음',late:false}}
+function findChip(L,id){for(const s of SEMS){const i=S[L].sems[s.k].findIndex(x=>x.id===id);if(i>-1)return {k:s.k,i,ch:S[L].sems[s.k][i]}}return null}
+function whereCode(L,code){for(const s of SEMS){if(S[L].sems[s.k].some(x=>x.code===code))return s.k}return null}
+function validate(L,ch,to){
+  if(S[L].leave.includes(to))return {ok:false,msg:'휴학 학기에는 과목을 넣을 수 없어요'};
+  if(ch.code==='CDS 303'&&!to.startsWith('f'))return {ok:false,msg:'CDS 303은 Fall에만 열려요 (공식)'};
+  const p=CHAIN.indexOf(ch.code);
+  if(p>-1){
+    if(p>0){const pk=whereCode(L,CHAIN[p-1]);if(pk&&sIdx(pk)>=sIdx(to))return {ok:false,msg:`${CHAIN[p-1]}을 먼저 들어야 해요 (${sName(pk)})`}}
+    if(p<CHAIN.length-1){const nk=whereCode(L,CHAIN[p+1]);if(nk&&sIdx(nk)<=sIdx(to))return {ok:false,msg:`${CHAIN[p+1]}이 ${sName(nk)}에 있어요. ${ch.code}이 먼저여야 해요`}}
+  }
+  return {ok:true};
+}
+
+/* ================= 렌더: 칩 ================= */
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function chipHTML(ch,L){
+  const cls=['chip',ch.ph&&'ph',ch.new&&'new'].filter(Boolean).join(' ');
+  const ic=(ch.kinds||[]).map(k=>`<svg class="ic ci ${k}"><use href="#i-${k}"/></svg>`).join('');
+  return `<button type="button" class="${cls}" data-chip="${ch.id}" data-lane="${L}" data-code="${esc(ch.code)}" aria-label="${esc(ch.code)}, ${ch.cr}학점. Alt와 좌우 화살표로 학기 이동"><span class="grip" aria-hidden="true"></span><span class="cc">${esc(ch.code)}</span>${ic}</button>`;
+}
+function clHTML(L,k){
+  const cr=creditsOf(L,k), cap=SEMS[sIdx(k)].t==='su'?9:18;
+  const ff=fairfax(L).includes(k);
+  const left=cr?`<span class="${cr>cap?'over':''}">${cr}학점${cr>cap?' 초과':''}</span>`:'<span></span>';
+  const right=ff?'<span class="fx">Fairfax</span>':(S[L].note[k]?`<span class="fx">${S[L].note[k]}</span>`:'');
+  return `<div class="cl">${left}${right}</div>`;
+}
+
+/* ================= 렌더: 데스크톱 캔버스 ================= */
+function renderCanvas(){
+  let h=`<svg id="graph"></svg><div class="hdr" id="hdr"><div class="sh trunk"><b>지금</b><i>Spring 2027</i></div>`;
+  SEMS.forEach(s=>{h+=`<div class="sh ${s.t}" data-k="${s.k}"><b>${s.s}</b><i>${s.y}</i></div>`});
+  h+=`<div class="sh gr"><b>졸업</b></div></div>`;
+  ['A','B','C'].forEach(L=>{
+    const m=LANEMETA[L], g=gradKey(L), d=delta(g);
+    h+=`<div class="lane lane-${L}"><div class="lane-head"><div class="lh1"><span class="lpill"><span class="lt">${L}</span>${m.name}${m.rec?'<em>추천</em>':''}</span><span class="grad">졸업 ${sName(g)}<span class="d ${d.late?'late':'ok'}">${d.t}</span></span></div><div class="lh2"><svg class="ic"><use href="#i-warn"/></svg>${m.risk}</div></div>`;
+    SEMS.forEach((s,i)=>{
+      const leave=S[L].leave.includes(s.k), after=sIdx(g)<i;
+      const col=i+2;
+      if(leave){h+=`<div class="cell leave" data-cell data-lane="${L}" data-sem="${s.k}" style="grid-column:${col}"><b>휴학</b><span>인턴십</span></div>`;return}
+      const arr=S[L].sems[s.k];
+      h+=`<div class="cell ${s.t==='su'?'su':''} ${after?'after':''}" data-cell data-lane="${L}" data-sem="${s.k}" style="grid-column:${col}">${clHTML(L,s.k)}<div class="chips">${arr.map(x=>chipHTML(x,L)).join('')}</div>${arr.length?'':`<div class="empty">${s.t==='su'?'계절학기 없음':'비어 있음'}</div>`}</div>`;
+    });
+    h+=`</div>`;
+  });
+  document.getElementById('lanes').innerHTML=h;
+  // 같은 행에 놓기 위해 head와 cells를 grid row로 정렬
+  document.querySelectorAll('.lane').forEach(l=>{l.querySelector('.lane-head').style.gridRow='1';l.querySelectorAll('.cell').forEach(c=>c.style.gridRow='2')});
+  renderNotes();
+  drawGraph();
+}
+function renderNotes(){
+  document.getElementById('notes').innerHTML=FIND.map(f=>noteHTML(f)).join('');
+}
+const FIND=[
+ {cls:'n1',ic:'warn',t:'STAT 250은 졸업에 도움이 안 돼요',p:'Mason Core Quant를 이미 채웠어요. Summer 2027에서 빼면 3학점을 다른 과목에 쓸 수 있어요.',tags:[src('audit')],pulse:'STAT 250',short:'STAT 250 중복'},
+ {cls:'n2',ic:'warn',t:'Fairfax 전환 조건을 확인하세요',p:'Four-Year Plan 1~6학기 이수와 GPA 2.0 이상이 필요해요. 휴학하면 이수 순서가 달라질 수 있어요.',tags:[src('official','공식 · 전환 규정'),src('advisor')],pulse:null,short:'Fairfax 조건'},
+ {cls:'n3',ic:'bulb',t:'CDS 302 하나로 요건 두 개',p:'전공 필수와 Writing Intensive를 동시에 채워요. 빼지 말고 일정만 맞추세요.',tags:[src('audit')],pulse:'CDS 302',short:'CDS 302 두 요건'}];
+function noteHTML(f,i){
+  return `<button class="note ${f.cls}" data-find="${FIND.indexOf(f)}"><h4><svg class="ic"><use href="#i-${f.ic}"/></svg>${f.t}</h4><p>${f.p}</p><div class="tagrow">${f.tags.join('')}</div></button>`;
+}
+
+/* ================= 그래프(SVG) ================= */
+const LC={A:'#2F6FE4',B:'#FF7A1A',C:'#0B8F77'};
+function drawGraph(){
+  const host=document.getElementById('lanes'), svg=document.getElementById('graph');
+  if(!host||!svg)return;
+  const R=host.getBoundingClientRect();
+  const rel=el=>{const r=el.getBoundingClientRect();return {x:r.left-R.left,y:r.top-R.top,w:r.width,h:r.height}};
+  const th=rel(host.querySelector('.sh.trunk')), gh=rel(host.querySelector('.sh.gr'));
+  const fx=th.x+th.w/2, mx=gh.x+gh.w/2;
+  const ys={};['A','B','C'].forEach(L=>{const r=rel(host.querySelector(`.lane-${L} .lane-head`));ys[L]={y:r.y+14,x:r.x}});
+  const fy=ys.B.y, my=fy;
+  svg.setAttribute('viewBox',`0 0 ${R.width} ${R.height}`);
+  let d='';
+  ['A','C','B'].forEach(L=>{
+    const col=LC[L], {y,x}=ys[L], g=gradKey(L);
+    const gx=(()=>{const e=host.querySelector(`.sh[data-k="${g}"]`);const r=rel(e);return r.x+r.w/2})();
+    d+=`<path d="M${gx} ${y}H${mx-44}C${mx-14} ${y} ${mx-14} ${my} ${mx} ${my}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7" opacity=".65"/>`;
+    d+=`<path d="M${fx} ${fy}C${fx+34} ${fy} ${x-34} ${y} ${x} ${y}H${gx}" fill="none" stroke="${col}" stroke-width="${L==='B'?4:3}" stroke-linecap="round"/>`;
+    const gh2=S[L].ghost;
+    if(gh2&&gh2!==g){const e=host.querySelector(`.sh[data-k="${gh2}"]`);const r=rel(e);const ox=r.x+r.w/2;
+      d+=`<circle cx="${ox}" cy="${y}" r="8" fill="#fff" stroke="${col}" stroke-width="2" stroke-dasharray="3 3"/><text x="${ox+13}" y="${y+4}" font-size="10.5" font-weight="700" fill="#6A7189" style="paint-order:stroke;stroke:#F6F7FB;stroke-width:4px">이전 졸업</text>`;}
+    d+=`<circle cx="${gx}" cy="${y}" r="8" fill="${col}" stroke="#fff" stroke-width="3"/><use href="#i-check" class="ic" x="${gx-5}" y="${y-5}" width="10" height="10" style="color:${L==='B'?'#171C2C':'#fff'};stroke-width:3"/>`;
+  });
+  d+=`<circle cx="${fx}" cy="${fy}" r="9" fill="#171C2C" stroke="#fff" stroke-width="3"/>`;
+  d+=`<circle cx="${mx}" cy="${my}" r="14" fill="#171C2C" stroke="#fff" stroke-width="3"/><use href="#i-cap" class="ic" x="${mx-8}" y="${my-8}" width="16" height="16" style="color:#fff"/>`;
+  svg.innerHTML=d;
+}
+
+/* ================= 모바일 ================= */
+let mLane=1;
+function renderMobile(){
+  const tabs=document.getElementById('mTabs'), pages=document.getElementById('mPages');
+  const sc=[...pages.children].map(p=>p.scrollTop), sl=pages.scrollLeft;
+  tabs.innerHTML=`<svg class="m-fork" viewBox="0 0 26 60" aria-hidden="true"><g fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M3 30C14 30 12 8 23 8" stroke="#2F6FE4"/><path d="M3 30H23" stroke="#FF7A1A"/><path d="M3 30C14 30 12 52 23 52" stroke="#0B8F77"/></g><circle cx="4" cy="30" r="3.5" fill="#171C2C"/></svg>`+
+   ['A','B','C'].map((L,i)=>{const g=gradKey(L);return `<button class="m-tab lane-${L}" role="tab" aria-selected="${i===mLane}" data-tab="${i}">${LANEMETA[L].rec?'<span class="rec">추천</span>':''}<b><i>${L}</i>${L==='A'?'휴학만':L==='B'?'휴학+계절':'인턴 병행'}</b><small>${sName(g).replace('Spring','Spr')}</small></button>`}).join('');
+  pages.innerHTML=['A','B','C'].map(L=>{
+    const m=LANEMETA[L], g=gradKey(L), d=delta(g);
+    let h=`<section class="m-page lane-${L}" data-scroll role="tabpanel" aria-label="${L} 전략"><div class="mh"><div class="t"><i>${L}</i>${m.name}${m.rec?'<em>추천</em>':''}</div><div class="g"><strong>${sName(g)}</strong><span>졸업</span><span class="d ${d.late?'late':'ok'}">${d.t}</span></div><div class="rk"><svg class="ic"><use href="#i-warn"/></svg><span>${m.risk}</span></div></div>`;
+    h+=`<div class="mrow mnow"><div class="mrail"><i style="background:var(--ink);border-color:var(--ink)"></i></div><div class="mc"><div><b>지금 · Spring 2027</b></div><span>15학점 수강 중</span></div></div>`;
+    SEMS.forEach((s,i)=>{
+      const leave=S[L].leave.includes(s.k), after=sIdx(g)<i, isG=g===s.k;
+      const arr=S[L].sems[s.k];
+      h+=`<div class="mrow ${after?'after':''} ${isG?'gradrow':''}"><div class="mrail"><i></i></div>`;
+      if(leave){h+=`<div class="mc leave" data-cell data-lane="${L}" data-sem="${s.k}"><b>${s.s} ${s.y}</b><span style="font-size:12px;color:var(--mute);margin-left:auto">휴학 · 인턴십</span></div></div>`;return}
+      const cr=creditsOf(L,s.k), ff=fairfax(L).includes(s.k), cap=s.t==='su'?9:18;
+      h+=`<div class="mc ${s.t==='su'?'su':''}" data-cell data-lane="${L}" data-sem="${s.k}"><div class="cl"><b>${s.s} ${s.y}</b><span>${cr?`<span class="${cr>cap?'over':''}">${cr}학점${cr>cap?' 초과':''}</span>`:''}${ff?` <span class="fx">· Fairfax</span>`:''}${S[L].note[s.k]?` <span class="fx">· ${S[L].note[s.k]}</span>`:''}</span></div><div class="chips">${arr.map(x=>chipHTML(x,L)).join('')}</div>${arr.length?'':`<div class="empty">${s.t==='su'?'계절학기 없음 · 여기로 끌어 놓기':'비어 있음'}</div>`}</div></div>`;
+    });
+    h+=`<div class="mrow gradrow"><div class="mrail"><i></i></div><div class="mc" style="display:flex;align-items:center;gap:8px;font-weight:700"><svg class="ic" style="color:var(--lc-ink)"><use href="#i-cap"/></svg>졸업 ${sName(g)}</div></div></section>`;
+    return h;
+  }).join('');
+  [...pages.children].forEach((p,i)=>p.scrollTop=sc[i]||0);
+  pages.scrollLeft=sl;
+  document.getElementById('mFind').innerHTML=`<span style="flex:none;font-size:12px;font-weight:700;color:var(--mute)">먼저 찾은 것</span>`+FIND.map((f,i)=>`<button class="f${i+1}" data-findm="${i}"><svg class="ic"><use href="#i-${f.ic}"/></svg>${f.short}</button>`).join('');
+}
+function selectLane(i,smooth=true){
+  mLane=i;const pages=document.getElementById('mPages');
+  pages.scrollTo({left:i*pages.clientWidth,behavior:smooth?'smooth':'auto'});
+  document.querySelectorAll('.m-tab').forEach((t,j)=>t.setAttribute('aria-selected',j===i));
+}
+
+/* ================= 채팅 ================= */
+let CHAT=[
+ {w:'u',h:'Fall 2027에 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고 싶고 마지막 두 학기는 Fairfax에서 보내고 싶어.'},
+ {w:'ai',h:`<div class="bd">전략을 3개 만들었어요. 졸업을 안 늦추는 건 B와 C예요. <b>B를 추천해요.</b> 인턴 학기를 통째로 비우면서 Spring 2029에 졸업해요.</div><div class="tagrow">${src('ai')}</div>`},
+ {w:'u',h:'A에 계절학기 두 번 넣으면 졸업이 당겨져?'},
+ {w:'ai',h:`<div class="bd">네. Summer 2027과 2028에 2과목씩 넣으면 당겨져요. B로 반영했어요.</div><div class="dcard"><div class="row"><span>졸업</span><span><s>Fall 2029</s> → <span class="to">Spring 2029</span></span></div><div class="row"><span>계절학기</span><span class="to">+2</span></div><div class="row"><span>새 위험</span><span>여름 2회 부담</span></div></div><div class="tagrow">${src('ai','AI 추정 · 개설 미확정')}${src('advisor')}</div>`}
+];
+const QUICK=['STAT 250 빼면?','Fairfax 한 학기만 가면?','C는 GPA에 얼마나 부담이야?'];
+function renderChat(){
+  const html=CHAT.map(m=>m.w==='u'?`<div class="m u">${m.h}</div>`:m.w==='sys'?`<div class="m sys">${m.h}</div>`:`<div class="m ai">${m.h}</div>`).join('');
+  ['msgsD','msgsM'].forEach(id=>{const e=document.getElementById(id);e.innerHTML=html;e.scrollTop=e.scrollHeight});
+  const last=[...CHAT].reverse().find(m=>m.w==='ai'||m.w==='sys');
+  document.getElementById('lastM').textContent='AI에게 계획을 바꿔 달라고 하세요';
+}
+function sendUser(text){
+  text=text.trim();if(!text)return;
+  CHAT.push({w:'u',h:esc(text)});CHAT.push({w:'ai',h:'<span class="typing"><i></i><i></i><i></i></span>'});renderChat();
+  setTimeout(()=>{CHAT.pop();answer(text);renderChat()},650);
+}
+function answer(t){
+  if(/STAT\s*250/.test(t)){
+    const f=findChip('B',(S.B.sems.su27.find(x=>x.code==='STAT 250')||{}).id);
+    if(!f){CHAT.push({w:'ai',h:'<div class="bd">STAT 250은 이미 B에서 뺐어요.</div>'});return}
+    snap();
+    S.B.sems.su27[f.i]=ph('교양 선택',{new:1});
+    const g0='sp29';
+    CHAT.push({w:'ai',h:`<div class="bd">STAT 250을 교양 선택 자리로 바꿨어요. 졸업은 그대로고, 3학점을 쓸 곳이 생겼어요.</div><div class="dcard"><div class="row"><span>Summer 2027</span><span><s>STAT 250</s> → <span class="to">교양 선택</span></span></div><div class="row"><span>졸업</span><span>Spring 2029 · 변화 없음</span></div></div><div class="tagrow">${src('audit')}</div>`});
+    showToast({title:'B를 바꿨어요',rows:[['과목',`<s>STAT 250</s><span class="arr">→</span><span class="to">교양 선택</span>`],['졸업','Spring 2029 · 변화 없음']],note:'Mason Core Quant 중복이 사라졌어요.',undo:true});
+    renderAll();
+  }else if(/Fairfax/.test(t)){
+    CHAT.push({w:'ai',h:`<div class="bd">Fairfax 학기를 줄일 수 있는지는 Four-Year Plan 1~6학기 이수에 달려 있어요. 휴학 때문에 순서가 바뀌었는지 먼저 확인해야 해요.</div><div class="tagrow">${src('official','공식 · 전환 규정')}${src('advisor')}</div>`});
+  }else if(/GPA/.test(t)){
+    CHAT.push({w:'ai',h:`<div class="bd">C는 Spring 2028이 18학점이에요. 인턴과 겹치면 현재 3.41을 지키기 빠듯할 수 있어요.</div><div class="tagrow">${src('ai')}${src('assume','가정 · 인턴 주 15시간')}</div>`});
+  }else{
+    CHAT.push({w:'ai',h:'<div class="bd">이 시안은 위의 예시 질문에만 답해요. 칩을 끌어 옮겨 보는 것도 같은 계획을 바꿔요.</div>'});
+  }
+}
+
+/* ================= 토스트 ================= */
+let toastT=null;
+function showToast(o,sticky){
+  const rows=o.rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+  const h=`<div class="toast" role="status"><div class="th"><svg class="ic"><use href="#i-check"/></svg>${o.title}<button class="x" data-xtoast aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div><dl class="df">${rows}</dl>${o.note?`<div class="tn">${o.note}</div>`:''}${o.undo?`<button class="undo" data-undo><svg class="ic" style="width:13px;height:13px"><use href="#i-undo"/></svg>되돌리기</button>`:''}</div>`;
+  document.getElementById('toastD').innerHTML=h;document.getElementById('toastM').innerHTML=h;
+  clearTimeout(toastT);if(!sticky)toastT=setTimeout(clearToast,9000);
+}
+function clearToast(){document.getElementById('toastD').innerHTML='';document.getElementById('toastM').innerHTML=''}
+function toastMsg(msg){showToast({title:msg,rows:[]}),document.querySelectorAll('.toast .df').forEach(e=>e.remove())}
+
+/* ================= 이동 ================= */
+function snap(){HIST.push(JSON.stringify(S));if(HIST.length>30)HIST.shift()}
+function undo(){
+  if(!HIST.length){toastMsg('되돌릴 변경이 없어요');return}
+  S=JSON.parse(HIST.pop());CHAT.push({w:'sys',h:'<b>되돌렸어요</b>'});clearToast();renderAll();renderChat();
+}
+function moveChip(L,id,to,viaKey){
+  const f=findChip(L,id);if(!f||f.k===to)return;
+  const v=validate(L,f.ch,to);
+  if(!v.ok){toastMsg(v.msg);return false}
+  const g0=gradKey(L), c0=creditsOf(L,f.k), c1=creditsOf(L,to);
+  snap();
+  S[L].sems[f.k].splice(f.i,1);S[L].sems[to].push(f.ch);
+  const g1=gradKey(L);
+  if(S[L].ghost&&S[L].ghost===g1)S[L].ghost=null;
+  const rows=[['학기',`<s>${sName(f.k)}</s><span class="arr">→</span><span class="to">${sName(to)}</span>`]];
+  if(g0!==g1)rows.push(['졸업',`<s>${sName(g0)}</s><span class="arr">→</span><span class="to">${sName(g1)}</span>`]);
+  const cap=SEMS[sIdx(to)].t==='su'?9:18,n1=creditsOf(L,to);
+  let note=`${L} 전략 · ${f.k===to?'':sName(to)+' '+n1+'학점'}`;
+  if(n1>cap)note=`${sName(to)}이 ${n1}학점이에요. ${cap===18?'18학점을 넘으면 advisor 승인이 필요해요.':'여름은 9학점까지가 일반적이에요.'}`;
+  else if(g0!==g1)note=`${L} 전략의 졸업 시점이 바뀌었어요.`;
+  showToast({title:`${f.ch.code} 옮겼어요`,rows,note,undo:true});
+  CHAT.push({w:'sys',h:`<b>${L}</b> · ${esc(f.ch.code)} ${sName(f.k)} → ${sName(to)}${g0!==g1?` · 졸업 <b>${sName(g0)} → ${sName(g1)}</b>`:''}`});
+  renderAll();renderChat();
+  document.querySelectorAll(`[data-chip="${id}"]`).forEach(e=>{e.classList.add('pulse');setTimeout(()=>e.classList.remove('pulse'),400)});
+  return true;
+}
+function renderAll(){renderCanvas();renderMobile()}
+
+/* ================= 드래그 ================= */
+let drag=null,autoT=null,last={x:0,y:0};
+document.addEventListener('pointerdown',e=>{
+  const chip=e.target.closest('.chip');if(!chip||e.button>0||chip.classList.contains('ghost'))return;
+  if(e.pointerType==='touch'&&!e.target.closest('.grip'))return;
+  drag={chip,id:chip.dataset.chip,lane:chip.dataset.lane,sx:e.clientX,sy:e.clientY,on:false};
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;last={x:e.clientX,y:e.clientY};
+  if(!drag.on){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;startDrag(e)}
+  moveDrag(e);
+});
+window.addEventListener('pointerup',e=>{
+  if(!drag)return;
+  if(drag.on)endDrag(e);else openPop(drag.chip);
+  drag=null;
+});
+window.addEventListener('pointercancel',()=>{if(drag&&drag.on)cleanupDrag();drag=null});
+function startDrag(e){
+  closePop();
+  const r=drag.chip.getBoundingClientRect();
+  const g=drag.chip.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';g.style.setProperty('--h',r.height+'px');
+  document.body.appendChild(g);
+  drag.ghost=g;drag.ox=drag.sx-r.left;drag.oy=drag.sy-r.top;drag.on=true;
+  drag.chip.classList.add('lifted');
+  document.body.classList.add('dragging','dz-'+drag.lane);
+  autoT=setInterval(autoScroll,16);
+}
+function moveDrag(e){
+  drag.ghost.style.transform=`translate(${e.clientX-drag.ox}px,${e.clientY-drag.oy}px) rotate(3deg) scale(1.06)`;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const cell=el&&el.closest('[data-cell]');
+  document.querySelectorAll('.drop-ok,.drop-bad').forEach(x=>x.classList.remove('drop-ok','drop-bad'));
+  drag.target=null;
+  if(cell&&cell.dataset.lane===drag.lane){
+    const f=findChip(drag.lane,drag.id);
+    if(f&&cell.dataset.sem!==f.k){const v=validate(drag.lane,f.ch,cell.dataset.sem);cell.classList.add(v.ok?'drop-ok':'drop-bad');drag.target=cell.dataset.sem}
+  }
+}
+function autoScroll(){
+  if(!drag||!drag.on)return;
+  const el=document.elementFromPoint(last.x,last.y);const sc=el&&el.closest('[data-scroll]');if(!sc)return;
+  const r=sc.getBoundingClientRect();
+  if(sc.classList.contains('m-page')){if(last.y<r.top+60)sc.scrollTop-=10;else if(last.y>r.bottom-150)sc.scrollTop+=10}
+  else{if(last.x<r.left+80)sc.scrollLeft-=12;else if(last.x>r.right-80)sc.scrollLeft+=12}
+}
+function cleanupDrag(){
+  clearInterval(autoT);
+  if(drag.ghost)drag.ghost.remove();
+  drag.chip.classList.remove('lifted');
+  document.body.classList.remove('dragging','dz-A','dz-B','dz-C');
+  document.querySelectorAll('.drop-ok,.drop-bad').forEach(x=>x.classList.remove('drop-ok','drop-bad'));
+}
+function endDrag(e){
+  const t=drag.target,L=drag.lane,id=drag.id;
+  const el=document.elementFromPoint(e.clientX,e.clientY);const cell=el&&el.closest('[data-cell]');
+  cleanupDrag();
+  if(t)moveChip(L,id,t);
+  else if(cell&&cell.dataset.lane===L){const f=findChip(L,id);if(f&&cell.dataset.sem!==f.k)moveChip(L,id,cell.dataset.sem)}
+}
+document.addEventListener('keydown',e=>{
+  const chip=e.target.closest&&e.target.closest('.chip');
+  if(chip&&e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    e.preventDefault();
+    const L=chip.dataset.lane,id=chip.dataset.chip,f=findChip(L,id);let i=sIdx(f.k);const dir=e.key==='ArrowRight'?1:-1;
+    do{i+=dir}while(SEMS[i]&&S[L].leave.includes(SEMS[i].k));
+    if(!SEMS[i])return;
+    if(moveChip(L,id,SEMS[i].k)!==undefined){const n=document.querySelector(`${chip.closest('.m-page')?'.m-page ':'.cv '}[data-chip="${id}"]`);n&&n.focus()}
+  }
+  if(e.key==='Escape')closePop();
+});
+
+/* ================= 팝오버 ================= */
+function openPop(chip){
+  closePop();
+  const L=chip.dataset.lane,code=chip.dataset.code,f=findChip(L,chip.dataset.chip);if(!f)return;
+  const inf=INFO[code],ph=f.ch.ph;
+  const body=ph?['정해지지 않은 자리예요. 요건에 맞는 과목을 나중에 고르면 돼요.',['assume']]:(inf||['학점 '+f.ch.cr+'. 특별한 제약은 찾지 못했어요.',[]]);
+  let extra='';
+  if(L==='B'&&code==='CDS 302')extra=src('advisor','Summer 개설 확인 필요');
+  if(code==='CDS 303')extra=src('official','공식 · Fall만');
+  const html=`<h5>${esc(code)}</h5><div class="meta">${f.ch.cr}학점 · ${sName(f.k)} · ${L} 전략</div><p>${body[0]}</p><div class="tagrow">${body[1].map(k=>src(k)).join('')}${extra}</div>`;
+  const p=document.createElement('div');p.className='pop';p.innerHTML=html;p.id='pop';
+  document.getElementById('popHost').appendChild(p);
+  const r=chip.getBoundingClientRect(),pw=250,ph2=p.offsetHeight;
+  let x=Math.min(Math.max(8,r.left),innerWidth-pw-8),y=r.bottom+8;if(y+ph2>innerHeight-8)y=r.top-ph2-8;
+  p.style.left=x+'px';p.style.top=y+'px';
+}
+function closePop(){const p=document.getElementById('pop');p&&p.remove()}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('.chip'))closePop()});
+
+/* ================= 이벤트 위임 ================= */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const chip=t.closest('.chip');if(chip&&e.detail===0)openPop(chip);
+  if(t.closest('[data-xtoast]'))clearToast();
+  if(t.closest('[data-undo]'))undo();
+  if(t.closest('#undoD'))undo();
+  const nf=t.closest('[data-find]');
+  if(nf){const f=FIND[+nf.dataset.find];if(f.pulse)pulseCode(f.pulse)}
+  const mf=t.closest('[data-findm]');
+  if(mf){openFindSheet(+mf.dataset.findm)}
+  const fl=t.closest('[data-flist]');
+  if(fl){const f=FIND[+fl.dataset.flist];closeSheets();if(f.pulse){selectLane(1);setTimeout(()=>pulseCode(f.pulse),350)}}
+  const tab=t.closest('[data-tab]');if(tab)selectLane(+tab.dataset.tab);
+  if(t.closest('#askM'))openSheet('chatSheet');
+  if(t.closest('[data-close]')||t.closest('#scrim'))closeSheets();
+  const q=t.closest('[data-q]');if(q){sendUser(QUICK[+q.dataset.q])}
+});
+function pulseCode(code){
+  document.querySelectorAll(`.lane-B [data-code="${code}"], .m-page.lane-B [data-code="${code}"]`).forEach(e=>{e.classList.add('pulse');e.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});setTimeout(()=>e.classList.remove('pulse'),3500)});
+}
+function openSheet(id){document.getElementById('scrim').classList.add('on');document.getElementById(id).classList.add('open');const m=document.getElementById('msgsM');m.scrollTop=m.scrollHeight}
+function closeSheets(){document.getElementById('scrim').classList.remove('on');document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'))}
+function openFindSheet(){
+  document.getElementById('findList').innerHTML=FIND.map((f,i)=>`<button class="note ${f.cls}" style="width:100%;transform:none" data-flist="${i}"><h4><svg class="ic"><use href="#i-${f.ic}"/></svg>${f.t}</h4><p>${f.p}</p><div class="tagrow">${f.tags.join('')}</div></button>`).join('');
+  openSheet('findSheet');
+}
+['D','M'].forEach(s=>{
+  document.getElementById('quick'+s).innerHTML=QUICK.map((q,i)=>`<button type="button" data-q="${i}">${q}</button>`).join('');
+  document.getElementById('form'+s).addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('in'+s);sendUser(i.value);i.value=''});
+});
+document.getElementById('mPages').addEventListener('scroll',()=>{
+  const p=document.getElementById('mPages');const i=Math.round(p.scrollLeft/p.clientWidth);
+  if(i!==mLane){mLane=i;document.querySelectorAll('.m-tab').forEach((t,j)=>t.setAttribute('aria-selected',j===i))}
+},{passive:true});
+
+/* ================= 랜딩 업로드 ================= */
+const files={T:false,D:false};
+[['dropT','T'],['dropD','D']].forEach(([id,k])=>{
+  const el=document.getElementById(id);
+  el.querySelector('input').addEventListener('change',ev=>{
+    const f=ev.target.files[0];if(!f)return;files[k]=true;el.classList.add('done');el.querySelector('.st').textContent=f.name+' · 이 기기에서만 읽는 중';
+    document.getElementById('hint').textContent='';
+  });
+});
+document.getElementById('makeBtn').addEventListener('click',()=>{
+  const h=document.getElementById('hint');
+  if(files.T&&files.D){location.hash='sec-ws';h.textContent=''}else h.textContent='PDF 2개를 먼저 올려 주세요';
+});
+
+/* ================= 시작 ================= */
+renderAll();renderChat();
+requestAnimationFrame(()=>{selectLane(1,false);drawGraph()});
+document.fonts&&document.fonts.ready.then(()=>{drawGraph()});
+new ResizeObserver(drawGraph).observe(document.getElementById('lanes'));
+showToast({title:'B로 바꿨어요',rows:[['졸업',`<s>Fall 2029</s><span class="arr">→</span><span class="to">Spring 2029</span>`],['학기','계절학기 +2']],note:'새 위험 1개 · 계절학기 개설은 아직 확정이 아니에요.'},true);
+</script>
+</body>
+</html>

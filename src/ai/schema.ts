@@ -1,0 +1,286 @@
+import { z } from 'zod'
+
+/* ---------- vocabulary ---------- */
+
+/** Where a statement comes from. Shown to the student next to every claim. */
+export const BASIS = ['official', 'audit', 'assumption', 'estimate', 'confirm'] as const
+export type Basis = (typeof BASIS)[number]
+export const SEVERITY = ['high', 'medium', 'low'] as const
+export type Severity = (typeof SEVERITY)[number]
+
+const basis = z.enum(BASIS)
+
+/* ---------- AI response ---------- */
+
+export const FindingSchema = z.object({
+  kind: z.enum(['risk', 'opportunity']),
+  title: z.string(),
+  detail: z.string(),
+  basis,
+  severity: z.enum(SEVERITY),
+})
+export type AiFinding = z.infer<typeof FindingSchema>
+
+export const ClaimSchema = z.object({ text: z.string(), basis })
+export type Claim = z.infer<typeof ClaimSchema>
+
+export const PlanCourseSchema = z.object({
+  code: z.string(),
+  credits: z.number(),
+  why: z.string(),
+  satisfies: z.array(z.string()),
+})
+export type StrategyCourse = z.infer<typeof PlanCourseSchema>
+
+export const SemesterSchema = z.object({
+  /** "Fall 2027" */
+  term: z.string(),
+  campus: z.enum(['Songdo', 'Fairfax', 'Other']),
+  kind: z.enum(['study', 'leave', 'summer', 'intern']),
+  courses: z.array(PlanCourseSchema),
+})
+export type StrategySemester = z.infer<typeof SemesterSchema>
+
+export const StrategySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  thesis: z.string(),
+  semesters: z.array(SemesterSchema),
+  pros: z.array(ClaimSchema),
+  cons: z.array(ClaimSchema),
+  risks: z.array(ClaimSchema),
+  /** What the model believes. Code overwrites it with the computed term when they differ. */
+  graduationTermClaim: z.string(),
+})
+export type Strategy = z.infer<typeof StrategySchema>
+
+export const StrategyResponseSchema = z.object({
+  understanding: z.string(),
+  findings: z.array(FindingSchema),
+  strategies: z.array(StrategySchema),
+  recommendation: z.object({ strategyId: z.string(), why: z.string() }),
+  nextActions: z.array(z.string()),
+  advisorQuestions: z.array(z.string()),
+})
+export type StrategyResponse = z.infer<typeof StrategyResponseSchema>
+
+export const ChangeSchema = z.object({
+  strategyId: z.string(),
+  before: z.string(),
+  after: z.string(),
+})
+export type Change = z.infer<typeof ChangeSchema>
+
+/** Revise returns ONLY the strategies it modified (full objects) plus a change log. */
+export const ReviseResponseSchema = z.object({
+  understanding: z.string(),
+  strategies: z.array(StrategySchema),
+  changes: z.array(ChangeSchema),
+  recommendation: z.object({ strategyId: z.string(), why: z.string() }),
+  nextActions: z.array(z.string()),
+  advisorQuestions: z.array(z.string()),
+})
+export type ReviseResponse = z.infer<typeof ReviseResponseSchema>
+
+const schemaCache = new Map<string, Record<string, unknown>>()
+
+/** JSON Schema handed to providers (draft-07 subset, no $schema key). Cached: building it costs CPU. */
+export function jsonSchemaFor(kind: 'strategy' | 'revise'): Record<string, unknown> {
+  const hit = schemaCache.get(kind)
+  if (hit) return hit
+  const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
+  delete js['$schema']
+  schemaCache.set(kind, js)
+  return js
+}
+
+/* ---------- lenient parsing of model output ---------- */
+
+/** Extracts the JSON object from model text (handles code fences and leading prose). */
+export function extractJson(text: string): unknown {
+  const t = text.trim()
+  const fenced = /^```(?:json)?\s*([\s\S]*?)```\s*$/i.exec(t)
+  const body = fenced?.[1]?.trim() ?? t
+  try {
+    return JSON.parse(body)
+  } catch {
+    const a = body.indexOf('{')
+    const b = body.lastIndexOf('}')
+    if (a >= 0 && b > a) return JSON.parse(body.slice(a, b + 1))
+    throw new Error('no JSON object in model output')
+  }
+}
+
+function fixCredits(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(fixCredits)
+  if (x && typeof x === 'object') {
+    const o: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(x)) {
+      o[k] = k === 'credits' && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : fixCredits(v)
+    }
+    return o
+  }
+  return x
+}
+
+/** Small, safe repairs before validation: numeric strings for credits, missing optional arrays. */
+export function normalizeRaw(raw: unknown): unknown {
+  const o = fixCredits(raw)
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o
+  const r = { ...(o as Record<string, unknown>) }
+  for (const k of ['findings', 'nextActions', 'advisorQuestions', 'changes']) if (r[k] === undefined) r[k] = []
+  if (Array.isArray(r['strategies'])) {
+    r['strategies'] = r['strategies'].map((s: unknown) => {
+      if (!s || typeof s !== 'object') return s
+      const x = { ...(s as Record<string, unknown>) }
+      for (const k of ['pros', 'cons', 'risks']) if (x[k] === undefined) x[k] = []
+      if (Array.isArray(x['semesters'])) {
+        x['semesters'] = x['semesters'].map((m: unknown) => {
+          if (!m || typeof m !== 'object') return m
+          const y = { ...(m as Record<string, unknown>) }
+          if (y['courses'] === undefined) y['courses'] = []
+          if (Array.isArray(y['courses'])) {
+            y['courses'] = y['courses'].map((c: unknown) => (c && typeof c === 'object' ? { why: '', satisfies: [], ...(c as Record<string, unknown>) } : c))
+          }
+          return y
+        })
+      }
+      return x
+    })
+  }
+  return r
+}
+
+export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string }
+
+function parseWith<T>(schema: z.ZodType<T>, text: string): ParseResult<T> {
+  let raw: unknown
+  try {
+    raw = extractJson(text)
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'invalid JSON' }
+  }
+  const r = schema.safeParse(normalizeRaw(raw))
+  if (r.success) return { ok: true, data: r.data }
+  const first = r.error.issues[0]
+  return { ok: false, error: `schema: ${first?.path.join('.') || '(root)'} ${first?.message ?? 'invalid'}` }
+}
+
+export const parseStrategyResponse = (text: string): ParseResult<StrategyResponse> => parseWith(StrategyResponseSchema, text)
+export const parseReviseResponse = (text: string): ParseResult<ReviseResponse> => parseWith(ReviseResponseSchema, text)
+
+/* ---------- request schemas (untrusted input; enforced by the worker) ---------- */
+
+const short = (n: number) => z.string().max(n)
+const list = (items: number, len: number) => z.array(short(len)).max(items)
+
+export const ContextPayloadSchema = z.object({
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  student: z.object({
+    programId: short(24).optional(),
+    program: short(160),
+    concentration: short(80).optional(),
+    catalogYear: short(30).optional(),
+    campus: short(40).optional(),
+    classStanding: short(30).optional(),
+  }),
+  standing: z.object({
+    gpa: z.number().min(0).max(4.5).nullable(),
+    gpaHours: z.number().min(0).max(400),
+    earnedCredits: z.number().min(0).max(400),
+    upperLevelCredits: z.number().min(0).max(400),
+    inProgressCredits: z.number().min(0).max(60),
+    transferCredits: z.number().min(0).max(200),
+    creditsToGraduate: z.number().min(0).max(400),
+    upperToGraduate: z.number().min(0).max(400),
+    lastCompletedTerm: short(20).nullable(),
+    currentTerm: short(20).nullable(),
+    nextTerm: short(20),
+    programGpa: z.number().min(0).max(4.5).optional(),
+  }),
+  completed: list(150, 40),
+  inProgress: list(30, 40),
+  transfer: list(60, 40),
+  remaining: list(60, 260),
+  satisfied: list(40, 100),
+  chains: list(32, 180),
+  exceptions: list(10, 160),
+  notes: list(10, 160),
+  codeFindings: list(12, 200),
+  policyIds: list(14, 60),
+  /** Max characters of each policy rule rendered into the prompt (the client lowers it to fit the budget). */
+  ruleChars: z.number().int().min(80).max(600).optional(),
+})
+export type ContextPayload = z.infer<typeof ContextPayloadSchema>
+
+const goalField = short(1500).min(1)
+const lang = short(8).optional()
+
+export const AnalyzeRequestSchema = z.object({
+  goal: goalField,
+  lang,
+  context: ContextPayloadSchema,
+  turnstileToken: short(2100).optional(),
+})
+export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>
+
+/** Compact view of a strategy sent back with a revision request. */
+export const CompactStrategySchema = z.object({
+  id: short(40),
+  name: short(100),
+  thesis: short(300),
+  graduationTerm: short(20),
+  semesters: z
+    .array(
+      z.object({
+        term: short(20),
+        campus: short(10),
+        kind: short(10),
+        courses: z.array(short(24)).max(10),
+      }),
+    )
+    .max(14),
+})
+export type CompactStrategy = z.infer<typeof CompactStrategySchema>
+
+export const ReviseRequestSchema = z.object({
+  goal: goalField,
+  lang,
+  context: ContextPayloadSchema,
+  current: z.array(CompactStrategySchema).min(1).max(4),
+  /** User change request, or the machine-generated issue list when mode is "repair". */
+  request: short(1500).min(1),
+  mode: z.enum(['user', 'repair']).default('user'),
+  issues: list(30, 240).optional(),
+  turnstileToken: short(2100).optional(),
+})
+export type ReviseRequest = z.infer<typeof ReviseRequestSchema>
+
+/* ---------- response envelope ---------- */
+
+export interface ProviderMeta {
+  provider: string
+  model: string
+  latencyMs: number
+  inputTokens?: number
+  outputTokens?: number
+  /** Providers that were tried and failed before this one (names + status only). */
+  failed?: { provider: string; model: string; reason: string }[]
+}
+export interface ApiOk<T> {
+  ok: true
+  data: T
+  meta: ProviderMeta
+}
+export interface ApiErr {
+  ok: false
+  error: string
+  message: string
+  failed?: ProviderMeta['failed']
+}
+export type ApiResult<T> = ApiOk<T> | ApiErr
+
+/** Rendering/clamping helpers keep model text from growing without bound. */
+export function clampText(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s
+}

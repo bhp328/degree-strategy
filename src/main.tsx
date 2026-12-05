@@ -1,9 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
+import './app/styles.css'
+import { App } from './app/App'
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('#root not found')
+createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>,

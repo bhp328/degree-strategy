@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Strategy · 03 졸업 노선도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --ink:#16202E; --ink2:#4B576A; --ink3:#8590A2;
+  --rule:#E3E8EF; --wash:#F5F7FA; --paper:#fff;
+  --A:#D26A00; --B:#1F5BFF; --C:#0E8F63;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);color:var(--ink);background:var(--wash);font-size:14px;line-height:1.6;letter-spacing:-0.005em;font-feature-settings:"tnum" 1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+ul,ol{list-style:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+b,strong{font-weight:650}
+
+/* ---------- doc chrome ---------- */
+.doc{max-width:1440px;margin:0 auto;padding:44px 40px 28px}
+.doc-id{display:flex;align-items:center;gap:14px}
+.doc h1{font-size:30px;font-weight:700;letter-spacing:-0.03em;line-height:1.2}
+.refs{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;max-width:1100px}
+.refs li{font-size:13.5px;color:var(--ink2);padding-top:12px;border-top:1px solid var(--rule)}
+.refs b{display:block;color:var(--ink);margin-bottom:2px}
+.cap{max-width:1440px;margin:36px auto 12px;padding:0 40px;font-size:13px;color:var(--ink3);display:flex;gap:10px;align-items:baseline}
+.cap b{color:var(--ink);font-size:15px}
+.stage{width:100%;max-width:1440px;margin:0 auto;overflow:hidden;background:var(--paper);box-shadow:0 0 0 1px var(--rule)}
+.frame{width:1440px;transform-origin:0 0;background:var(--paper)}
+.m-wrap{display:flex;justify-content:center;padding:0 16px 80px}
+
+/* ---------- shared atoms ---------- */
+.badge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font-weight:750;font-size:15px;letter-spacing:0;flex:none}
+.badge.sm{width:22px;height:22px;font-size:12.5px}
+.src{display:inline-block;font-size:11px;line-height:1;padding:3px 6px;border-radius:4px;font-weight:600;white-space:nowrap;vertical-align:1px;letter-spacing:0}
+.src.fact{background:var(--ink);color:#fff}
+.src.audit{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.src.assume{box-shadow:inset 0 0 0 1px var(--ink2);color:var(--ink2);background:repeating-linear-gradient(135deg,#fff 0 3px,#EEF1F5 3px 4px)}
+.src.ai{background:#E8ECF2;color:var(--ink2)}
+.src.adv{box-shadow:inset 0 0 0 1.5px var(--ink),inset 4px 0 0 var(--ink);color:var(--ink);padding-left:10px}
+.gl{display:inline-block;vertical-align:-2px;margin-right:4px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-0.02em;font-size:16px}
+
+/* ---------- landing ---------- */
+.land-nav{display:flex;align-items:center;justify-content:space-between;padding:22px 64px}
+.land-nav a{font-size:14px;color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:1px}
+.land-main{display:grid;grid-template-columns:600px 1fr;gap:40px;padding:36px 64px 24px 64px;align-items:center}
+.land h2{font-size:60px;line-height:1.14;font-weight:760;letter-spacing:-0.045em}
+.lede{margin-top:22px;font-size:18px;line-height:1.65;color:var(--ink2);max-width:30em;letter-spacing:-0.015em}
+.drops{margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.drop{position:relative;display:block;border:1.5px dashed #B6BFCD;border-radius:12px;padding:16px 18px;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop:focus-within{border-color:var(--ink);background:var(--wash)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{display:block;font-size:14.5px}
+.drop span{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
+.drop.ok{border-style:solid;border-color:var(--B);background:#F2F6FF}
+.cta{margin-top:16px;background:var(--ink);color:#fff;border-radius:10px;padding:14px 22px;font-weight:650;font-size:15.5px;letter-spacing:-0.01em;display:inline-block;transition:background .15s}
+.cta:hover{background:#2A3A52}
+.priv{margin-top:14px;font-size:13px;color:var(--ink2);display:flex;gap:7px;align-items:center}
+.land-art{position:relative}
+.land-art svg{width:100%;height:auto;display:block}
+.steps{margin:8px 64px 0;padding:40px 0 56px;border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(3,1fr);gap:0;position:relative}
+.steps svg.rail{position:absolute;left:0;top:30px;width:100%;height:24px;overflow:visible}
+.steps li{padding-top:46px;padding-right:48px}
+.steps h4{font-size:17px;font-weight:700;letter-spacing:-0.02em}
+.steps p{font-size:14px;color:var(--ink2);margin-top:2px;max-width:22em}
+.land-foot{margin:0 64px;padding:0 0 40px;font-size:14px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+
+/* ---------- workspace (desktop) ---------- */
+.top{display:flex;align-items:center;gap:28px;padding:0 28px;height:60px;border-bottom:1px solid var(--rule)}
+.top .prof{display:flex;align-items:center;gap:18px;margin-left:12px;padding-left:28px;border-left:1px solid var(--rule);font-size:13.5px;color:var(--ink2);height:28px}
+.top .prof b{color:var(--ink)}
+.top .cred{display:flex;align-items:center;gap:8px}
+.top .bar{width:96px;height:6px;border-radius:3px;background:#E3E8EF;overflow:hidden}
+.top .bar i{display:block;height:100%;width:39.2%;background:var(--ink)}
+.top .sp{flex:1}
+.top a{font-size:13px;color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--rule)}
+.ws{display:grid;grid-template-columns:1088px 352px}
+.ws-main{padding:30px 28px 36px}
+.ws-head h2{font-size:34px;line-height:1.28;font-weight:740;letter-spacing:-0.04em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ws-head h2 .badge{width:36px;height:36px;font-size:19px;transform:translateY(1px)}
+.why{margin-top:8px;font-size:15px;color:var(--ink2)}
+.why .src{margin-left:6px}
+.concern{margin-top:16px;font-size:14px;color:var(--ink3);max-width:46em;padding-left:14px;border-left:2px solid var(--rule)}
+.concern a{color:var(--ink2);margin-left:6px;font-size:13px}
+
+.lanes{margin-top:26px;display:grid;grid-template-columns:256px 776px;align-items:start}
+.cards{padding-top:56px}
+.card{display:block;width:100%;height:116px;margin:4px 0;padding:11px 14px 10px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--rule);position:relative;transition:box-shadow .15s}
+.card:hover{box-shadow:inset 0 0 0 1px #B6BFCD}
+.card[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c),0 6px 16px -8px rgba(22,32,46,.28)}
+.card .r1{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;letter-spacing:-0.015em}
+.card .rec{margin-left:auto;font-size:11px;font-weight:650;background:var(--ink);color:#fff;border-radius:4px;padding:3px 6px;line-height:1}
+.card .r2{display:flex;align-items:baseline;justify-content:space-between;margin-top:5px}
+.card .arr{font-size:23px;font-weight:740;letter-spacing:-0.035em;line-height:1.2}
+.card .dl{font-size:12.5px;color:var(--ink2);font-weight:550}
+.card .rk{margin-top:4px;font-size:12px;line-height:1.45;color:var(--ink2);display:flex;gap:2px}
+.mapwrap svg{display:block}
+svg.map text{font-family:var(--font)}
+.map .hd{font-size:12.5px;font-weight:650;fill:var(--ink);text-anchor:middle}
+.map .hd.su{fill:var(--ink3);font-weight:550}
+.map .hd .yr{font-weight:450;fill:var(--ink3)}
+.map .now{font-size:10.5px;fill:var(--ink);font-weight:600;text-anchor:middle}
+.map .cl{font-size:11.5px;font-weight:650;fill:var(--ink);text-anchor:middle}
+.map .cr{font-size:11.5px;fill:var(--ink2);text-anchor:middle;font-weight:550}
+.map .loc{font-size:10.5px;fill:var(--ink3);text-anchor:middle}
+.map .np1{font-size:14px;font-weight:750;fill:var(--ink)}
+.map .np2{font-size:11px;fill:var(--ink2)}
+.map .plus{font-size:11.5px;font-weight:700;fill:var(--ink);text-anchor:middle}
+.stn,.lane-hit{cursor:pointer}
+.stn .fo{fill:none;stroke:transparent;stroke-width:2}
+.stn:focus-visible{outline:none}
+.stn:focus-visible .fo{stroke:var(--ink);stroke-dasharray:3 3}
+.stn:hover .hv{opacity:1}
+.hv{opacity:0;transition:opacity .12s}
+.legend{margin-top:6px;display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--ink2);align-items:center;padding-top:12px;border-top:1px solid var(--rule)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sep{width:1px;height:14px;background:var(--rule)}
+
+.under{margin-top:34px;display:grid;grid-template-columns:1fr 372px;gap:48px}
+.d-head{display:flex;align-items:center;gap:12px}
+.d-head h3{font-size:22px;font-weight:720;letter-spacing:-0.03em;line-height:1.2}
+.d-head p{font-size:13px;color:var(--ink2)}
+.courses{margin-top:14px;border-top:1px solid var(--ink)}
+.courses li{display:grid;grid-template-columns:132px 1fr 36px 92px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.courses .code{font-weight:700;font-size:14.5px;letter-spacing:-0.01em}
+.courses .cn{font-size:13.5px;line-height:1.4}
+.courses .cn small{display:block;font-size:12.5px;color:var(--ink2)}
+.courses .cr{font-size:13px;color:var(--ink2);text-align:right}
+.courses .tg{text-align:right}
+.courses li.warn .code,.courses li.warn .cn small{color:var(--ink)}
+.courses li.warn{background:linear-gradient(90deg,#F5F7FA,#fff);box-shadow:inset 3px 0 0 var(--ink);padding-left:10px;margin-left:-10px}
+.courses li.warn .cn small{font-weight:600}
+.notes{margin-top:14px;display:grid;gap:8px}
+.notes li{font-size:13.5px;color:var(--ink2);display:flex;gap:8px;align-items:baseline}
+.notes li .tgs{display:flex;gap:4px;flex:none}
+.empty{margin-top:14px;font-size:14px;color:var(--ink2)}
+.f-head{display:flex;align-items:baseline;justify-content:space-between;font-size:17px;font-weight:700;letter-spacing:-0.02em;padding-bottom:10px;border-bottom:1px solid var(--ink)}
+.f-head small{font-size:12.5px;color:var(--ink3);font-weight:450}
+.finds li{padding:13px 0;border-bottom:1px solid var(--rule)}
+.finds .x{font-size:14px;line-height:1.55}
+.finds .m{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.finds .go{margin-left:auto;font-size:12.5px;color:var(--ink);font-weight:600;border-bottom:1px solid var(--ink3);padding-bottom:0}
+.finds .go:hover{border-color:var(--ink)}
+
+/* chat */
+.chat{border-left:1px solid var(--rule);background:#FAFBFC;display:flex;flex-direction:column;min-height:100%}
+.chat h3{padding:20px 22px 12px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.chat h3 small{font-weight:450;color:var(--ink3);font-size:12px}
+.msgs{padding:4px 22px 18px;display:flex;flex-direction:column;gap:14px;flex:1}
+.me{align-self:flex-end;max-width:88%;background:var(--ink);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 13px;font-size:14px;line-height:1.5}
+.ai{max-width:100%;font-size:14px;line-height:1.6}
+.ai p+p{margin-top:6px}
+.ai .src{margin-left:4px}
+.diff{margin-top:10px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden}
+.diff h5{font-size:12.5px;font-weight:650;padding:9px 12px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center}
+.diff h5 button{font-size:12px;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--rule)}
+.diff dl{display:grid;grid-template-columns:auto 1fr;font-size:13px}
+.diff dt,.diff dd{padding:8px 12px;border-bottom:1px solid #EEF1F5}
+.diff dt{color:var(--ink2)}
+.diff dd{text-align:right}
+.diff dl>*:nth-last-child(-n+2){border-bottom:0}
+.diff s{color:var(--ink3);margin-right:2px}
+.diff .arrow{margin:0 5px;color:var(--ink3)}
+.diff dd b{font-weight:700}
+.compose{padding:14px 22px 22px;border-top:1px solid var(--rule);background:#fff}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sug button{font-size:12.5px;padding:5px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule);color:var(--ink2);transition:box-shadow .12s}
+.sug button:hover{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.box{display:flex;gap:8px;align-items:flex-end;border-radius:12px;box-shadow:inset 0 0 0 1px #B6BFCD;padding:8px 8px 8px 12px;background:#fff}
+.box:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.box textarea{flex:1;border:0;outline:0;resize:none;font:inherit;font-size:14px;line-height:1.5;min-height:42px;background:transparent;color:var(--ink)}
+.box textarea::placeholder{color:var(--ink3)}
+.send{background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-weight:650;font-size:13.5px}
+
+/* ---------- mobile ---------- */
+.phone{width:390px;background:#fff;border-radius:28px;box-shadow:0 0 0 1px #CBD3DF,0 24px 48px -24px rgba(22,32,46,.35);position:relative}
+.m-top{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
+.m-top .logo{font-size:15px}
+.m-top a{font-size:12.5px;color:var(--ink2);border-bottom:1px solid var(--rule);text-decoration:none}
+.m-prof{padding:0 18px 14px;font-size:12.5px;color:var(--ink2);display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.m-prof b{color:var(--ink)}
+.m-prof .bar{width:56px;height:5px;border-radius:3px;background:#E3E8EF;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:4px}
+.m-prof .bar i{display:block;height:100%;width:39.2%;background:var(--ink)}
+.m-head{padding:6px 18px 0}
+.m-head h2{font-size:24px;line-height:1.3;font-weight:740;letter-spacing:-0.04em}
+.m-head h2 .badge{width:26px;height:26px;font-size:14px;vertical-align:2px;margin:0 2px}
+.m-head .why{font-size:13.5px;margin-top:6px}
+.m-head .why .src{margin:3px 0 0;display:inline-block}
+.m-head details{margin-top:12px;font-size:13px;color:var(--ink3);padding-left:12px;border-left:2px solid var(--rule)}
+.m-head summary{cursor:pointer;list-style:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.m-head details[open] summary{display:block;overflow:visible}
+.m-head summary::-webkit-details-marker{display:none}
+.seg{margin:18px 18px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:0;z-index:5;background:#fff;padding:6px 0 8px}
+.seg button{padding:9px 10px 9px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--rule);min-height:68px;display:block}
+.seg button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}
+.seg .t{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650}
+.seg .a{display:block;margin-top:5px;font-size:15px;font-weight:740;letter-spacing:-0.03em;line-height:1.15}
+.seg .d{font-size:11.5px;color:var(--ink2);display:block;margin-top:1px}
+.m-risk{margin:6px 18px 0;font-size:13px;color:var(--ink2);display:flex;gap:2px;line-height:1.5}
+.m-jump{margin:10px 18px 0;font-size:13px}
+.m-jump a{color:var(--ink);font-weight:600;border-bottom:1px solid var(--ink3);text-decoration:none}
+.rows{margin-top:10px;padding:0 0 6px}
+.row{display:grid;grid-template-columns:92px 1fr;width:100%;text-align:left}
+.row svg{display:block}
+.row svg.gl{display:inline-block}
+.row{min-height:76px}.row.pass{min-height:44px}
+.row .tx{padding:7px 18px 8px 0}
+.row .tx .n{display:flex;align-items:baseline;gap:8px;font-size:16px;font-weight:700;letter-spacing:-0.025em}
+.row .tx .n small{font-size:12.5px;font-weight:500;color:var(--ink2);letter-spacing:0}
+.row .tx .s{font-size:12.5px;color:var(--ink2);margin-top:2px;line-height:1.45}
+.row.pass .tx{padding-top:0}
+.row.pass .tx .s{color:var(--ink3);font-size:12px}
+.row.on .tx .n{color:var(--ink)}
+.row .chev{margin-left:auto;color:var(--ink3);font-size:11px;transition:transform .15s}
+.row[aria-expanded=true] .chev{transform:rotate(180deg)}
+.row:focus-visible{outline-offset:-2px}
+.m-detail{padding:2px 18px 14px 92px;background-repeat:no-repeat}
+.m-detail .courses{margin-top:4px}
+.m-detail .courses li{grid-template-columns:1fr auto;gap:2px 8px;padding:9px 0}
+.m-detail .courses li .code{grid-column:1;font-size:14px}
+.m-detail .courses li .cr{grid-column:2;grid-row:1}
+.m-detail .courses li .cn{grid-column:1/-1;font-size:12.5px}
+.m-detail .courses li .cn small{font-size:12px}
+.m-detail .courses li .tg{grid-column:1/-1;text-align:left}
+.m-detail .courses li.warn{margin-left:-8px;padding-left:8px;margin-right:0}
+.m-detail .notes li{font-size:12.5px;flex-direction:column;gap:3px;align-items:flex-start}
+.m-sec{padding:20px 18px 0}
+.m-sec h3{font-size:16.5px;font-weight:700;letter-spacing:-0.02em;display:flex;justify-content:space-between;align-items:baseline;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+.m-sec h3 small{font-size:12px;color:var(--ink3);font-weight:450}
+.m-sec .finds .x{font-size:13.5px}
+.m-sec .msgs{padding:12px 0 6px;flex:none}
+.m-leg{padding:14px 18px 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--ink2);align-items:center}
+.m-leg span{display:inline-flex;gap:5px;align-items:center}
+.m-compose{position:sticky;bottom:0;background:#fff;padding:10px 14px 16px;margin-top:12px;border-top:1px solid var(--rule);border-radius:0 0 28px 28px;z-index:6}
+.m-compose .box{box-shadow:inset 0 0 0 1px #B6BFCD}
+.m-compose .box textarea{min-height:40px;font-size:15px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:640px){.doc{padding:28px 18px}.refs{grid-template-columns:1fr}.cap{padding:0 18px}}
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <div class="doc-id">
+    <svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><path d="M3 5H31L41 15M3 15H41M3 25H31L41 15" fill="none" stroke="#D26A00" stroke-width="0"/><path d="M3 5H28L38 15" fill="none" stroke="#D26A00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 15H38" fill="none" stroke="#1F5BFF" stroke-width="4" stroke-linecap="round"/><path d="M3 25H28L38 15" fill="none" stroke="#0E8F63" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="33" y="10" width="10" height="10" rx="3" fill="#16202E"/></svg>
+    <h1>03 졸업 노선도</h1>
+  </div>
+  <ul class="refs">
+    <li><b>Stripe.com</b>일러스트처럼 정밀한 SVG 다이어그램과, 단정하고 큰 타이포를 가져왔다.</li>
+    <li><b>서울 지하철 · Vignelli 노선도</b>전략은 노선 색, 학기는 역, 선수과목 체인은 환승, 졸업은 종착역이다.</li>
+    <li><b>Google Maps 경로 비교</b>도착 시점을 크게, 위험은 한 줄로 두고 나란히 비교한 뒤 하나를 고른다.</li>
+  </ul>
+</header>
+
+<!-- ============ 1. LANDING ============ -->
+<div class="cap"><b>첫 방문</b>1440px</div>
+<div class="stage"><div class="frame land" id="land">
+  <div class="land-nav">
+    <div class="logo"><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 3H15L23 9M2 9H23M2 15H15L23 9" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 3H15L23 9" stroke="#D26A00" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 9H23" stroke="#1F5BFF" stroke-width="3" stroke-linecap="round"/><path d="M2 15H15L23 9" stroke="#0E8F63" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Degree Strategy</div>
+    <a href="#ws">예시 노선도 보기</a>
+  </div>
+  <div class="land-main">
+    <div>
+      <h2>휴학해도 졸업을<br>안 늦출 수 있을까?</h2>
+      <p class="lede">Unofficial Transcript와 Degree Audit PDF를 올리면, 졸업까지 가는 노선 A·B·C를 나란히 비교해 줘요.</p>
+      <div class="drops">
+        <label class="drop"><input type="file" accept="application/pdf" data-drop><b>Unofficial Transcript</b><span>PDF를 끌어놓거나 선택</span></label>
+        <label class="drop"><input type="file" accept="application/pdf" data-drop><b>Degree Audit</b><span>PDF를 끌어놓거나 선택</span></label>
+      </div>
+      <button class="cta" type="button">내 노선도 만들기</button>
+      <p class="priv"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="6" width="10" height="7" rx="1.8" fill="#16202E"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="#16202E" stroke-width="1.6"/></svg>PDF는 이 브라우저 안에서만 읽어요. 서버로 보내지 않아요.</p>
+    </div>
+    <div class="land-art" id="art"></div>
+  </div>
+  <ol class="steps">
+    <svg class="rail" viewBox="0 0 1312 24" preserveAspectRatio="none" aria-hidden="true"><path d="M12 12H1300" stroke="#1F5BFF" stroke-width="6" stroke-linecap="round"/><circle cx="12" cy="12" r="9" fill="#fff" stroke="#1F5BFF" stroke-width="5"/><circle cx="448" cy="12" r="9" fill="#fff" stroke="#1F5BFF" stroke-width="5"/><circle cx="884" cy="12" r="9" fill="#fff" stroke="#1F5BFF" stroke-width="5"/><rect x="1288" y="0" width="24" height="24" rx="7" fill="#16202E"/><path d="M1294 12.5l4.5 4.5 8-9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <li><h4>PDF 두 개 올리기</h4><p>학점, 성적, 남은 요건이 내 프로필이 돼요.</p></li>
+    <li><h4>고민을 그대로 말하기</h4><p>“한 학기 쉬고 싶어”처럼 한국어나 영어로요.</p></li>
+    <li><h4>노선을 비교하고 바꾸기</h4><p>졸업 시점, 학기별 계획, 위험을 노선마다 보여줘요.</p></li>
+  </ol>
+  <p class="land-foot"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="#16202E"/><path d="M8 6v4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.8" r=".9" fill="#fff"/></svg>묻지 않아도 먼저 찾아요. 이미 채운 요건을 또 듣는 과목, 선수과목 때문에 한 학기 밀리는 졸업까지.</p>
+</div></div>
+
+<!-- ============ 2. DESKTOP WORKSPACE ============ -->
+<div class="cap" id="ws"><b>전략 작업공간</b>데스크톱 1440px</div>
+<div class="stage"><div class="frame" id="dsk">
+  <div class="top">
+    <div class="logo"><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 3H15L23 9" stroke="#D26A00" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 9H23" stroke="#1F5BFF" stroke-width="3" stroke-linecap="round"/><path d="M2 15H15L23 9" stroke="#0E8F63" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Degree Strategy</div>
+    <div class="prof"><span><b>Computational &amp; Data Sciences</b> BS · Mason Korea · 2학년</span><span>GPA <b>3.41</b></span><span class="cred">취득 <b>47</b>/120학점<span class="bar"><i></i></span></span><span>Spring 2027 수강 중</span></div>
+    <div class="sp"></div>
+    <a href="#">PDF 다시 올리기</a>
+  </div>
+  <div class="ws">
+    <div class="ws-main" id="d-main"></div>
+    <aside class="chat" aria-label="대화">
+      <h3>대화<small>한국어 · English</small></h3>
+      <div class="msgs" id="d-msgs"></div>
+      <div class="compose">
+        <div class="sug" id="d-sug"></div>
+        <div class="box"><textarea id="d-ta" rows="2" placeholder="계획을 바꾸고 싶은 말을 적어 보세요" aria-label="메시지"></textarea><button class="send" type="button" id="d-send">보내기</button></div>
+      </div>
+    </aside>
+  </div>
+</div></div>
+
+<!-- ============ 3. MOBILE ============ -->
+<div class="cap"><b>같은 작업공간</b>모바일 390px · 세로 노선</div>
+<div class="m-wrap"><div class="phone" id="mob"></div></div>
+
+<script>
+/* ================= DATA ================= */
+const COLORS={A:'#D26A00',B:'#1F5BFF',C:'#0E8F63'};
+const IDS=['A','B','C'];
+const SEMS=[['Spring','2027'],['Summer','2027'],['Fall','2027'],['Spring','2028'],['Summer','2028'],['Fall','2028'],['Spring','2029'],['Fall','2029']];
+const semName=i=>SEMS[i][0]+' '+SEMS[i][1];
+const TAG={fact:'공식',audit:'내 Audit',assume:'가정',ai:'AI 추정',adv:'advisor 확인'};
+const tag=k=>`<span class="src ${k}">${TAG[k]}</span>`;
+const GL={
+  w:`<svg class="gl" width="13" height="13" viewBox="0 0 13 13" aria-label="주의"><path d="M6.5 1L12.5 11.5H.5z" fill="#16202E"/><path d="M6.5 5v3" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="6.5" cy="9.7" r=".8" fill="#fff"/></svg>`,
+  o:`<svg class="gl" width="13" height="13" viewBox="0 0 13 13" aria-label="기회"><path d="M6.5 1L12 6.5 6.5 12 1 6.5z" fill="#fff" stroke="#16202E" stroke-width="1.7" stroke-linejoin="round"/></svg>`
+};
+const co=(code,name,cr,req,src,f)=>({code,name,cr,req,src,f});
+const C230=co('CDS 230','Modeling & Simulation',3,'전공 필수','audit');
+const M203=co('MATH 203','Linear Algebra',3,'전공 필수','audit');
+const CORE=co('Mason Core 3과목','',9,'Mason Core 남은 영역','audit');
+const S250=co('STAT 250','Introductory Statistics',3,'이미 Mason Core Quant를 채웠어요. 졸업에 도움이 안 돼요','audit','warn');
+const C302=co('CDS 302','Scientific Data & Databases',3,'전공 필수 + Writing Intensive를 한 번에 채워요','audit','opp');
+const C303=co('CDS 303','Predictive Analytics',3,'전공 필수 · Fall에만 개설','fact');
+const C403=co('CDS 403','Capstone',4,'전공 필수','audit');
+const S344=co('STAT 344','Probability & Statistics',3,'전공 필수','audit');
+const E302=co('ENGH 302','Advanced Composition',3,'Mason Core 글쓰기','audit');
+const el=(n,cr)=>co('전공·자유선택 '+n+'과목','',cr,'남은 요건에서 고른 후보','ai');
+const FX={t:['fact','adv'],x:'Fairfax 전환은 Four-Year Plan 1~6학기 과목 이수와 GPA 2.0 이상이 필요해요. 이수 순서를 advisor와 확인하세요.'};
+const F303={t:['fact'],x:'CDS 303은 Fall에만 열려요.'};
+const LEAVE=[{t:['adv'],x:'휴학 신청 기한과 Fairfax 전환 이수 순서를 advisor와 확인하세요.'},{t:['ai'],x:'인턴십 기간의 취득 학점은 0으로 계산했어요.'}];
+
+const S={
+ A:{name:'한 학기 휴학',grad:'Fall 2029',delta:'+1학기',risk:'CDS 303 Fall 전용 · 체인 1년 밀림 위험',
+  chain:{0:'CDS 230',3:'CDS 302',5:'CDS 303',6:'CDS 403'},
+  st:{0:{cr:15,cur:1,courses:[C230,M203,CORE],notes:[{t:['audit'],x:'Degree Audit 기준 현재 학기예요. 성적이 나오면 다시 계산해요.'}]},
+      2:{leave:1,notes:LEAVE},
+      3:{cr:15,courses:[C302,S250,E302,el(2,6)]},
+      5:{cr:15,warn:1,courses:[C303,S344,el(3,9)],notes:[{t:['fact'],x:'CDS 303은 Fall에만 열려요. Fall 2028을 놓치면 다음 기회는 Fall 2029라서 졸업이 Spring 2030으로 밀려요.'}]},
+      6:{cr:15,loc:'Fairfax',fx:1,courses:[C403,el(4,11)],notes:[FX]},
+      7:{cr:13,loc:'Fairfax',term:1,courses:[el(4,13)],notes:[{t:['adv'],x:'마지막 학기예요. 졸업 신청 전에 Degree Audit 최종 점검을 advisor와 확인하세요.'}]}}},
+ B:{name:'휴학 + 계절학기 2회',grad:'Spring 2029',delta:'지연 없음',risk:'여름 2회 부담 · 계절학기 개설 불확실',rec:1,
+  chain:{0:'CDS 230',1:'CDS 302',5:'CDS 303',6:'CDS 403'},
+  st:{0:{cr:15,cur:1,courses:[C230,M203,CORE],notes:[{t:['audit'],x:'Degree Audit 기준 현재 학기예요. 성적이 나오면 다시 계산해요.'}]},
+      1:{cr:6,courses:[C302,S250],notes:[{t:['assume'],x:'CDS 302가 여름에 열린다고 가정했어요. 시간표가 나오면 다시 확인해요.'},{t:['ai'],x:'STAT 250 자리는 STAT 344로 바꾸는 편이 졸업에 도움이 돼요.'}]},
+      2:{leave:1,notes:LEAVE},
+      3:{cr:15,courses:[S344,E302,el(3,9)]},
+      4:{cr:6,courses:[co('Mason Core 2과목','',6,'Mason Core 남은 영역','audit')],notes:[{t:['assume'],x:'두 번째 여름이에요. 개설 과목은 가정이에요.'}]},
+      5:{cr:15,loc:'Fairfax',fx:1,courses:[C303,el(4,12)],notes:[FX,{t:['fact'],x:'CDS 303은 Fall에만 열려요. 이 학기가 체인의 마지막 기회예요.'}]},
+      6:{cr:13,loc:'Fairfax',term:1,courses:[C403,el(3,9)],notes:[{t:['adv'],x:'마지막 학기예요. 졸업 신청 전에 Degree Audit 최종 점검을 advisor와 확인하세요.'}]}}},
+ C:{name:'인턴십 병행 · 9학점',grad:'Spring 2029',delta:'지연 없음',risk:'GPA 부담 · 인턴 회사 승인 필요',
+  chain:{0:'CDS 230',2:'CDS 302',5:'CDS 303',6:'CDS 403'},
+  st:{0:{cr:15,cur:1,courses:[C230,M203,CORE],notes:[{t:['audit'],x:'Degree Audit 기준 현재 학기예요. 성적이 나오면 다시 계산해요.'}]},
+      2:{cr:9,warn:1,courses:[C302,S250,E302],notes:[{t:['adv'],x:'파트타임 인턴십은 회사 승인과 학교 규정을 확인해야 해요.'},{t:['ai'],x:'9학점이면 인턴십과 병행할 수 있다고 추정했어요.'}]},
+      3:{cr:15,courses:[S344,el(4,12)]},
+      5:{cr:15,loc:'Fairfax',fx:1,courses:[C303,el(4,12)],notes:[FX,{t:['fact'],x:'CDS 303은 Fall에만 열려요.'}]},
+      6:{cr:15,loc:'Fairfax',term:1,courses:[C403,el(4,11)],notes:[{t:['adv'],x:'마지막 학기예요. 졸업 신청 전에 Degree Audit 최종 점검을 advisor와 확인하세요.'}]}}}
+};
+IDS.forEach(id=>{const r=S[id];r.end=Math.max(...Object.keys(r.st).map(Number));
+  Object.values(r.st).forEach(s=>{s.warnG=!!(s.warn||s.fx||(s.courses||[]).some(c=>c.f==='warn'));s.oppG=(s.courses||[]).some(c=>c.f==='opp');});});
+const find=(id,fn)=>{const st=S[id].st;return +Object.keys(st).find(i=>fn(st[i]))};
+const FINDS=[
+ {g:'w',x:'STAT 250은 이미 Mason Core Quant 요건을 채웠어요. 계획에 넣은 3학점은 졸업에 도움이 안 돼요.',t:['audit'],at:id=>find(id,s=>(s.courses||[]).some(c=>c.code==='STAT 250'))},
+ {g:'w',x:'Fairfax 전환에는 Four-Year Plan 1~6학기 과목 이수와 GPA 2.0 이상이 필요해요. 휴학하면 이수 순서를 확인해야 해요.',t:['fact','adv'],at:id=>find(id,s=>s.fx)},
+ {g:'o',x:'CDS 302는 전공 필수와 Writing Intensive를 한 번에 채워요.',t:['audit'],at:id=>find(id,s=>(s.courses||[]).some(c=>c.code==='CDS 302'))}
+];
+
+/* ================= MAP SVG (desktop + landing) ================= */
+const INK='#16202E';
+function mapSVG(o){
+  const mini=!!o.mini,W=o.W,pad=o.pad,top=o.top,pitch=o.pitch,sel=o.sel,cur=o.cur,uid=o.uid;
+  const col=(W-2*pad)/7,X=i=>pad+i*col,Y=k=>top+pitch*k+pitch/2;
+  const H=top+pitch*3+(mini?0:12);
+  let s=`<svg class="map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="졸업 노선도. 노선 A, B, C를 학기 순서대로 보여줍니다.">`;
+  s+=`<defs><marker id="ar${uid}" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1.5 1L6 4L1.5 7" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>`;
+  if(!mini){
+    if(sel){const k=IDS.indexOf(sel);s+=`<rect x="0" y="${top+pitch*k+2}" width="${W}" height="${pitch-4}" rx="12" fill="${COLORS[sel]}" opacity=".07"/>`;}
+    for(let i=0;i<8;i++){
+      s+=`<line x1="${X(i)}" y1="50" x2="${X(i)}" y2="${H-4}" stroke="#EDF0F5"/>`;
+      const su=SEMS[i][0]==='Summer';
+      s+=`<text class="hd ${su?'su':''}" x="${X(i)}" y="22">${SEMS[i][0]} <tspan class="yr">${SEMS[i][1]}</tspan></text>`;
+    }
+    s+=`<text class="now" x="${X(0)}" y="38">현재</text>`;
+  }
+  const order=[0,1,2].sort((a,b)=>(IDS[a]===sel)-(IDS[b]===sel));
+  const op=id=>(mini||!sel||sel===id)?1:.34;
+  /* lines */
+  order.forEach(k=>{const id=IDS[k],r=S[id],c=COLORS[id],sw=mini?7:(sel===id?8:5);
+    s+=`<g opacity="${op(id)}">`;
+    for(let i=0;i<r.end;i++){const a=r.st[i],b=r.st[i+1];const dash=(a&&a.leave)||(b&&b.leave);
+      s+=`<line x1="${X(i)}" y1="${Y(k)}" x2="${X(i+1)}" y2="${Y(k)}" stroke="${c}" stroke-width="${sw}" ${dash?'stroke-dasharray="1 11" stroke-linecap="round"':''}/>`;}
+    for(let i=1;i<r.end;i++){if(!r.st[i])s+=`<circle cx="${X(i)}" cy="${Y(k)}" r="${mini?4:3.6}" fill="#fff" stroke="${c}" stroke-width="2"/>`;}
+    s+=`</g>`;
+    if(!mini)s+=`<line class="lane-hit" data-k="${id}" x1="${X(0)}" y1="${Y(k)}" x2="${X(r.end)}" y2="${Y(k)}" stroke="transparent" stroke-width="30"/>`;
+  });
+  /* capsules */
+  const cap=(x,k0,k1,ids,opv)=>{let t=`<g opacity="${opv}"><rect x="${x-15}" y="${Y(k0)-15}" width="30" height="${Y(k1)-Y(k0)+30}" rx="15" fill="#fff" stroke="${INK}" stroke-width="3.2"/>`;
+    ids.forEach((id,n)=>t+=`<circle cx="${x}" cy="${Y(k0+n)}" r="7" fill="${COLORS[id]}"/>`);return t+'</g>';};
+  s+=cap(X(0),0,2,IDS,1);
+  s+=cap(X(6),1,2,['B','C'],mini?1:(sel==='A'?.34:1));
+  /* chain arcs + labels (selected lane) */
+  if(!mini&&sel){const k=IDS.indexOf(sel),r=S[sel],ks=Object.keys(r.chain).map(Number);
+    ks.forEach((i,n)=>{
+      if(i>0)s+=`<text class="cl" x="${X(i)}" y="${Y(k)-27}">${r.chain[i]}</text>`;
+      const j=ks[n+1];if(j===undefined)return;
+      const sx=i===0?X(i)+20:X(i)+27,ex=X(j)-27,y=Y(k)-31;
+      s+=`<path d="M${sx} ${y}Q${(sx+ex)/2} ${y-26} ${ex} ${y}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#ar${uid})"/>`;
+    });
+  }
+  /* stations */
+  IDS.forEach((id,k)=>{const r=S[id],c=COLORS[id];
+    for(let i=0;i<=r.end;i++){const st=r.st[i];if(!st)continue;
+      const x=X(i),y=Y(k),isSel=!mini&&sel===id,active=isSel&&cur===i;
+      const shared=(i===0)||(i===6&&(id==='B'||id==='C'));
+      const chain=!!r.chain[i]&&i>0;
+      let g=`<g class="stn" ${mini?'':`data-k="${id}" data-i="${i}" tabindex="0" role="button" aria-label="${id} 노선 ${semName(i)}${st.leave?' 휴학':' '+st.cr+'학점'}${st.term?' 졸업':''}" aria-pressed="${active}"`} opacity="${op(id)}">`;
+      g+=`<circle class="fo" cx="${x}" cy="${y}" r="22"/><circle cx="${x}" cy="${y}" r="22" fill="transparent"/>`;
+      if(active)g+=`<circle cx="${x}" cy="${y}" r="${shared?20:19}" fill="${c}" opacity=".16"/>`;
+      if(!shared){
+        if(st.leave){g+=`<circle cx="${x}" cy="${y}" r="12" fill="#fff" stroke="#8590A2" stroke-width="2" stroke-dasharray="3 3"/><rect x="${x-4}" y="${y-5}" width="2.8" height="10" rx="1" fill="#4B576A"/><rect x="${x+1.2}" y="${y-5}" width="2.8" height="10" rx="1" fill="#4B576A"/>`;}
+        else if(st.term){g+=`<rect x="${x-13}" y="${y-13}" width="26" height="26" rx="7" fill="${INK}"/><path d="M${x-5.5} ${y+.5}l4 4 7.5-9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;}
+        else if(chain){g+=`<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${INK}" stroke-width="2.8"/><circle cx="${x}" cy="${y}" r="6.2" fill="#fff" stroke="${c}" stroke-width="3.6"/>`;}
+        else{g+=`<circle cx="${x}" cy="${y}" r="9.5" fill="#fff" stroke="${c}" stroke-width="4.6"/>`;}
+      } else if(i===0&&k===0){/* capsule drawn above */}
+      if(!mini){
+        if(st.warnG&&!shared)g+=`<g transform="translate(${x+17} ${y+16})"><path d="M0 -7L7 6H-7z" fill="${INK}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -2v4" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="0" cy="4.2" r=".8" fill="#fff"/></g>`;
+        if(st.oppG&&!shared)g+=`<g transform="translate(${x+17} ${y+16})"><path d="M0 -7L7 0 0 7 -7 0z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/></g>`;
+        const ly=y+(shared&&i===0?(k===2?30:-999):32);
+        if(shared&&i===6){g+=`<text class="cr" x="${x+22}" y="${y+4}" style="text-anchor:start">${st.cr}학점</text>`;}
+        else if(!(shared&&i===0&&k<2)){
+          g+=`<text class="cr" x="${x}" y="${ly}">${st.leave?'휴학':st.cr+'학점'}</text>`;
+          if(isSel&&st.loc==='Fairfax')g+=`<text class="loc" x="${x}" y="${ly+14}">Fairfax</text>`;
+        }
+      }
+      s+=g+'</g>';
+    }
+  });
+  if(!mini){
+    /* nameplates */
+    const opv=(id)=>op(id);
+    s+=`<g opacity="${sel==='A'?.34:1}"><text class="np1" x="${X(6)+72}" y="${(Y(1)+Y(2))/2-1}">졸업</text><text class="np2" x="${X(6)+72}" y="${(Y(1)+Y(2))/2+14}">Spring 2029</text></g>`;
+    s+=`<g opacity="${opv('A')}"><text class="np1" x="${X(7)}" y="${Y(0)-27}" text-anchor="middle">졸업</text></g>`;
+    s+=`<g opacity="${opv('A')}"><text class="plus" x="${(X(6)+X(7))/2}" y="${Y(0)-13}">+1학기</text></g>`;
+    s+=`<text class="cr" x="${X(0)}" y="${Y(2)+30}">15학점</text>`;
+  }
+  return s+'</svg>';
+}
+
+/* ================= DETAIL / FINDS html ================= */
+function leaveOrCredits(st,i){return st.leave?'휴학 · 인턴십':`${st.cr}학점 · ${st.loc||'Mason Korea'}${st.cur?' · 수강 중':''}${st.term?' · 졸업 학기':''}`}
+function courseList(st){
+  if(st.leave)return '<p class="empty">이 학기에는 수강하지 않아요.</p>';
+  return '<ul class="courses">'+st.courses.map(c=>`<li class="${c.f||''}"><span class="code">${c.f==='warn'?GL.w:c.f==='opp'?GL.o:''}${c.code}</span><span class="cn">${c.name}<small>${c.req}</small></span><span class="cr">${c.cr}</span><span class="tg">${tag(c.src)}</span></li>`).join('')+'</ul>';
+}
+function noteList(st){
+  if(!st.notes)return '';
+  return '<ul class="notes">'+st.notes.map(n=>`<li><span class="tgs">${n.t.map(tag).join('')}</span><span>${n.x}</span></li>`).join('')+'</ul>';
+}
+function detailHTML(id,i){
+  const st=S[id].st[i];if(!st)return '';
+  return `<div class="d-head"><span class="badge sm" style="--c:${COLORS[id]}">${id}</span><div><h3>${semName(i)}</h3><p>${leaveOrCredits(st,i)}</p></div></div>${courseList(st)}${noteList(st)}`;
+}
+function findsHTML(id,go){
+  return FINDS.map((f,n)=>{const at=f.at(id);
+    return `<li><p class="x">${GL[f.g]}${f.x}</p><div class="m">${f.t.map(tag).join('')}<button class="go" data-go="${at}" type="button">${id} · ${semName(at)} 보기</button></div></li>`}).join('');
+}
+const DIFF=`<div class="diff"><h5>변경 전후<button type="button" data-undo>되돌리기</button></h5><dl><dt>졸업</dt><dd><s>Fall 2029</s><span class="arrow">→</span><b>Spring 2029</b></dd><dt>계절학기</dt><dd><s>0회</s><span class="arrow">→</span><b>2회</b></dd><dt>휴학</dt><dd>Fall 2027 · 그대로</dd></dl></div>`;
+const MSGS=`<div class="me">A는 한 학기 늦어지네. 여름에 계절학기를 들으면 안 늦출 수 있어?</div>
+<div class="ai"><p>가능해요. Summer 2027과 Summer 2028에 6학점씩 넣으면 졸업이 Fall 2029에서 Spring 2029로 당겨져요.${tag('ai')}</p><p>다만 CDS 302가 여름에 열리는지는 아직 가정이에요.${tag('assume')}</p>${DIFF}</div>
+<div class="me">STAT 250은 왜 빼라는 거야?</div>
+<div class="ai"><p>이미 Mason Core Quant를 채웠어요.${tag('audit')} 이 3학점을 STAT 344로 바꾸면 전공 요건에 쓸 수 있어요.</p></div>`;
+const SUGS=['Fairfax를 Fall 2028부터 가면?','STAT 250을 STAT 344로 바꿔 줘'];
+
+/* ================= DESKTOP ================= */
+const dState={sel:'B',cur:1,kb:false};
+const dMain=document.getElementById('d-main');
+function dRender(){
+  const {sel,cur}=dState;
+  const cards=IDS.map(id=>{const r=S[id];return `<button class="card" type="button" data-k="${id}" aria-pressed="${sel===id}" style="--c:${COLORS[id]}">
+    <span class="r1"><span class="badge" style="--c:${COLORS[id]}">${id}</span>${r.name}${r.rec?'<span class="rec">추천</span>':''}</span>
+    <span class="r2"><span class="arr">${r.grad}</span><span class="dl">${r.delta}</span></span>
+    <span class="rk">${GL.w}<span>${r.risk}</span></span></button>`}).join('');
+  dMain.innerHTML=`
+  <div class="ws-head">
+    <h2><span>졸업은 안 늦추고 한 학기 쉬는 길은</span><span class="badge" style="--c:${COLORS.B}">B</span><span>하나예요</span></h2>
+    <p class="why">휴학(Fall 2027)과 졸업 시점(Spring 2029)을 둘 다 지키는 노선은 B뿐이에요. 대신 여름 학기 2번이 필요해요.${tag('ai')}</p>
+    <p class="concern">“Fall 2027에 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고 싶고 마지막 두 학기는 Fairfax에서 보내고 싶어.”<a href="#">고민 수정</a></p>
+  </div>
+  <div class="lanes">
+    <div class="cards">${cards}</div>
+    <div class="mapwrap">${mapSVG({W:776,pad:46,top:56,pitch:124,sel,cur,uid:'d'})}</div>
+  </div>
+  <div class="legend">
+    <span><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="#fff" stroke="#8590A2" stroke-width="4.2"/></svg>학기</span>
+    <span><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="#fff" stroke="${INK}" stroke-width="2.6"/><circle cx="13" cy="13" r="4.6" fill="#fff" stroke="#8590A2" stroke-width="3.2"/></svg>선수과목 체인</span>
+    <span><svg width="22" height="22" viewBox="0 0 22 22"><rect x="3" y="3" width="16" height="16" rx="5" fill="${INK}"/><path d="M7 11.3l3 3 5-6.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>졸업</span>
+    <span><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#fff" stroke="#8590A2" stroke-width="1.6" stroke-dasharray="3 3"/><rect x="7.5" y="6.5" width="2.4" height="9" rx="1" fill="#4B576A"/><rect x="12.1" y="6.5" width="2.4" height="9" rx="1" fill="#4B576A"/></svg>휴학</span>
+    <span>${GL.w}먼저 찾은 문제</span><span>${GL.o}기회</span>
+
+    <span>${tag('fact')}공식 출처</span><span>${tag('audit')}Audit 기준</span><span>${tag('assume')}가정</span><span>${tag('ai')}AI 계산</span><span>${tag('adv')}직접 확인</span>
+  </div>
+  <div class="under">
+    <section aria-live="polite">${detailHTML(sel,cur)}</section>
+    <section><div class="f-head">먼저 찾은 것<small>${sel} 노선 기준 · 3개</small></div><ul class="finds">${findsHTML(sel)}</ul></section>
+  </div>`;
+  if(dState.kb){const el=dMain.querySelector(`.stn[data-k="${dState.sel}"][data-i="${dState.cur}"]`);el&&el.focus();dState.kb=false;}
+  fit();
+}
+function pick(state,k,i){
+  const r=S[k];
+  if(i===undefined||!r.st[i]){ // keep nearest station
+    let best=state.cur;const keys=Object.keys(r.st).map(Number);
+    if(!r.st[best])best=keys.reduce((a,b)=>Math.abs(b-state.cur)<Math.abs(a-state.cur)?b:a);
+    i=best;}
+  state.sel=k;state.cur=i;
+}
+dMain.addEventListener('click',e=>{
+  const g=e.target.closest('.stn'),c=e.target.closest('.card'),l=e.target.closest('.lane-hit'),go=e.target.closest('[data-go]');
+  if(g){pick(dState,g.dataset.k,+g.dataset.i)}
+  else if(go){dState.cur=+go.dataset.go}
+  else if(c){pick(dState,c.dataset.k)}
+  else if(l){pick(dState,l.dataset.k)}
+  else return;
+  dState.kb=e.detail===0;dRender();
+});
+dMain.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('stn')){e.preventDefault();pick(dState,e.target.dataset.k,+e.target.dataset.i);dState.kb=true;dRender();}
+});
+
+/* chat (desktop) */
+const dMsgs=document.getElementById('d-msgs'),dTa=document.getElementById('d-ta');
+dMsgs.innerHTML=MSGS;
+document.getElementById('d-sug').innerHTML=SUGS.map(s=>`<button type="button">${s}</button>`).join('');
+document.getElementById('d-sug').addEventListener('click',e=>{if(e.target.tagName==='BUTTON'){dTa.value=e.target.textContent;dTa.focus();}});
+document.getElementById('d-send').addEventListener('click',()=>{
+  const v=dTa.value.trim();if(!v)return;
+  dMsgs.insertAdjacentHTML('beforeend',`<div class="me"></div><div class="ai"><p>B 노선에서 바꿀 부분을 찾고 있어요.</p></div>`);
+  dMsgs.querySelectorAll('.me')[dMsgs.querySelectorAll('.me').length-1].textContent=v;dTa.value='';fit();
+});
+dMsgs.addEventListener('click',e=>{if(e.target.matches('[data-undo]')){e.target.closest('.diff').querySelector('h5').firstChild.textContent='되돌렸어요 · 변경 전후';}});
+
+/* ================= MOBILE ================= */
+const mState={sel:'B',cur:1,kb:false};
+const mob=document.getElementById('mob');
+const LX={A:20,B:46,C:72};
+function rail(i,h,cy,sel){
+  let s=`<svg width="92" height="${h}" viewBox="0 0 92 ${h}" aria-hidden="true">`;
+  const order=[...IDS].sort((a,b)=>(a===sel)-(b===sel));
+  const stn=(id,j)=>S[id].st[j];
+  order.forEach(id=>{const r=S[id],x=LX[id],c=COLORS[id],isS=id===sel,sw=isS?8:5,o=isS?1:.36;
+    if(i>r.end)return;
+    const me=stn(id,i),prev=stn(id,i-1),next=stn(id,i+1);
+    const y0=i===0?cy:0,y1=i===r.end?cy:h;
+    const dTop=(me&&me.leave)||(prev&&prev.leave),dBot=(me&&me.leave)||(next&&next.leave);
+    const seg=(a,b,d)=>b>a?`<line x1="${x}" y1="${a}" x2="${x}" y2="${b}" stroke="${c}" stroke-width="${sw}" opacity="${o}" ${d?'stroke-dasharray="1 11" stroke-linecap="round"':''}/>`:'';
+    if(i>0)s+=seg(y0,cy,dTop);
+    if(i<r.end)s+=seg(cy,y1,dBot);
+  });
+  /* capsules & dots */
+  if(i===0){s+=`<rect x="8" y="${cy-14}" width="76" height="28" rx="14" fill="#fff" stroke="${INK}" stroke-width="3"/>`+IDS.map(id=>`<circle cx="${LX[id]}" cy="${cy}" r="6.5" fill="${COLORS[id]}"/>`).join('');}
+  else if(i===6){s+=`<g opacity="${sel==='A'?.4:1}"><rect x="${LX.B-14}" y="${cy-14}" width="${LX.C-LX.B+28}" height="28" rx="14" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="${LX.B}" cy="${cy}" r="6.5" fill="${COLORS.B}"/><circle cx="${LX.C}" cy="${cy}" r="6.5" fill="${COLORS.C}"/></g>`;
+    const a=stn('A',6);if(a)s+=dot('A',a,6,cy,sel);}
+  else{ order.forEach(id=>{const st=stn(id,i);if(st)s+=dot(id,st,i,cy,sel);else if(i<S[id].end&&i>0)s+=`<circle cx="${LX[id]}" cy="${cy}" r="3.2" fill="#fff" stroke="${COLORS[id]}" stroke-width="2" opacity="${id===sel?1:.4}"/>`;});}
+  return s+'</svg>';
+}
+function dot(id,st,i,cy,sel){
+  const x=LX[id],c=COLORS[id],isS=id===sel,o=isS?1:.36,chain=!!S[id].chain[i]&&i>0;
+  let g=`<g opacity="${o}">`;
+  if(st.leave)g+=`<circle cx="${x}" cy="${cy}" r="${isS?11:8}" fill="#fff" stroke="#8590A2" stroke-width="2" stroke-dasharray="3 3"/>${isS?`<rect x="${x-4}" y="${cy-5}" width="2.8" height="10" rx="1" fill="#4B576A"/><rect x="${x+1.2}" y="${cy-5}" width="2.8" height="10" rx="1" fill="#4B576A"/>`:''}`;
+  else if(st.term)g+=`<rect x="${x-(isS?12:8)}" y="${cy-(isS?12:8)}" width="${isS?24:16}" height="${isS?24:16}" rx="${isS?7:5}" fill="${INK}"/>${isS?`<path d="M${x-5} ${cy+.5}l3.6 3.6 6.8-8.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`:''}`;
+  else if(chain&&isS)g+=`<circle cx="${x}" cy="${cy}" r="12" fill="#fff" stroke="${INK}" stroke-width="2.6"/><circle cx="${x}" cy="${cy}" r="5.6" fill="#fff" stroke="${c}" stroke-width="3.4"/>`;
+  else g+=`<circle cx="${x}" cy="${cy}" r="${isS?9:6}" fill="#fff" stroke="${c}" stroke-width="${isS?4.4:3.4}"/>`;
+  return g+'</g>';
+}
+function mRender(){
+  const {sel,cur}=mState,r=S[sel],col=COLORS[sel];
+  const seg=IDS.map(id=>{const q=S[id];return `<button type="button" data-k="${id}" aria-pressed="${sel===id}" style="--c:${COLORS[id]}"><span class="t"><span class="badge sm" style="--c:${COLORS[id]}">${id}</span>${q.rec?'추천':({A:'휴학만',C:'병행'})[id]}</span><span class="a">${q.grad.replace(' ',' ')}</span><span class="d">${q.delta}</span></button>`}).join('');
+  let rows='';
+  for(let i=0;i<8;i++){
+    if(i>Math.max(...IDS.map(id=>S[id].end)))break;
+    const st=r.st[i];
+    if(i>r.end){ // beyond selected terminal: only other lanes continue
+      rows+=`<div class="row pass"><span>${rail(i,44,22,sel)}</span><div class="tx"><div class="n"><small>${semName(i)}</small></div><div class="s">${sel} 노선은 졸업 완료 · A는 한 학기 더</div></div></div>`;continue;}
+    if(!st){rows+=`<div class="row pass"><span>${rail(i,44,22,sel)}</span><div class="tx"><div class="n"><small>${semName(i)}</small></div><div class="s">${SEMS[i][0]==='Summer'?'계절학기 없음':'쉬는 학기'}</div></div></div>`;continue;}
+    const open=cur===i;
+    const codes=st.leave?'휴학 · 인턴십':st.courses.filter(c=>!c.code.includes('과목')).map(c=>c.code).join(' · ')||st.courses[0].code;
+    const gl=(st.warnG?GL.w:'')+(st.oppG?GL.o:'');
+    rows+=`<button type="button" class="row ${open?'on':''}" data-i="${i}" aria-expanded="${open}" aria-label="${semName(i)}"><span>${rail(i,76,30,sel)}</span>
+      <span class="tx"><span class="n">${semName(i)}<small>${st.leave?'휴학':st.cr+'학점'}${st.loc==='Fairfax'?' · Fairfax':''}${st.term?' · 졸업':''}</small><span class="chev">▼</span></span>
+      <span class="s" style="display:block">${gl}${codes}</span></span></button>`;
+    if(open){
+      const grads=IDS.filter(id=>i<S[id].end).map(id=>{const w=id===sel?6:3;const c=COLORS[id]+(id===sel?'':'5C');return `linear-gradient(${c},${c}) ${LX[id]-w/2}px 0/${w}px 100% no-repeat`}).join(',');
+      rows+=`<div class="m-detail" style="background:${grads}">${courseList(st)}${noteList(st)}</div>`;
+    }
+  }
+  mob.innerHTML=`
+  <div class="m-top"><div class="logo"><svg width="24" height="17" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 3H15L23 9" stroke="#D26A00" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 9H23" stroke="#1F5BFF" stroke-width="3" stroke-linecap="round"/><path d="M2 15H15L23 9" stroke="#0E8F63" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Degree Strategy</div><a href="#">PDF 다시 올리기</a></div>
+  <div class="m-prof"><span><b>CDS BS</b> · Mason Korea · 2학년</span><span>GPA <b>3.41</b></span><span>취득 <b>47</b>/120<span class="bar"><i></i></span></span></div>
+  <div class="m-head">
+    <h2>졸업은 안 늦추고 한 학기 쉬는 길은 <span class="badge" style="--c:${COLORS.B}">B</span> 하나예요</h2>
+    <p class="why">휴학과 졸업 시점을 둘 다 지키는 노선은 B뿐이에요. 대신 여름 학기 2번이 필요해요.<br>${tag('ai')}</p>
+    <details><summary>“Fall 2027에 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고 싶고 마지막 두 학기는 Fairfax에서 보내고 싶어.”</summary></details>
+  </div>
+  <div class="seg" role="group" aria-label="노선 선택">${seg}</div>
+  <p class="m-risk">${GL.w}<span>${r.risk}</span></p>
+  <p class="m-jump"><a href="#m-finds">먼저 찾은 것 3개 보기</a></p>
+  <div class="rows" aria-live="polite">${rows}</div>
+  <div class="m-leg"><span>${GL.w}문제</span><span>${GL.o}기회</span>${['fact','audit','assume','ai','adv'].map(tag).join('')}</div>
+  <section class="m-sec" id="m-finds"><h3>먼저 찾은 것<small>${sel} 노선 기준</small></h3><ul class="finds">${findsHTML(sel)}</ul></section>
+  <section class="m-sec"><h3>대화<small>한국어 · English</small></h3><div class="msgs">${MSGS}</div></section>
+  <div class="m-compose"><div class="box"><textarea id="m-ta" rows="1" placeholder="계획을 바꾸고 싶은 말을 적어 보세요" aria-label="메시지"></textarea><button class="send" type="button">보내기</button></div></div>`;
+  if(mState.kb){const el=mob.querySelector(`.row[data-i="${mState.cur}"]`);el&&el.focus();mState.kb=false;}
+}
+mob.addEventListener('click',e=>{
+  const sg=e.target.closest('.seg button'),row=e.target.closest('.row[data-i]'),go=e.target.closest('[data-go]');
+  if(sg){pick(mState,sg.dataset.k)}
+  else if(row){const i=+row.dataset.i;mState.cur=(mState.cur===i)?-1:i}
+  else if(go){mState.cur=+go.dataset.go}
+  else return;
+  mState.kb=e.detail===0&&!!row;mRender();
+  if(go){const el=mob.querySelector('.row.on');el&&el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
+});
+
+/* ================= LANDING ART ================= */
+function landArt(){
+  const W=640,svg=mapSVG({W,pad:56,top:70,pitch:92,sel:null,cur:null,mini:true,uid:'l'});
+  const col=(W-112)/7,X=i=>56+i*col,Y=k=>70+92*k+46;
+  let extra=`<g font-family="Pretendard Variable,Pretendard,sans-serif">
+   <text x="${X(0)}" y="40" text-anchor="middle" font-size="13" font-weight="650" fill="${INK}">지금</text>
+   <text x="${X(2)}" y="${Y(0)-34}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#4B576A">Fall 2027 휴학</text>
+   <text x="${X(6)+26}" y="${(Y(1)+Y(2))/2-2}" font-size="15" font-weight="750" fill="${INK}">졸업</text>
+   <text x="${X(6)+26}" y="${(Y(1)+Y(2))/2+15}" font-size="12" fill="#4B576A">Spring 2029</text>
+   <text x="${X(7)}" y="${Y(0)-30}" text-anchor="middle" font-size="15" font-weight="750" fill="${INK}">졸업</text>
+   <text x="${X(7)}" y="${Y(0)+34}" text-anchor="middle" font-size="12" fill="#4B576A">Fall 2029</text>
+   <text x="${(X(6)+X(7))/2}" y="${Y(0)-12}" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">+1학기</text>
+   <text x="${X(1)}" y="${Y(1)+34}" text-anchor="middle" font-size="12" fill="#4B576A">Summer</text>
+   <text x="${X(4)}" y="${Y(1)+34}" text-anchor="middle" font-size="12" fill="#4B576A">Summer</text>
+  </g>`;
+  /* lane badges */
+  let badges='';IDS.forEach((id,k)=>{badges+=`<circle cx="18" cy="${Y(k)}" r="13" fill="${COLORS[id]}"/><text x="18" y="${Y(k)+5.5}" text-anchor="middle" font-size="15" font-weight="750" fill="#fff" font-family="Pretendard Variable,Pretendard,sans-serif">${id}</text>`});
+  return svg.replace('</svg>',badges+extra+'</svg>');
+}
+document.getElementById('art').innerHTML=landArt();
+document.querySelectorAll('[data-drop]').forEach(inp=>inp.addEventListener('change',()=>{
+  const f=inp.files[0],l=inp.closest('.drop');if(!f)return;l.classList.add('ok');l.querySelector('span').textContent=f.name+' · 이 브라우저에서 읽는 중';}));
+
+/* ================= FIT (scale 1440 frames) ================= */
+function fit(){
+  document.querySelectorAll('.stage').forEach(s=>{const f=s.firstElementChild;const sc=Math.min(1,s.clientWidth/1440);
+    f.style.transform=sc<1?`scale(${sc})`:'none';s.style.height=Math.ceil(f.offsetHeight*sc)+'px';});
+}
+dRender();mRender();fit();
+addEventListener('resize',fit);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+</script>
+</body>
+</html>

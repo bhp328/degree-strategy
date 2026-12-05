@@ -78,3 +78,13 @@ export function nextTerms(from: string | Term, n: number, opts: { includeSummer?
   }
   return out
 }
+
+/** First regular planning term, bounded by both the calendar and the last known enrollment. */
+export function nextPlanningTerm(asOf: Date, lastEnrollment?: string | null): string {
+  const year = asOf.getUTCFullYear()
+  const calendar = asOf.getUTCMonth() <= 4 ? `Fall ${year}` : `Spring ${year + 1}`
+  const previous = parseTerm(lastEnrollment)
+  if (!previous) return calendar
+  const next = formatTerm(nextTerm(previous, { includeSummer: false }))
+  return compareTerms(next, calendar) > 0 ? next : calendar
+}

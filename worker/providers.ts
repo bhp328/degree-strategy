@@ -1,0 +1,283 @@
+import type { Env } from './env.ts'
+
+/**
+ * Provider chain: Gemini (REST) -> Workers AI (binding) -> Groq (OpenAI-compatible REST), in the order of
+ * env.PROVIDER_ORDER. Unconfigured providers are skipped. Any failure (429, 5xx, timeout, network,
+ * empty/invalid output) moves on to the next slot. Keys come only from env/secrets.
+ * Nothing here logs or stores prompts or responses.
+ */
+
+export type ProviderId = 'gemini' | 'workers-ai' | 'groq'
+
+export interface LlmRequest {
+  system: string
+  user: string
+  /** JSON Schema of the expected object. */
+  schema: Record<string, unknown>
+  schemaName: string
+  maxOutputTokens: number
+}
+
+export interface LlmOutput {
+  text: string
+  provider: ProviderId
+  model: string
+  inputTokens?: number
+  outputTokens?: number
+}
+
+export interface Slot {
+  provider: ProviderId
+  model: string
+}
+
+export interface FailedAttempt {
+  provider: string
+  model: string
+  reason: string
+}
+
+export const DEFAULT_ORDER: ProviderId[] = ['gemini', 'workers-ai', 'groq']
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
+export const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'
+export const DEFAULT_TIMEOUT_MS = 25_000
+/** Total wall-clock budget for the whole chain; no new attempt starts after this. */
+export const CHAIN_DEADLINE_MS = 60_000
+
+class ProviderError extends Error {
+  readonly reason: string
+  readonly status: number | undefined
+  constructor(reason: string, status?: number) {
+    super(reason)
+    this.reason = reason
+    this.status = status
+  }
+}
+
+/* ---------- configuration ---------- */
+
+function parseOrder(raw: string | undefined): ProviderId[] {
+  const out: ProviderId[] = []
+  for (const part of (raw ?? '').split(',')) {
+    const p = part.trim().toLowerCase()
+    const id: ProviderId | null = p === 'gemini' ? 'gemini' : p === 'groq' ? 'groq' : p === 'workers-ai' || p === 'workersai' || p === 'cloudflare' ? 'workers-ai' : null
+    if (id && !out.includes(id)) out.push(id)
+  }
+  return out.length > 0 ? out : DEFAULT_ORDER
+}
+
+function models(raw: string | undefined, dflt: string[]): string[] {
+  const m = (raw ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  return m.length > 0 ? m : dflt
+}
+
+export function configured(env: Env): Record<ProviderId, boolean> {
+  const usableKey = (key: string | undefined) => /^[!-~]+$/.test(key ?? '')
+  return { gemini: usableKey(env.GEMINI_API_KEY), groq: usableKey(env.GROQ_API_KEY), 'workers-ai': Boolean(env.AI) }
+}
+
+/** Ordered attempts that can actually run with this environment. */
+export function providerChain(env: Env): Slot[] {
+  const ok = configured(env)
+  const slots: Slot[] = []
+  for (const id of parseOrder(env.PROVIDER_ORDER)) {
+    if (!ok[id]) continue
+    if (id === 'gemini') for (const m of models(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS)) slots.push({ provider: id, model: m })
+    else if (id === 'groq') slots.push({ provider: id, model: env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL })
+    else slots.push({ provider: id, model: env.WORKERS_AI_MODEL?.trim() || DEFAULT_WORKERS_AI_MODEL })
+  }
+  return slots
+}
+
+const timeoutOf = (env: Env): number => {
+  const n = Number(env.PROVIDER_TIMEOUT_MS)
+  return Number.isFinite(n) && n >= 1000 ? n : DEFAULT_TIMEOUT_MS
+}
+
+/* ---------- Gemini ---------- */
+
+interface GeminiResponse {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[]
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
+}
+
+async function callGemini(env: Env, model: string, req: LlmRequest, fetchFn: typeof fetch): Promise<LlmOutput> {
+  const base = env.GEMINI_API_BASE ?? 'https://generativelanguage.googleapis.com'
+  const url = `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`
+  const level = env.GEMINI_THINKING_LEVEL?.trim() || 'low'
+  // Attempt 1: full config. 400 -> drop thinking config. 400 -> drop the schema (JSON mode only).
+  const variants = [{ thinking: true, schema: true }, { thinking: false, schema: true }, { thinking: false, schema: false }]
+  let lastStatus: number | undefined
+  for (const v of variants) {
+    const generationConfig: Record<string, unknown> = {
+      responseMimeType: 'application/json',
+      maxOutputTokens: req.maxOutputTokens,
+      temperature: 0.4,
+    }
+    if (v.schema) generationConfig['responseJsonSchema'] = req.schema
+    if (v.thinking) generationConfig['thinkingConfig'] = { thinkingLevel: level }
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY ?? '' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: req.system }] },
+        contents: [{ role: 'user', parts: [{ text: req.user }] }],
+        generationConfig,
+      }),
+      signal: AbortSignal.timeout(timeoutOf(env)),
+    })
+    lastStatus = res.status
+    if (res.status === 400) continue
+    if (!res.ok) throw new ProviderError(`http_${res.status}`, res.status)
+    const j = (await res.json()) as GeminiResponse
+    const cand = j.candidates?.[0]
+    const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('')
+    if (!text.trim()) throw new ProviderError(`empty_${cand?.finishReason ?? 'output'}`)
+    if (cand?.finishReason === 'MAX_TOKENS') throw new ProviderError('truncated')
+    const u = j.usageMetadata
+    return {
+      text,
+      provider: 'gemini',
+      model,
+      inputTokens: u?.promptTokenCount,
+      outputTokens: u?.candidatesTokenCount !== undefined ? u.candidatesTokenCount + (u.thoughtsTokenCount ?? 0) : undefined,
+    }
+  }
+  throw new ProviderError(`http_${lastStatus ?? 400}`, lastStatus)
+}
+
+/* ---------- Groq ---------- */
+
+interface OpenAiResponse {
+  choices?: { message?: { content?: string | null }; finish_reason?: string }[]
+  usage?: { prompt_tokens?: number; completion_tokens?: number }
+}
+
+async function callGroq(env: Env, model: string, req: LlmRequest, fetchFn: typeof fetch): Promise<LlmOutput> {
+  const variants: Record<string, unknown>[] = [
+    { response_format: { type: 'json_schema', json_schema: { name: req.schemaName, strict: false, schema: req.schema } }, ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}) },
+    { response_format: { type: 'json_object' } },
+  ]
+  let lastStatus: number | undefined
+  for (const extra of variants) {
+    const res = await fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GROQ_API_KEY ?? ''}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: req.system },
+          { role: 'user', content: req.user },
+        ],
+        temperature: 0.4,
+        max_completion_tokens: req.maxOutputTokens,
+        ...extra,
+      }),
+      signal: AbortSignal.timeout(timeoutOf(env)),
+    })
+    lastStatus = res.status
+    if (res.status === 400) continue
+    if (!res.ok) throw new ProviderError(`http_${res.status}`, res.status)
+    const j = (await res.json()) as OpenAiResponse
+    const choice = j.choices?.[0]
+    const text = choice?.message?.content ?? ''
+    if (!text.trim()) throw new ProviderError(`empty_${choice?.finish_reason ?? 'output'}`)
+    if (choice?.finish_reason === 'length') throw new ProviderError('truncated')
+    return { text, provider: 'groq', model, inputTokens: j.usage?.prompt_tokens, outputTokens: j.usage?.completion_tokens }
+  }
+  throw new ProviderError(`http_${lastStatus ?? 400}`, lastStatus)
+}
+
+/* ---------- Workers AI ---------- */
+
+function workersAiText(r: unknown): { text: string; usage?: { prompt_tokens?: number; completion_tokens?: number } } {
+  if (typeof r === 'string') return { text: r }
+  if (!r || typeof r !== 'object') return { text: '' }
+  const o = r as { response?: unknown; choices?: { message?: { content?: string | null } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } }
+  if (typeof o.response === 'string') return { text: o.response, usage: o.usage }
+  if (o.response && typeof o.response === 'object') return { text: JSON.stringify(o.response), usage: o.usage }
+  const c = o.choices?.[0]?.message?.content
+  return { text: typeof c === 'string' ? c : '', usage: o.usage }
+}
+
+async function callWorkersAi(env: Env, model: string, req: LlmRequest): Promise<LlmOutput> {
+  const ai = env.AI
+  if (!ai) throw new ProviderError('not_configured')
+  const base = {
+    messages: [
+      { role: 'system', content: req.system },
+      { role: 'user', content: req.user },
+    ],
+    max_tokens: req.maxOutputTokens,
+    temperature: 0.4,
+  }
+  const run = async (input: unknown): Promise<unknown> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, rej) => {
+      timer = setTimeout(() => rej(new ProviderError('timeout')), timeoutOf(env))
+    })
+    try {
+      return await Promise.race([ai.run(model, input), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  let raw: unknown
+  try {
+    raw = await run({ ...base, response_format: { type: 'json_schema', json_schema: req.schema } })
+  } catch (e) {
+    if (e instanceof ProviderError) throw e
+    // schema mode unsupported for this model or the model could not satisfy it: retry in plain mode
+    try {
+      raw = await run(base)
+    } catch (e2) {
+      if (e2 instanceof ProviderError) throw e2
+      throw new ProviderError('workers_ai_error')
+    }
+  }
+  const { text, usage } = workersAiText(raw)
+  if (!text.trim()) throw new ProviderError('empty_output')
+  return { text, provider: 'workers-ai', model, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens }
+}
+
+/* ---------- chain ---------- */
+
+export type Accept<T> = (text: string) => { ok: true; data: T } | { ok: false; error: string }
+
+export type ChainResult<T> =
+  | { ok: true; data: T; output: LlmOutput; latencyMs: number; failed: FailedAttempt[] }
+  | { ok: false; failed: FailedAttempt[]; latencyMs: number }
+
+export interface ChainDeps {
+  fetchFn?: typeof fetch
+  now?: () => number
+}
+
+/**
+ * Runs the chain until one provider returns text that `accept` parses.
+ * `failed` carries provider, model and a short reason code only (never bodies or prompts).
+ */
+export async function callChain<T>(env: Env, req: LlmRequest, accept: Accept<T>, deps: ChainDeps = {}): Promise<ChainResult<T>> {
+  const fetchFn = deps.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
+  const now = deps.now ?? Date.now
+  const started = now()
+  const failed: FailedAttempt[] = []
+  for (const slot of providerChain(env)) {
+    if (now() - started > CHAIN_DEADLINE_MS - timeoutOf(env) / 2 && failed.length > 0) {
+      failed.push({ provider: slot.provider, model: slot.model, reason: 'skipped_deadline' })
+      continue
+    }
+    try {
+      const out =
+        slot.provider === 'gemini' ? await callGemini(env, slot.model, req, fetchFn) : slot.provider === 'groq' ? await callGroq(env, slot.model, req, fetchFn) : await callWorkersAi(env, slot.model, req)
+      const parsed = accept(out.text)
+      if (parsed.ok) return { ok: true, data: parsed.data, output: out, latencyMs: now() - started, failed }
+      failed.push({ provider: slot.provider, model: slot.model, reason: `invalid_output: ${parsed.error}`.slice(0, 120) })
+    } catch (e) {
+      const reason = e instanceof ProviderError ? e.reason : e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'network_error'
+      failed.push({ provider: slot.provider, model: slot.model, reason })
+    }
+  }
+  return { ok: false, failed, latencyMs: now() - started }
+}

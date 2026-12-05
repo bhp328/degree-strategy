@@ -1,0 +1,390 @@
+[
+  {
+    "id": "grade-points",
+    "title": "Undergraduate grade points",
+    "rule": "A+ 4.00, A 4.00, A- 3.67, B+ 3.33, B 3.00, B- 2.67, C+ 2.33, C 2.00, C- 1.67, D 1.00, F 0.00. All of A+ through D are passing; F fails. No graduation credit accrues from an F or from a grade replaced by a retake. S/NC, W, IN, IP, AB grades carry no grade points.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/grading/",
+    "catalogYear": "2026-2027 (AP.3.1)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "gpa-calculation",
+    "title": "GPA calculation (term and cumulative)",
+    "rule": "GPA = total quality points / GPA hours, where quality points = grade points x credits and GPA hours are credits graded A+ through F. Term GPA drives dean's list and warning/probation triggers; cumulative GPA (all Mason institutional credit) drives good standing, graduation and honors. S/NC grades do not affect GPA. Mason cumulative GPA excludes transfer courses. A retaken course replaces the earlier grade (see repeat policy).",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/grading/",
+    "catalogYear": "2026-2027 (AP.3.7; AP.5.3.2 for transfer exclusion)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "repeat-policy",
+    "title": "Repeating a course",
+    "rule": "A non-repeatable undergraduate course may be taken up to 3 graded attempts (programs may be stricter; W does not count as a graded attempt). The most recent grade replaces the earlier grade in the GPA even if it is lower; duplicate credit is not earned; all attempts stay on the transcript. Replacement applies only to the same course or catalog-designated equivalents, and a Mason grade is NOT replaced by an equivalent course taken at another university. Excessive repeats can lead to termination from the major. Course pages also show per-course limits such as 'Limited to two attempts' (Business) or 'three attempts' (CDS, ENGH, GAME).",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/registration-attendance/",
+    "catalogYear": "2026-2027 (AP.1.4.4; numbered AP.1.3.4 in 2025-2026 archive)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "business-three-attempt-termination",
+    "title": "Business (Costello) three-attempt termination",
+    "rule": "Business students who do not earn C or higher in a Business Foundations or Business Core course within three attempts are terminated from the Costello College of Business and cannot take Costello courses or earn a Costello degree. A third attempt needs Costello advisor approval (many Costello courses are 'Limited to two attempts').",
+    "appliesTo": "business-bs",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/business/business-bs/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "credit-load",
+    "title": "Credit load and overload",
+    "rule": "Full-time undergraduate = 12+ credits per semester; four-year graduation needs an average of about 15. Maximum is 18 credits per semester; more requires written approval (Credit Overload Form, undergraduate Dean) before registering. Mason Korea summer lists 12-16 credits as the full-time tuition band and says to ask the advisor before exceeding 12 in summer.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/registration-attendance/",
+    "catalogYear": "2026-2027 (AP.1.3)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "credit-load-restricted",
+    "title": "13-credit cap on probation or first-term warning",
+    "rule": "Undergraduates on Academic Probation, or on Academic Warning right after their first Mason term, may enroll in at most 13 credits per term until back in good standing. Students pre-registered for 14+ must adjust to 13 by the end of week 2 or the Registrar adjusts the schedule.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://registrar.gmu.edu/topics/credit-hour-limits/",
+    "catalogYear": "2026-2027 (AP.1.3, AP.5.2.7)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "prerequisite-min-grades",
+    "title": "How to read catalog prerequisite grades",
+    "rule": "Catalog 'Required Prerequisites' are enforced at registration; 'Recommended Prerequisite' is advisory. Codes after a course mean a minimum grade: 'C' = C or better, 'D' = D or better, 'XS'/'XP' = exemption/placement credit. A '*' means the prerequisite may be taken concurrently. Many majors require C (not C-) in core courses even where the catalog prerequisite only needs D; Mason Korea four-year plans mark such courses with '*' = 'C or higher, C- or lower requires retaking'. Costello Business bars concurrent enrollment in a prerequisite.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/courses/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "composition-grade-engh",
+    "title": "ENGH 101 / ENGH 302 grade threshold",
+    "rule": "University rule: two semesters of composition (ENGH 101 or 100, then ENGH 302) with C- or better. ENGH 302 needs ENGH 100/101 (C-) plus an approved literature course (D), is closed to Freshmen, and 45 credits are recommended. Mason Korea four-year plans mark ENGH 100/101/302 with '*' (C or higher). The C vs C- threshold was catalog-year dependent (C in 2025-26, C- in 2026-27), so use the student's own audit.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/undergraduate-policies/",
+    "catalogYear": "2026-2027 (AP.5.3.2.1); EVIDENCE.md notes 2025-2026 differed",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Catalog says C-, Mason Korea plans say C or higher, and the threshold changed between catalog years; which applies to a given student depends on catalog year and program."
+  },
+  {
+    "id": "academic-standing",
+    "title": "Academic standing ladder",
+    "rule": "Good standing includes Academic Warning. Warning: term GPA < 2.00 with cumulative >= 2.00, or first-ever term GPA < 2.00 with cumulative < 2.00. Probation: previously warned, term GPA < 2.00 and cumulative < 2.00 (stays until cumulative >= 2.00). First Suspension: previously on probation, term < 2.00 and cumulative < 2.00 (fall term suspends through next summer; spring/summer through next fall). Second Suspension lasts one calendar year. Dismissal is permanent (readmission possible only after 3 years). Returning suspended students start on probation. Credits earned elsewhere during suspension are not accepted. Academic period = fall, spring or summer term.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/undergraduate-policies/",
+    "catalogYear": "2026-2027 (AP.5.2)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "withdrawal-w-grade",
+    "title": "Course withdrawal (W)",
+    "rule": "After the drop deadline, undergraduates may withdraw without Dean approval in two windows: unrestricted withdrawal (until end of week 5, unlimited courses) and selective withdrawal (weeks 6-9, maximum 3 courses in the entire Mason career; lab/lecture pairs count as one). Later withdrawal needs the Dean and only non-academic reasons. Stopping attendance without withdrawing gives F. W is not a graded attempt and does not enter GPA. Shorter terms scale the windows (Mason Korea summer 5-week windows: see summer fact). Tuition liability may still apply (Mason Korea calendars show 100% liability in withdrawal windows).",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/registration-attendance/",
+    "catalogYear": "2026-2027 (AP.1.6)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "degree-minimums",
+    "title": "Bachelor's degree minimums",
+    "rule": "At least 120 credits that count toward the degree, at least 45 credits numbered 300 or above (transfer lower-level credit stays lower-level), cumulative Mason GPA >= 2.00, all degree components (Mason Core, major, concentration) under one catalog year (a minor may use a different eligible year), plus any higher grade standards of the major. Some programs need more than 120 credits.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/undergraduate-policies/",
+    "catalogYear": "2026-2027 (AP.5.3.2); same figures printed on every Mason Korea four-year plan",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "residency-requirement",
+    "title": "Residency (credits that must be earned at Mason)",
+    "rule": "At least one-fourth of the credits applied to the degree must be completed at Mason (Mason Korea credits are Mason credits), and they must include at least 12 upper-level credits (300+) in the major program. At most 30 credits earned in non-degree status can apply. Costello Business adds: 30 credits of Costello core/capstone/concentration courses at Mason, and at least 9 concentration credits plus BUS 498 at Mason.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/undergraduate-policies/",
+    "catalogYear": "2026-2027 (AP.5.3.2)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "mason-core-categories",
+    "title": "Mason Core (general education) categories, 40 credits",
+    "rule": "Foundation: Written Communication (lower), Oral Communication, Quantitative Reasoning, Information Technology and Computing (3 cr each). Exploration: Arts, Global Contexts, Global History, Literature, Social and Behavioral Sciences (3 each), Natural Science (7, including a lab course; plans use 3 non-lab + 4 lab), optional 'Just Societies' flag. Integration: Written Communication (upper, ENGH 302), Writing Intensive in the major, Mason Apex (min 3). Many major courses double-count; the Writing Intensive credit is usually inside the major so it is not added to the 40.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/mason-core/",
+    "catalogYear": "2026-2027 (category list as printed on CDS, GLOA and Econ BA catalog pages)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "mason-core-integration-no-transfer",
+    "title": "Integration-level requirements must be completed at Mason",
+    "rule": "Mason Core Integration requirements (upper-level Written Communication, Writing Intensive, Mason Apex) must be completed at Mason and cannot be satisfied with transfer credit, except rare Provost Office exceptions. VCCS degree holders get a waiver of Foundation/Exploration categories (not lower-level Written Communication) but not Integration.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/science/computational-data-sciences/computational-data-sciences-bs/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "writing-intensive",
+    "title": "Writing Intensive (WI) requirement",
+    "rule": "Each major designates at least one upper-division (300+) course as Writing Intensive (at least 3500 graded words, feedback on drafts, revision of one assignment). The WI course is a specific one per major: CDS 302; ECON 365, 395 or 485 (BS/BA, per catalog) with the four-year plan marking an ECON elective as WI; GLOA: EVPP 337 or INTS 334; CONF 302; GAME 332; Business by concentration: ACCT 461, MIS 431 (BUSA), FNAN 477 or 498, MGMT 313, MIS 330, MKTG 471, OSCM 456 (FPWM uses ACCT/FNAN 493 per plan). Must be passed at Mason.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/undergraduate-policies/",
+    "catalogYear": "2026-2027 (AP.5.3.2.2 plus each program page)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "transfer-credit-basics",
+    "title": "Transfer credit evaluation basics",
+    "rule": "Max 90 transfer credits, of which at most 75 from 2-year institutions and credit-by-exam. Each course needs C (2.0) or better; Pass/Satisfactory grades are not automatic. Lower-level stays lower-level and upper-level stays upper-level for the 45 upper-level credits. Quarter credits are converted. Transfer credit may not satisfy Information Technology, Writing Intensive, Mason Apex or other core requirements; the academic department decides whether it applies to a requirement. Mason GPA excludes transfer grades. Study Elsewhere needs prior approval and cannot be done during a leave of absence.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://www.gmu.edu/transfer/credits/criteria",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "leave-of-absence",
+    "title": "Undergraduate leave of absence (LOA)",
+    "rule": "Degree-seeking student, registered the semester before the leave, no holds. Maximum 2 years unless the leave includes military service (longer approved for service). Advisor approves a 1-semester leave; advisor and Dean approve longer. Extensions need a new form. No study elsewhere during LOA. A student away more than 2 academic years without military reason must reapply (readmission not guaranteed). An approved LOA keeps the student active and, per Mason Korea, avoids new catalog-year requirements and the re-enrollment form. Mason Korea routes requests through the Office of Academic Affairs (mkaa@gmu.edu).",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/registration-attendance/",
+    "catalogYear": "2026-2027 (AP.1.9)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "re-enrollment",
+    "title": "Re-enrollment after missing semesters",
+    "rule": "Undergraduates in good standing who miss one or more consecutive semesters (summer excluded) with no approved LOA submit the online 'Re-enrollment Application - Undergraduate' and must meet the new catalog-year requirements; some programs need departmental approval. Readmission through Admissions is required if absent over 2 years without LOA, if the student studied elsewhere without written permission (reapply as transfer), was suspended/dismissed for non-academic reasons or academically dismissed, or has a felony conviction. Deadlines are not stated on the Mason Korea page.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/re-enrollments",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "catalog-year",
+    "title": "Catalog year",
+    "rule": "A student may graduate under any catalog in effect during enrollment in degree status, but all requirements of one degree must come from a single catalog (minor may differ). Students inactive for 2+ years, or who attended another institution without prior approval, must use a catalog in effect at or after re-admission. Catalog year sets program requirements only, not policies (policies follow the current catalog). Mason Korea defines catalog year as the year the student entered.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://catalog.gmu.edu/policies/academic/degree-application-conferral-graduation/",
+    "catalogYear": "2026-2027 (AP.4.2.2)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "military-leave",
+    "title": "Military leave of absence (Korean men)",
+    "rule": "Submit a formal request to the Office of Academic Affairs (MKAA) with the official enlistment notice from the Military Manpower Administration, before the enlistment delay expires. Mason's maximum LOA is 2 years; if service requires more than 4 semesters, request special approval in advance. Students in the Patriot Plus Program should finish it before a military LOA. Whether and how military LOA moves the Fairfax two-semester plan is not stated on the page; confirm with MKAA.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/korean-military-information/korean-military-information",
+    "catalogYear": "n/a (Mason Korea page)",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "LOA length and documents are stated, but effects on Fairfax timing, catalog year after military return, and deadlines are not on the page."
+  },
+  {
+    "id": "military-delayed-enlistment",
+    "title": "Delayed enlistment and reserve-force deferment",
+    "rule": "Delayed enlistment applies to degree-seeking students until military age 24 (current year minus birth year). It is revoked if the student volunteers for enlistment, reaches 24, is not registered in a semester without an approved LOA on file, or resigns from the degree. Reserve-force deferment is applied through the local Reserve Forces center with enrollment verification and must be cancelled on graduation, after completing the 8th semester, or when taking leave. Reserve training absences: notify professors and submit training proof to MKAA.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/korean-military-information/korean-military-information",
+    "catalogYear": "n/a (Mason Korea page)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "summer-term-mason-korea",
+    "title": "Mason Korea summer term",
+    "rule": "Summer is a standard 5-week term in Songdo with a limited course list (many Mason Core, language and some major courses, for example BUS 498 only for summer graduates, FNAN 303, CDS 403, CDS 421, STAT 350, GOVT 300). Registration opens to all students at once (2026: April 13; 2027: April 19). Summer 2027: classes start Jun 21, last add Jun 23, unrestricted withdrawal Jun 30-Jul 6, selective withdrawal Jul 7-13, last class Jul 23, exams Jul 26-27, degree conferral Aug 21. Full-time tuition band is 12-16 credits. Summer courses do not shorten the Fairfax two-regular-semester requirement. Summer grades count for academic standing (summer is an academic period). Offerings change each year, so check the sections list.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/academic-calendars/three-year-calendar",
+    "catalogYear": "n/a (calendar)",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Summer 2027 dates come from the Mason Korea three-year calendar marked 'subject to change'; the actual summer course list for 2027 was not published at check time."
+  },
+  {
+    "id": "fairfax-two-semester-rule",
+    "title": "Fairfax: two regular semesters required",
+    "rule": "Every Mason Korea student must complete at least two regular semesters (Spring or Fall) at Fairfax, as semesters 6+7 or 7+8 of the four-year plan. Summer courses (Fairfax, Korea or elsewhere), credit overloads, Study Elsewhere, Study Abroad and transfer credit do NOT reduce the two-semester obligation.",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://masonkorea.gmu.edu/campus-transition",
+    "catalogYear": "n/a (Mason Korea page)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "fairfax-eligibility",
+    "title": "Fairfax: eligibility to transition",
+    "rule": "Before transition the student must have completed all courses in semesters 1 through 5 (6-7 plan) or 1 through 6 (7-8 plan) of the major's four-year plan and be in good academic standing (cumulative GPA >= 2.0). Courses marked '*' need C or higher (the plan does not state a separate grade gate beyond that). Any deviation from the plan requires an advisor check. CONF majors must additionally have passed CONF 101, CONF 210 and any two of CONF 320, 330, 340.",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://masonkorea.gmu.edu/campus-transition",
+    "catalogYear": "four-year plans 2024-25+ (CDS) / 2026-27 (others)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "fairfax-application",
+    "title": "Fairfax: application and registration",
+    "rule": "Submit the Fairfax Transition Application Form and meet the academic advisor to plan the two Fairfax semesters. The advisor must approve; the Office of Academic Affairs and the Dean's Office may also review; results arrive by Mason email. MKAA changes the registration time ticket before priority registration so the student can register for Fairfax classes. Fairfax spring starts in January (Fairfax calendar), unlike Mason Korea's March/February start. No application deadline is published on the page.",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://masonkorea.gmu.edu/campus-transition",
+    "catalogYear": "n/a (Mason Korea page)",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Deadlines and form availability dates are not published on the page; ask MKAA."
+  },
+  {
+    "id": "fairfax-plan-semesters",
+    "title": "Fairfax: four-year plan semester layout",
+    "rule": "Every Mason Korea four-year plan comes in two variants. '6-7 plan': semesters 1-5 Songdo, 6-7 Fairfax, 8 Songdo. '7-8 plan': semesters 1-6 Songdo, 7-8 Fairfax. Plans are baselines only; Mason Korea schedules courses around them and Fairfax semester courses depend on finishing the preceding Songdo courses. Plans are 'subject to change'; the current PDFs are on the Mason Korea four-year plans page. Business BUS 498 (Fairfax-only capstone) needs senior standing (90+ credits) and the 303-level core done first; Business plans advise taking concentration courses in Fairfax summer.",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/four-year-plans",
+    "catalogYear": "CDS 2024-25+; Business/ECON 2026-27; GLOA 2024-25+; CONF 2024-25+; GAME 2022-23+",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "graduation-application",
+    "title": "Graduation application process",
+    "rule": "Graduation is not automatic. Steps: (1) run Degree Evaluation in Patriot Web, (2) Apply to Graduate in Patriot Web (Student Records > Student Profile > Apply to Graduate; choose the term in which ALL requirements finish, Summer if finishing in summer even if walking in May), (3) confirm Expected Graduation Date (not an application), (4) Student Exit Survey, (5) Registrar final review, (6) conferral. Student must be actively enrolled in the graduating term, have no active Study Elsewhere (ZREG) hours, and resolve IN/IP/NR grades within 6 weeks after conferral or withdraw and reapply. Late/Retroactive Graduation form is needed after the deadline. Financial holds block diplomas.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/graduation/graduation-application-process",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "graduation-timeline",
+    "title": "Graduation deadlines and conferral dates",
+    "rule": "Registrar timeline: Spring 2027 application opens Nov 1, 2026, inactivates Feb 22, 2027, late application Feb 23-Jun 24, 2027; Fairfax conferral May 14, 2027. Fall 2026 conferral Dec 19, 2026; Summer 2026 conferral Aug 22, 2026. Mason Korea follows the same application timeline but its own conferral dates: Spring 2027 Jun 19, 2027; Summer 2027 Aug 21, 2027; Fall 2027 Dec 18, 2027.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://registrar.gmu.edu/students/graduation/graduation-timelines/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Dates are copied from published calendars marked 'subject to change'; Mason Korea and Fairfax conferral dates differ."
+  },
+  {
+    "id": "double-major-minor",
+    "title": "Minors and double majors",
+    "rule": "Minors are 15-21 credits and all but 8 credits may also count for other requirements (Mason Korea). A second major in the same degree type needs each major to keep at least 18 credits unique to it; a second bachelor's degree needs 30 credits beyond the minimum. Declare through an advisor of the target program and the Change of Program form (before last day to add for the current semester). Mason Korea does not publish a list of minors it supports; Costello Business minors are administered by Costello advisors.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://masonkorea.gmu.edu/special-opportunities/minors",
+    "catalogYear": "2026-2027 (AP.4.2.1, AP.5.3.4)",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Which minors are practically completable from Songdo is not published."
+  },
+  {
+    "id": "math-placement",
+    "title": "Math placement for entering students",
+    "rule": "Entering students who have not satisfied Mason Core Quantitative Reasoning must take the Math Placement Test before enrollment (printed in CDS four-year plan notes). MATH 113 requires MATH 104/105 (C) or ALEKS placement score of 80+.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://catalog.gmu.edu/courses/math/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "business-capstone-fairfax",
+    "title": "BUS 498 capstone is Fairfax-only",
+    "rule": "BUS 498 is not offered at Mason Korea (except summer for students graduating that summer with a graduation application on file, per the catalog). It requires senior standing (90+ credits), BUS 310 (C), and C or better in ACCT 303, BULE 303, BUS 303, FNAN 303, MGMT 303, MIS 303, MKTG 303, OSCM 303; it must be completed before returning to Korea.",
+    "appliesTo": "business-bs",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/business/business-bs/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "Mason Korea plan text says Korea will not offer BUS 498, while the catalog description mentions a summer exception and Mason Korea's own course list shows BUS 498 in a summer listing."
+  },
+  {
+    "id": "conf-major-grade-cap",
+    "title": "CONF: limit on C- / D grades",
+    "rule": "CONF BA and BS students cannot count more than 12 credits of major coursework graded C- or D; excess must be retaken. Graduate courses taken for undergraduate credit need B- or higher. Field experience requires 30+ earned credits.",
+    "appliesTo": "conf-ba, conf-bs",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/peace-conflict-resolution/conflict-analysis-resolution-bs/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "gloa-grade-rules",
+    "title": "GLOA: grade rules",
+    "rule": "Global Affairs BA: C or higher in each core course including the capstone (GLOA 400/492); C- or higher in each concentration course (must include at least one GLOA-prefix course) and in the language courses beyond intermediate. Major needs 36-39 credits and cumulative GPA >= 2.00.",
+    "appliesTo": "gloa-ba",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/humanities-social-sciences/global-affairs/global-affairs-ba/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "econ-major-credits-gpa",
+    "title": "ECON: required coursework credits and GPA",
+    "rule": "Economics BS needs 59 credits of required coursework with minimum GPA 2.00 (BA: 48 credits, GPA 2.00); ECON 103 and ECON 104 each need C or better; BS electives = 24 upper-level ECON credits with at least 6 at 400-level (BA: 21 and 6); ECON 385 does not count as an elective. BA needs intermediate foreign language proficiency (202 or test), Philosophy/Religious Studies, an extra Social and Behavioral Sciences course and Non-Western Culture (waivable).",
+    "appliesTo": "econ-bs, econ-ba",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/humanities-social-sciences/economics/economics-bs/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "game-major-gpa",
+    "title": "GAME: major GPA and C requirement",
+    "rule": "Computer Game Design BFA needs a 2.00 cumulative GPA in the major and C or better in every GAME course except GAME 101, GAME 250 and GAME 367. GAME 491 internship needs 135 on-site hours for 3 credits; GAME 490 is taken twice for 3 credits each (6 credits), with Apex credit; GAME 490 requires program director permission.",
+    "appliesTo": "game-bfa",
+    "sourceUrl": "https://catalog.gmu.edu/colleges-schools/visual-performing-arts/computer-game-design/computer-game-design-bfa/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "cds-c-requirements",
+    "title": "CDS: C requirements in the four-year plan",
+    "rule": "CDS plan courses marked '*' (MATH 113, MATH 114, STAT 250, CDS 230, ENGH 100/101, ENGH 302) need C or higher. CDS 230 with C or higher is a prerequisite of CDS 411 and, with MATH 203 and CDS 303 (each C), of CDS 403. CDS 302 satisfies the major Writing Intensive; CDS 492 is the recommended Mason Apex.",
+    "appliesTo": "cds-bs",
+    "sourceUrl": "https://masonkorea.gmu.edu/advising-and-course-registration/four-year-plans",
+    "catalogYear": "2024-2025 and later (plan PDF dated 2026-06-25)",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  },
+  {
+    "id": "course-offering-sources",
+    "title": "Where Mason Korea course offerings are published",
+    "rule": "Authoritative per-term list: Mason Korea Course Sections (https://masonkorea.gmu.edu/course_sections, filter by term, e.g. term=202710 for Spring 2027) and Patriot Web Schedule of Classes. 'Course by Requirement' pages (e.g. Spring 2027, catalog year 2026-2027) list the term's options per Mason Core, concentration and college requirement. The older '3-year projection' table on the Mason Korea US-student pages only covers Fall 2021-Spring 2024 and must not be used as a future schedule. Four-year plans influence scheduling but do not guarantee a course will run.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/courses-info/courses",
+    "catalogYear": "n/a (schedule)",
+    "checked": "2026-12-05",
+    "confidence": "partial",
+    "partialReason": "No official forward-looking multi-year Mason Korea offering table was found that is current; only per-term sections and requirement pages."
+  },
+  {
+    "id": "degree-audit-handling",
+    "title": "Degree Audit (Stellic) handling rules",
+    "rule": "Official view = completed + currently registered courses; Planned view adds planner courses. Progress bars: green complete, gold in progress, gray remaining. Courses that fit no coded requirement appear as 'Unmatched' and still count toward total credits only. Substitutions/waivers show as red Exception boxes, requested by an advisor and approved by program and college. Record changes usually show the next day. Treat the student's own audit as the primary source and these general rules as backup.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://registrar.gmu.edu/degreeaudit/degree-audit-faq/?include_tag=students",
+    "catalogYear": "n/a",
+    "checked": "2026-12-05",
+    "confidence": "official"
+  }
+]

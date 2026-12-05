@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Strategy · R2-C 비교 우선</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* R2-C 비교 우선 — 04의 차분한 무채색 + COLOR.md(slate + indigo) */
+:root{
+  --bg:#fff; --bg-sub:#f9f9fb;
+  --gray-1:#f9f9fb; --gray-2:#f0f0f3; --gray-3:#e8e8ec; --gray-4:#e0e1e6; --gray-5:#d9d9e0;
+  --gray-6:#cdced6; --gray-7:#b9bbc6; --gray-8:#8b8d98; --gray-9:#60646c; --gray-10:#1c2024;
+  --text:#1c2024; --text-2:#60646c; --text-3:#6b6f78;
+  --border:#d9d9e0; --border-strong:#8b8d98;
+  --accent:#3e63dd; --accent-hover:#3358d4; --accent-subtle:#edf2fe; --accent-text:#3a5bc7;
+  --danger:#ce2c31; --danger-subtle:#feebec; --success:#218358;
+  --focus-ring:0 0 0 2px #fff,0 0 0 4px #3e63dd;
+  --font:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;
+  --side:264px;
+  --sq:24px; --sg:5px;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);color:var(--text);background:var(--bg);line-height:1.55;word-break:keep-all;overflow-wrap:break-word;letter-spacing:-0.012em;-webkit-font-smoothing:antialiased;font-size:15px}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
+:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:6px}
+svg{display:block;flex:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- shared glyphs: strip, timeline, legend 가 같은 기호를 쓴다 ---------- */
+.sq{width:var(--sq);height:var(--sq);border-radius:3px;display:grid;place-items:center;flex:none;position:relative}
+.sq.study{background:var(--gray-10)}
+.sq.leave{background:repeating-linear-gradient(135deg,var(--gray-8) 0 1.5px,transparent 1.5px 4.5px);box-shadow:inset 0 0 0 1px var(--gray-8)}
+.sq.summer{width:calc(var(--sq)*.5);height:calc(var(--sq)*.5);background:var(--gray-10);border-radius:2px;justify-self:center;align-self:center}
+.sq.fx{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--gray-10)}
+.sq.none{width:4px;height:4px;border-radius:50%;background:var(--gray-5);justify-self:center;align-self:center}
+.sq svg{width:68%;height:68%;color:var(--gray-10)}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:32px 28px;background:var(--bg-sub);border-right:1px solid var(--gray-3);display:flex;flex-direction:column;gap:36px}
+.brand{font-weight:750;letter-spacing:-0.03em;font-size:16px}
+.prof{display:grid;gap:18px}
+.ring-wrap{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:76px;height:76px;flex:none}
+.ring svg{width:76px;height:76px;transform:rotate(-90deg)}
+.ring .tr{stroke:var(--gray-3)}
+.ring .pg{stroke:var(--gray-10);stroke-linecap:round}
+.ring b{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:20px;font-weight:700;letter-spacing:-0.03em;line-height:1.05}
+.ring b small{display:block;font-size:11.5px;font-weight:450;color:var(--text-3);letter-spacing:0;margin-top:2px}
+.ring-wrap .cap{font-size:13.5px;color:var(--text-3);line-height:1.45}
+.prof dl{display:grid;gap:3px}
+.prof dt{font-size:12.5px;color:var(--text-3)}
+.prof dd{font-size:15px;font-weight:620;letter-spacing:-0.02em;line-height:1.4;margin-bottom:8px}
+.prof dd:last-child{margin-bottom:0}
+.ask-note{font-size:13.5px;color:var(--text-2);line-height:1.5;border-left:2px solid var(--gray-4);padding-left:12px}
+
+.main{padding:36px 56px 190px;max-width:1112px;width:100%}
+.top{margin-bottom:26px}
+.h1{font-size:40px;line-height:1.18;letter-spacing:-0.045em;font-weight:740;text-wrap:balance}
+.h1-sub{margin-top:8px;font-size:16px;color:var(--text-2)}
+
+/* ---------- compare ---------- */
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--text-3);margin-bottom:14px;align-items:center}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key .sq{--sq:12px}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border)}
+.col{display:flex;flex-direction:column;gap:20px;padding:18px 24px 26px;border-top:2px solid var(--gray-4);position:relative;text-align:left;transition:background .2s,border-color .2s}
+.col + .col{border-left:1px solid var(--gray-3)}
+.col:hover{background:var(--bg-sub)}
+.col[aria-checked="true"]{border-top-color:var(--accent);background:var(--bg)}
+.col[aria-checked="true"]:hover{background:var(--bg)}
+.c-head{display:flex;align-items:baseline;gap:10px;font-size:15px;font-weight:620;letter-spacing:-0.02em;min-height:24px}
+.c-head i{font-style:normal;font-weight:750;color:var(--text-3);font-size:13px}
+.c-head .rec{margin-left:auto;font-size:13px;font-weight:620;color:var(--text);display:inline-flex;align-items:center;gap:6px}
+.c-head .rec::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text)}
+.c-head .sel{font-size:13px;font-weight:600;color:var(--accent-text);margin-left:auto}
+.c-grad b{display:block;font-size:36px;line-height:1.1;font-weight:740;letter-spacing:-0.05em}
+.c-grad b .yr{display:inline;font-size:inherit;margin:0;gap:0;color:inherit;font-weight:inherit}
+.c-grad>span{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13.5px;color:var(--text-2)}
+.c-grad .ok{color:var(--success);font-weight:600}
+.strip{display:grid;grid-template-columns:repeat(8,var(--sq));gap:var(--sg);align-items:center;justify-content:start}
+.strip + .yrs{display:grid;grid-template-columns:repeat(8,var(--sq));gap:var(--sg);margin-top:7px;font-size:11.5px;color:var(--text-3);line-height:1}
+.yrs span{border-top:1px solid var(--gray-4);padding-top:5px}
+.yrs .y1{grid-column:span 3}.yrs .y2{grid-column:span 3}.yrs .y3{grid-column:span 2}
+.meter{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--text-3)}
+.meter .dots{display:flex;gap:5px}
+.meter .dots i{width:9px;height:9px;border-radius:50%;background:var(--gray-4)}
+.meter .dots i.on{background:var(--gray-10)}
+.risk{display:flex;gap:8px;font-size:13.5px;line-height:1.45;color:var(--text);align-items:flex-start;min-height:40px}
+.risk svg{margin-top:2px;color:var(--text)}
+.risk .s{display:inline-flex;margin-left:4px;vertical-align:-1px;color:var(--text-3)}
+
+/* ---------- lower: findings + timeline ---------- */
+.lower{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:56px;margin-top:36px;align-items:start}
+.h2{font-size:15px;font-weight:650;letter-spacing:-0.02em;display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.h2 small{font-size:13px;font-weight:450;color:var(--text-3)}
+.h2 .pick{color:var(--accent-text);font-weight:600;font-size:13px}
+.tl{list-style:none;padding:0;transition:opacity .2s}
+.tl.swap{opacity:0}
+.tl li{position:relative}
+.rowbtn{display:grid;grid-template-columns:112px 20px minmax(0,1fr) 52px 14px;gap:0 16px;align-items:start;width:100%;padding:14px 0;border-radius:6px}
+.rowbtn:hover .codes{text-decoration:underline;text-decoration-color:var(--gray-6);text-underline-offset:4px}
+.t-term{font-size:15px;font-weight:650;letter-spacing:-0.025em;line-height:1.35}
+.t-term small{display:block;font-weight:450;font-size:12.5px;color:var(--text-3);letter-spacing:0}
+.mk{position:relative;align-self:stretch;display:grid;justify-items:center;align-content:start;padding-top:2px;--sq:16px}
+.mk::before{content:"";position:absolute;left:50%;top:0;bottom:-15px;width:1px;background:var(--gray-4);transform:translateX(-.5px)}
+.tl li:first-child .mk::before{top:12px}
+.tl li:last-child .mk::before{bottom:calc(100% - 12px)}
+.tl li.lv .mk::before{background:repeating-linear-gradient(var(--gray-6) 0 3px,transparent 3px 7px)}
+.mk .sq{position:relative;z-index:1;outline:5px solid var(--bg)}
+.mk .sq.summer{outline-width:4px}
+.codes{font-size:15px;font-weight:600;letter-spacing:-0.015em;line-height:1.4}
+.codes em{font-style:normal;font-weight:450;color:var(--text-3)}
+.why{font-size:13.5px;color:var(--text-2);line-height:1.45;margin-top:1px}
+.cr{font-size:15px;font-weight:600;text-align:right;line-height:1.4}
+.cr small{font-weight:450;font-size:12px;color:var(--text-3);margin-left:1px}
+.src{display:inline-flex;color:var(--text-3);margin-top:4px}
+.src svg{width:12px;height:12px}
+.detail{margin:-4px 0 12px 148px;padding:10px 14px;background:var(--bg-sub);border-radius:8px;font-size:13.5px;color:var(--text-2);line-height:1.55;max-width:520px}
+.detail[hidden]{display:none}
+
+.finds{list-style:none;padding:0;margin-top:10px;border-top:1px solid var(--border)}
+.find{border-bottom:1px solid var(--gray-3)}
+.fbtn{display:grid;grid-template-columns:22px minmax(0,1fr) 14px;gap:0 12px;width:100%;padding:14px 0;align-items:start}
+.fm{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.fm.w{border:1.5px solid var(--text);color:var(--text)}
+.fm.o{background:var(--text);color:#fff}
+.ft{font-size:14.5px;font-weight:600;letter-spacing:-0.02em;line-height:1.4}
+.fbtn:hover .ft{text-decoration:underline;text-decoration-color:var(--gray-6);text-underline-offset:4px}
+.find .detail{margin:-2px 0 14px 34px;max-width:none}
+
+.legend{margin-top:56px;padding-top:18px;border-top:1px solid var(--gray-3);display:flex;flex-wrap:wrap;gap:8px 22px;font-size:12.5px;color:var(--text-3);align-items:center}
+.legend .lg{display:inline-flex;gap:7px;align-items:center}
+.legend svg{width:12px;height:12px;color:var(--text)}
+
+/* ---------- pinned chat ---------- */
+.dock{position:fixed;left:var(--side);right:0;bottom:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid var(--gray-3);padding:12px 56px 20px}
+.dock-in{max-width:1000px;display:grid;gap:10px}
+.diff{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:13.5px;color:var(--text-2);min-height:22px}
+.diff .tag{color:var(--text-3);font-size:12.5px}
+.diff s{color:var(--text-3);text-decoration-thickness:1px}
+.diff b{font-weight:650;color:var(--text)}
+.diff .arr{color:var(--text-3);display:inline-flex}
+.diff .sep{width:1px;height:12px;background:var(--gray-5)}
+.diff .undo{margin-left:auto;font-size:13px;color:var(--text-2);text-decoration:underline;text-decoration-color:var(--gray-6);text-underline-offset:4px}
+.diff .undo:hover{color:var(--text)}
+.ask{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border-strong);border-radius:14px;padding:5px 5px 5px 18px}
+.ask:focus-within{box-shadow:var(--focus-ring);border-color:var(--accent)}
+.ask input{flex:1;min-width:0;border:0;outline:0;background:none;height:40px;font-size:15.5px}
+.ask input::placeholder{color:var(--text-3)}
+.ask button{width:40px;height:40px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;transition:background .15s}
+.ask button:hover{background:var(--accent-hover)}
+.ask button:focus-visible{box-shadow:var(--focus-ring)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.h1,.h1-sub{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.h1-sub{animation-delay:.1s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ---------- 좁은 데스크톱 ---------- */
+@media (max-width:1200px){
+  .lower{grid-template-columns:1fr;gap:40px}
+  .lower .fcol{order:-1}
+  .main{padding-left:40px;padding-right:40px}
+  .dock{padding-left:40px;padding-right:40px}
+}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:760px){
+  :root{--side:0px;--sq:9px;--sg:3px}
+  .app{display:block}
+  .side{position:static;height:auto;padding:18px 16px 16px;gap:14px;border-right:0;border-bottom:1px solid var(--gray-3);flex-direction:column}
+  .prof{display:flex;gap:14px;align-items:center}
+  .prof dl{display:none}
+  .ring{width:48px;height:48px}.ring svg{width:48px;height:48px}
+  .ring b{font-size:14px}.ring b small{display:none}
+  .ring-wrap{gap:0}
+  .ring-wrap .cap{display:none}
+  .m-prof{display:block}
+  .ask-note{display:none}
+  .main{padding:26px 16px 170px}
+  .top{margin-bottom:22px}
+  .h1{font-size:27px}
+  .h1-sub{font-size:14.5px}
+  .key{gap:5px 12px;font-size:11.5px;margin-bottom:10px}
+  .cmp{margin:0 -16px;border-bottom:1px solid var(--border)}
+  .col{padding:14px 12px 20px;gap:16px}
+  .col:first-child{padding-left:16px}.col:last-child{padding-right:16px}
+  .c-head{flex-direction:column;gap:2px;align-items:flex-start;font-size:13.5px;min-height:0;line-height:1.3}
+  .c-head i{font-size:12px}
+  .c-head .rec,.c-head .sel{margin-left:0;font-size:12px}
+  .c-grad b{font-size:20px;letter-spacing:-0.04em;line-height:1.12}
+  .c-grad b .yr{display:block;font-size:inherit}
+  .c-grad>span{font-size:12px;margin-top:5px;gap:4px}
+  .strip + .yrs{font-size:10px}
+  .yrs span{padding-top:4px}
+  .meter{font-size:11.5px;flex-direction:column;align-items:flex-start;gap:5px}
+  .meter .dots{gap:4px}
+  .meter .dots i{width:8px;height:8px}
+  .risk{font-size:12.5px;flex-direction:column;gap:3px}
+  .risk svg{margin:0}
+  .lower{margin-top:36px;gap:32px}
+  .rowbtn{grid-template-columns:92px 18px minmax(0,1fr) 14px;gap:0 10px}
+  .rowbtn .cr{display:none}
+  .t-term{font-size:14px}
+  .t-term small{font-size:12px}
+  .t-term small .cm{display:inline}
+  .detail{margin-left:120px;margin-right:0}
+  .legend{margin-top:40px}
+  .dock{padding:10px 16px 14px}
+  .diff{font-size:12.5px;gap:4px 8px}
+  .diff .tag{display:none}
+  .diff .hide-m{display:none}
+  .ask input{height:38px;font-size:15px}
+  .ask button{width:38px;height:38px}
+}
+@media (min-width:761px){.m-prof{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side" aria-label="내 프로필">
+    <div class="brand">Degree Strategy</div>
+    <div class="prof">
+      <div class="ring-wrap">
+        <div class="ring" role="img" aria-label="120학점 중 47학점 취득">
+          <svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="33" fill="none" stroke-width="5"/><circle class="pg" cx="38" cy="38" r="33" fill="none" stroke-width="5" stroke-dasharray="81.3 207.3"/></svg>
+          <b class="num">47<small>/ 120</small></b>
+        </div>
+        <span class="cap">취득 학점</span>
+      </div>
+      <dl>
+        <dt>전공</dt><dd>Computational &amp; Data Sciences BS</dd>
+        <dt>학교</dt><dd>Mason Korea · 2학년</dd>
+        <dt>누적 GPA</dt><dd class="num">3.41</dd>
+        <dt>지금</dt><dd>Spring 2027 수강 중</dd>
+      </dl>
+      <div class="m-prof">
+        <div style="font-size:14.5px;font-weight:620;letter-spacing:-0.02em;line-height:1.35">Computational &amp; Data Sciences BS</div>
+        <div class="num" style="font-size:12.5px;color:var(--text-3);margin-top:1px">Mason Korea · 2학년 · GPA 3.41 · 47/120학점</div>
+      </div>
+    </div>
+    <p class="ask-note">Fall 2027 인턴십 휴학 · 졸업은 최대한 유지 · 마지막 두 학기 Fairfax</p>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <h1 class="h1">휴학해도 <span style="white-space:nowrap">Spring 2029에</span> 졸업할 수 있어요</h1>
+      <p class="h1-sub">전략 B가 가장 안전해요. 여름 학기 2번이 필요해요.</p>
+    </header>
+
+    <section aria-label="전략 비교">
+      <div class="key" aria-hidden="true">
+        <span><i class="sq study"></i>수강</span>
+        <span><i class="sq leave"></i>휴학</span>
+        <span><i class="sq summer"></i>계절학기</span>
+        <span><i class="sq fx"></i>Fairfax</span>
+        <span><i class="sq fx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i>졸업</span>
+      </div>
+      <div class="cmp" role="radiogroup" aria-label="전략 선택" id="cmp"></div>
+    </section>
+
+    <div class="lower">
+      <section aria-label="학기 계획">
+        <h2 class="h2" id="tl-h"></h2>
+        <ol class="tl" id="tl"></ol>
+      </section>
+      <section class="fcol" aria-label="먼저 확인할 것">
+        <h2 class="h2">먼저 확인할 것</h2>
+        <ul class="finds" id="finds"></ul>
+      </section>
+    </div>
+
+    <div class="legend" id="legend" aria-label="출처 표시"></div>
+  </main>
+</div>
+
+<div class="dock">
+  <div class="dock-in">
+    <div class="diff" id="diff"></div>
+    <form class="ask" id="ask">
+      <input type="text" id="q" placeholder="계획을 바꾸고 싶으면 말해 보세요" aria-label="계획을 바꾸고 싶으면 말해 보세요" autocomplete="off">
+      <button type="submit" aria-label="보내기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+  </div>
+</div>
+
+<script>
+/* ---------- 출처 기호: 채워진 정도 = 확실한 정도 ---------- */
+const G={
+  official:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.4" fill="currentColor"/></svg>',
+  audit:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 1.4a4.6 4.6 0 0 0 0 9.2z" fill="currentColor"/></svg>',
+  assume:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  ai:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 1.9"/></svg>',
+  advisor:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.4" fill="currentColor"/><path d="M6 3.2v3.3M6 8.5v.1" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>'
+};
+const SN={official:'공식',audit:'내 Audit 기준',assume:'가정',ai:'AI 추정',advisor:'advisor 확인 필요'};
+const src=k=>`<span class="src" title="${SN[k]}" role="img" aria-label="${SN[k]}">${G[k]}</span>`;
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const ARR='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const CHEV='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--gray-7);margin-top:3px"><path d="m6 9 6 6 6-6"/></svg>';
+const EXCL='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M12 5v9M12 19.5v.1"/></svg>';
+const PLUS='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+/* ---------- 데이터: 8칸(Sp27 Su27 Fa27 Sp28 Su28 Fa28 Sp29 Fa29) ---------- */
+const SLOTS=['Spring 2027','Summer 2027','Fall 2027','Spring 2028','Summer 2028','Fall 2028','Spring 2029','Fall 2029'];
+const KIND={study:'수강',summer:'계절학기',leave:'휴학',fx:'Fairfax',none:'없음'};
+const x=()=>({k:'none'});
+const S={
+  A:{name:'휴학만',grad:['Fall 2029'],delay:'+1학기 늦어요',ok:false,load:2,
+     risk:'CDS 303은 Fall 전용, 1년 밀려요',rs:'official',
+     slots:[
+      {k:'study',cr:15,tag:'수강 중',codes:'CDS 230 · MATH 203',more:'외 3과목',why:'지금 듣는 과목',d:'CDS 230, MATH 203 외 3과목을 수강 중이에요.',s:'official'},
+      x(),
+      {k:'leave',cr:0,tag:'휴학',codes:'인턴십',why:'한 학기 쉬어요',d:'휴학 신청 기간과 방법은 학교 공지로 확인하세요.',s:'advisor'},
+      {k:'study',cr:15,tag:'',codes:'CDS 302',more:'외 4과목',why:'필수 + Writing Intensive',d:'CDS 302 하나로 전공 필수와 Writing Intensive를 함께 채워요.',s:'audit'},
+      x(),
+      {k:'study',cr:15,tag:'',codes:'CDS 303',more:'외 4과목',why:'Fall에만 열려요',d:'CDS 303은 Fall에만 열려요. 이 학기를 놓치면 CDS 403이 1년 밀려요.',s:'official'},
+      {k:'fx',cr:15,tag:'Fairfax',codes:'CDS 403',more:'외 4과목',why:'CDS 303 다음 과목',d:'Fairfax 전환은 Four-Year Plan 1~6학기 이수와 GPA 2.0 이상이 필요해요.',s:'advisor'},
+      {k:'fx',cr:10,tag:'졸업 학기',grad:1,codes:'남은 요건',why:'졸업 요건 마무리',d:'휴학 때문에 마지막 학기가 Fall 2029로 밀려요.',s:'audit'}
+     ]},
+  B:{name:'휴학 + 계절학기 2회',rec:1,grad:['Spring 2029'],delay:'지연 없음',ok:true,load:4,
+     risk:'여름 2회 부담, 개설 불확실',rs:'ai',
+     slots:[
+      {k:'study',cr:15,tag:'수강 중',codes:'CDS 230 · MATH 203',more:'외 3과목',why:'지금 듣는 과목',d:'CDS 230, MATH 203 외 3과목을 수강 중이에요.',s:'official'},
+      {k:'summer',cr:6,tag:'계절학기',codes:'ENGH 302 · STAT 344',why:'Core 요건과 선수과목',d:'ENGH 302는 Mason Core, STAT 344는 CDS 선수과목이에요. 개설은 아직 확정이 아니에요.',s:'ai'},
+      {k:'leave',cr:0,tag:'휴학',codes:'인턴십',why:'한 학기 쉬어요',d:'휴학 신청 기간과 방법은 학교 공지로 확인하세요.',s:'advisor'},
+      {k:'study',cr:15,tag:'',codes:'CDS 302',more:'외 4과목',why:'필수 + Writing Intensive',d:'CDS 302 하나로 전공 필수와 Writing Intensive를 함께 채워요.',s:'audit'},
+      {k:'summer',cr:6,tag:'계절학기',codes:'전공 선택 2과목',why:'Fairfax 전에 학점 확보',d:'여름 학기에 6학점을 들을 수 있다고 가정했어요. 개설 과목은 확인이 필요해요.',s:'ai'},
+      {k:'fx',cr:15,tag:'Fairfax',codes:'CDS 303',more:'외 3과목',why:'Fall에만 열려요',d:'Fairfax 전환은 Four-Year Plan 1~6학기 이수와 GPA 2.0 이상이 필요해요.',s:'advisor'},
+      {k:'fx',cr:13,tag:'졸업 학기',grad:1,codes:'CDS 403',more:'외 3과목',why:'졸업 요건 마무리',d:'CDS 403은 CDS 303을 먼저 들어야 해요.',s:'official'},
+      x()
+     ]},
+  C:{name:'인턴 병행 9학점',grad:['Spring 2029'],delay:'지연 없음',ok:true,load:5,
+     risk:'GPA 부담, 회사 승인 필요',rs:'advisor',
+     slots:[
+      {k:'study',cr:15,tag:'수강 중',codes:'CDS 230 · MATH 203',more:'외 3과목',why:'지금 듣는 과목',d:'CDS 230, MATH 203 외 3과목을 수강 중이에요.',s:'official'},
+      x(),
+      {k:'study',cr:9,tag:'인턴 병행',codes:'선택 과목 3개',why:'시간표가 유연한 과목',d:'인턴을 하면서 듣는 파트타임 학기예요. 회사의 승인이 있어야 해요.',s:'advisor'},
+      {k:'study',cr:18,tag:'최대 학점',codes:'CDS 302',more:'외 5과목',why:'학점이 몰려요',d:'Fall 2027에 줄인 학점을 이 학기에 채워서 GPA 부담이 커요.',s:'ai'},
+      x(),
+      {k:'fx',cr:15,tag:'Fairfax',codes:'CDS 303',more:'외 3과목',why:'Fall에만 열려요',d:'Fairfax 전환은 Four-Year Plan 1~6학기 이수와 GPA 2.0 이상이 필요해요.',s:'advisor'},
+      {k:'fx',cr:13,tag:'졸업 학기',grad:1,codes:'CDS 403',more:'외 3과목',why:'졸업 요건 마무리',d:'CDS 403은 CDS 303을 먼저 들어야 해요.',s:'official'},
+      x()
+     ]}
+};
+const FINDS=[
+  {w:1,t:'STAT 250은 졸업에 안 도움돼요',d:'Mason Core Quant 요건을 이미 채웠어요. 다음 학기 STAT 250은 다른 과목으로 바꾸세요.',s:'audit'},
+  {w:1,t:'Fairfax는 1~6학기 이수가 먼저예요',d:'Four-Year Plan 1~6학기 과목과 GPA 2.0 이상이 필요해요. 휴학한 학기의 순서는 advisor에게 확인하세요.',s:'advisor'},
+  {w:0,t:'CDS 302 하나로 두 요건을 채워요',d:'전공 필수이면서 Writing Intensive예요. Spring 2028에 넣어 두었어요.',s:'audit'}
+];
+
+/* ---------- render ---------- */
+const $=id=>document.getElementById(id);
+let cur='B';
+const sqEl=(k,grad)=>`<i class="sq ${k}">${grad?CHECK:''}</i>`;
+const yr=t=>{const [a,b]=t.split(' ');return `${a} <span class="yr">${b}</span>`};
+
+function renderCmp(){
+  $('cmp').innerHTML=['A','B','C'].map(k=>{
+    const s=S[k];
+    const strip=s.slots.map((sl,i)=>`<i class="sq ${sl.k}" title="${SLOTS[i]} · ${sl.k==='none'?'없음':KIND[sl.k]}${sl.grad?' · 졸업':''}">${sl.grad?CHECK:''}</i>`).join('');
+    const dots=[1,2,3,4,5].map(n=>`<i class="${n<=s.load?'on':''}"></i>`).join('');
+    return `<button class="col" role="radio" aria-checked="${k===cur}" data-k="${k}" aria-label="전략 ${k} ${s.name}, 졸업 ${s.grad[0]}, ${s.delay}">
+      <span class="c-head"><i>${k}</i>${s.name}${s.rec?'<span class="rec">추천</span>':''}</span>
+      <span class="c-grad"><b class="num">${yr(s.grad[0])}</b><span class="${s.ok?'ok':''}">${s.ok?CHECK.replace('<svg','<svg width="13" height="13"'):''}${s.delay}</span></span>
+      <span><span class="strip">${strip}</span><span class="yrs" aria-hidden="true"><span class="y1">’27</span><span class="y2">’28</span><span class="y3">’29</span></span></span>
+      <span class="meter"><span>부담</span><span class="dots" role="img" aria-label="부담 5점 중 ${s.load}점">${dots}</span></span>
+      <span class="risk"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg><span>${s.risk}<span class="s">${src(s.rs)}</span></span></span>
+    </button>`;
+  }).join('');
+}
+/* check 아이콘이 .sq 밖에서도 보이게 */
+function renderTl(anim){
+  const s=S[cur];
+  const go=()=>{
+    $('tl-h').innerHTML=`전략 ${cur} 학기 계획 <small class="num">${s.grad[0]} 졸업</small>${cur==='B'?'<span class="pick">추천</span>':''}`;
+    $('tl').innerHTML=s.slots.map((sl,i)=>{
+      if(sl.k==='none')return '';
+      const t=SLOTS[i].split(' ');
+      const cr=sl.cr?`<span class="cr num">${sl.cr}<small>학점</small></span>`:`<span class="cr" style="color:var(--text-3)">쉼</span>`;
+      const more=sl.more?` <em>${sl.more}</em>`:'';
+      return `<li class="${sl.k==='leave'?'lv':''}">
+        <button class="rowbtn" aria-expanded="false" data-r="${i}">
+          <span class="t-term num">${t[0]} ${t[1]}<small>${sl.tag||'&nbsp;'}</small></span>
+          <span class="mk">${sqEl(sl.k,sl.grad)}</span>
+          <span><span class="codes">${sl.codes}${more}</span><span class="why" style="display:block">${sl.why}</span></span>
+          ${cr}
+          ${CHEV}
+        </button>
+        <p class="detail" hidden>${sl.d} ${src(sl.s)}</p>
+      </li>`;
+    }).join('');
+    $('tl').classList.remove('swap');
+  };
+  if(anim){$('tl').classList.add('swap');setTimeout(go,180)}else go();
+}
+function renderFinds(){
+  $('finds').innerHTML=FINDS.map((f,i)=>`<li class="find"><button class="fbtn" aria-expanded="false" data-f="${i}">
+    <span class="fm ${f.w?'w':'o'}" aria-hidden="true">${f.w?EXCL:PLUS}</span>
+    <span class="ft">${f.t}</span>${CHEV}</button>
+    <p class="detail" hidden>${f.d} ${src(f.s)}</p></li>`).join('');
+}
+function renderLegend(){
+  $('legend').innerHTML=['official','audit','assume','ai','advisor'].map(k=>`<span class="lg">${G[k]}${SN[k]}</span>`).join('');
+}
+function renderDiff(){
+  $('diff').innerHTML=`<span class="tag">AI가 바꿨어요</span>
+    <span>졸업 <s class="num">Fall 2029</s> <span class="arr">${ARR}</span> <b class="num">Spring 2029</b></span>
+    <span class="sep hide-m"></span>
+    <span class="hide-m">계절학기 <s class="num">0</s> <span class="arr">${ARR}</span> <b class="num">2</b></span>
+    <button class="undo" type="button">되돌리기</button>`;
+}
+
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.col');
+  if(c){
+    cur=c.dataset.k;
+    document.querySelectorAll('.col').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===cur));
+    renderTl(true);return;
+  }
+  const b=e.target.closest('.rowbtn,.fbtn');
+  if(b){
+    const open=b.getAttribute('aria-expanded')==='true';
+    b.setAttribute('aria-expanded',!open);
+    b.parentElement.querySelector('.detail').hidden=open;
+  }
+});
+$('ask').addEventListener('submit',e=>{e.preventDefault();$('q').value='';});
+
+renderCmp();renderTl(false);renderFinds();renderLegend();renderDiff();
+</script>
+</body>
+</html>

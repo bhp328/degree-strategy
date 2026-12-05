@@ -52,6 +52,9 @@ export interface RepeatResolution {
  * If the transcript carries repeat flags ('E' = excluded, 'I' = included) those are authoritative,
  * because repeatable-for-credit courses legitimately appear more than once without flags.
  */
+// George Mason University catalog, GAME 490: repeatable for up to nine degree credits.
+const REPEATABLE_CREDITS = new Map([['GAME 490', 9]])
+
 export function resolveRepeats(attempts: readonly CourseAttempt[]): RepeatResolution {
   const graded = attempts
     .map((a, i) => ({ a, i }))
@@ -69,6 +72,19 @@ export function resolveRepeats(attempts: readonly CourseAttempt[]): RepeatResolu
     if (list.length === 1) {
       const only = list[0]
       if (only) (only.a.repeatFlag?.toUpperCase() === 'E' ? superseded : counted).push(only.a)
+      continue
+    }
+    const cap = REPEATABLE_CREDITS.get(list[0]?.a.code ?? '')
+    if (cap !== undefined) {
+      let used = 0
+      for (const { a } of [...list].sort((x, y) => attemptOrder(y.a, y.i) - attemptOrder(x.a, x.i))) {
+        if (a.repeatFlag?.toUpperCase() === 'E' || used + a.credits > cap) {
+          superseded.push(a)
+          continue
+        }
+        counted.push(a)
+        used += a.credits
+      }
       continue
     }
     const excluded = list.filter(({ a }) => a.repeatFlag?.toUpperCase() === 'E')
@@ -340,6 +356,7 @@ export type IssueKind =
   | 'duplicate_passed'
   | 'duplicate_in_progress'
   | 'duplicate_in_plan'
+  | 'repeat_credit_limit'
   | 'retake'
   | 'overload'
   | 'prereq'
@@ -487,6 +504,14 @@ export function validatePlan(
   for (const a of inProgress) if (!have.has(a.code)) have.set(a.code, { code: a.code, grade: null, assumed: true })
 
   const seenInPlan = new Map<string, string>()
+  const repeatCredits = new Map<string, number>()
+  const superseded = new Set(resolveRepeats(profile.attempts).superseded)
+  for (const attempt of profile.attempts) {
+    if (!REPEATABLE_CREDITS.has(attempt.code) || superseded.has(attempt)) continue
+    if (earnsCredit(attempt) || attempt.status === 'in_progress') {
+      repeatCredits.set(attempt.code, (repeatCredits.get(attempt.code) ?? 0) + attempt.credits)
+    }
+  }
   const terms: TermSummary[] = []
   let cum = standing.earnedCredits + standing.inProgressCredits
   const inProgUpper = inProgress.filter((a) => isUpperLevel(a.code)).reduce((n, a) => n + a.credits, 0)
@@ -512,31 +537,41 @@ export function validatePlan(
       }
       let counts = true
       const dupAt = seenInPlan.get(c.code)
-      if (dupAt) {
-        issues.push({ severity: 'error', kind: 'duplicate_in_plan', term: termName, code: c.code, message: `${c.code} is planned twice (${dupAt} and ${termName}).` })
-        counts = false
+      const repeatCap = REPEATABLE_CREDITS.get(c.code)
+      if (repeatCap !== undefined) {
+        const already = repeatCredits.get(c.code) ?? 0
+        if (dupAt === termName || inProgCodes.get(c.code) === termName || already + c.credits > repeatCap) {
+          issues.push({ severity: 'error', kind: 'repeat_credit_limit', term: termName, code: c.code, message: `${c.code} must be repeated in separate terms within the ${repeatCap}-credit degree limit.` })
+          counts = false
+        } else {
+          repeatCredits.set(c.code, already + c.credits)
+        }
       } else {
-        seenInPlan.set(c.code, termName)
+        if (dupAt) {
+          issues.push({ severity: 'error', kind: 'duplicate_in_plan', term: termName, code: c.code, message: `${c.code} is planned twice (${dupAt} and ${termName}).` })
+          counts = false
+        }
+        const prior = passed.get(c.code)
+        if (prior) {
+          const retake = (gradePoints(prior.grade) ?? 4) < 2
+          issues.push({
+            severity: retake ? 'warning' : 'error',
+            kind: retake ? 'retake' : 'duplicate_passed',
+            term: termName,
+            code: c.code,
+            message: retake
+              ? `${c.code} was already passed with ${prior.grade ?? 'credit'}; retaking replaces the grade but adds no credits.`
+              : `${c.code} is already completed (${prior.grade ?? 'credit'}). Remove it or confirm it is a deliberate retake.`,
+          })
+          counts = false
+        } else if (inProgCodes.has(c.code)) {
+          issues.push({ severity: 'error', kind: 'duplicate_in_progress', term: termName, code: c.code, message: `${c.code} is already in progress (${inProgCodes.get(c.code) || 'current term'}).` })
+          counts = false
+        } else if (failedCodes.has(c.code)) {
+          issues.push({ severity: 'info', kind: 'retake', term: termName, code: c.code, message: `${c.code} is a retake of a failed attempt.` })
+        }
       }
-      const prior = passed.get(c.code)
-      if (prior) {
-        const retake = (gradePoints(prior.grade) ?? 4) < 2
-        issues.push({
-          severity: retake ? 'warning' : 'error',
-          kind: retake ? 'retake' : 'duplicate_passed',
-          term: termName,
-          code: c.code,
-          message: retake
-            ? `${c.code} was already passed with ${prior.grade ?? 'credit'}; retaking replaces the grade but adds no credits.`
-            : `${c.code} is already completed (${prior.grade ?? 'credit'}). Remove it or confirm it is a deliberate retake.`,
-        })
-        counts = false
-      } else if (inProgCodes.has(c.code)) {
-        issues.push({ severity: 'error', kind: 'duplicate_in_progress', term: termName, code: c.code, message: `${c.code} is already in progress (${inProgCodes.get(c.code) || 'current term'}).` })
-        counts = false
-      } else if (failedCodes.has(c.code)) {
-        issues.push({ severity: 'info', kind: 'retake', term: termName, code: c.code, message: `${c.code} is a retake of a failed attempt.` })
-      }
+      seenInPlan.set(c.code, termName)
       // prerequisites
       const expr = options.prereqs?.[c.code]
       if (options.prereqs) {

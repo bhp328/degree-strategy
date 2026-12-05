@@ -1,122 +1,15 @@
 <!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A private academic planning workspace for Mason Korea students.">
-  <meta name="color-scheme" content="light">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <link rel="icon" href="data:,">
-  <title>Degree Strategy</title>
-  <link rel="stylesheet" href="/src/style.css">
-  <script type="module" src="/src/main.mjs"></script>
-</head>
-<body>
-  <a class="skip-link" href="#main" data-i="skip"></a>
-  <div class="app-shell">
-    <aside class="rail">
-      <a class="brand" href="#main" aria-label="Degree Strategy">
-        <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>Degree<br>Strategy</span>
-      </a>
-      <div class="rail-body">
-        <p class="rail-caption" data-i="workspace"></p>
-        <nav aria-label="Workspace"><a class="current" href="#profile" data-section="profile"><span class="step-icon" aria-hidden="true">01</span><span data-i="profile"></span></a><a href="#planning" data-section="planning"><span class="step-icon" aria-hidden="true">02</span><span data-i="planning"></span></a><a href="#results" data-section="results"><span class="step-icon" aria-hidden="true">03</span><span data-i="results"></span></a></nav>
-      </div>
-      <div class="rail-foot"><span class="status-dot"></span><span data-i="local"></span></div>
-    </aside>
-    <main id="main" tabindex="-1">
-      <div class="top-bar">
-        <span class="campus-label">GEORGE MASON UNIVERSITY KOREA</span>
-        <div class="top-actions"><button type="button" id="reset-session" class="button quiet" data-i="reset"></button><button type="button" id="language-toggle" class="button language" lang="en">English</button></div>
-      </div>
-
-      <header class="hero">
-        <div class="hero-copy"><p class="eyebrow">ACADEMIC PLAN</p><h1 data-i="heroTitle"></h1><p data-i="heroText"></p></div>
-        <div class="hero-scope"><span data-i="scope"></span><strong>Computational &amp;<br> Data Sciences BS</strong><small>2025–26 Catalog</small></div>
-      </header>
-
-      <div class="content-flow">
-        <section id="profile" aria-labelledby="profile-title">
-          <div class="section-head"><div><h2 id="profile-title" data-i="profile"></h2><p data-i="profileHelp"></p></div><button type="button" id="load-demo" class="button secondary compact" data-i="demo"></button></div>
-          <div class="upload-grid">
-            <div class="upload-box">
-              <span class="file-icon" aria-hidden="true"></span>
-              <div class="upload-copy"><h3>Unofficial Transcript</h3><p data-i="transcriptHelp"></p><p class="file-status" id="transcript-status" role="status"></p></div>
-              <div class="file-actions"><label class="button secondary upload-button" for="transcript-file" data-i="choosePdf"></label><input type="file" class="file-input" id="transcript-file" aria-describedby="transcript-status" aria-label="Unofficial Transcript PDF" accept="application/pdf,.pdf"><button class="button quiet" type="button" id="remove-transcript" data-i="remove" hidden></button></div>
-            </div>
-            <div class="upload-box">
-              <span class="file-icon" aria-hidden="true"></span>
-              <div class="upload-copy"><h3>Degree Audit</h3><p data-i="auditHelp"></p><p class="file-status" id="audit-status" role="status"></p></div>
-              <div class="file-actions"><label class="button secondary upload-button" for="audit-file" data-i="choosePdf"></label><input type="file" class="file-input" id="audit-file" aria-describedby="audit-status" aria-label="Degree Audit PDF" accept="application/pdf,.pdf"><button class="button quiet" type="button" id="remove-audit" data-i="remove" hidden></button></div>
-            </div>
-          </div>
-          <p class="privacy-note"><span class="lock-icon" aria-hidden="true"></span><span data-i="privacy"></span></p>
-          <details class="profile-details" id="review-profile">
-            <summary><span data-i="review"></span><span class="profile-counts" id="profile-counts"></span></summary>
-            <div class="details-body">
-              <p data-i="reviewHelp"></p>
-              <div class="form-grid">
-                <label><span data-i="program"></span><select id="program"><option value="" data-i="unknown"></option><option value="CDS">Computational and Data Sciences BS</option><option value="other" data-i="other"></option></select></label>
-                <label><span data-i="catalog"></span><select id="catalog"><option value="" data-i="unknown"></option><option value="2025">2025–26</option><option value="other" data-i="other"></option></select></label>
-                <label><span data-i="campus"></span><select id="campus"><option value="" data-i="unknown"></option><option value="Korea">Mason Korea</option><option value="other" data-i="other"></option></select></label>
-              </div>
-              <div class="editor-title"><h3 data-i="attempts"></h3><button type="button" id="add-attempt" class="button secondary compact" data-i="addAttempt"></button></div>
-              <div id="attempt-rows" class="editor-rows"></div>
-              <div class="editor-title"><h3 data-i="auditRows"></h3><button type="button" id="add-audit" class="button secondary compact" data-i="addAudit"></button></div>
-              <div id="audit-rows" class="editor-rows"></div>
-            </div>
-          </details>
-        </section>
-
-        <form id="planning" aria-labelledby="planning-title" novalidate>
-          <div class="section-head"><div><h2 id="planning-title" data-i="planning"></h2><p data-i="planHelp"></p></div></div>
-          <div class="plan-card">
-            <div class="plan-grid">
-              <label class="goal-field"><span data-i="goal"></span><textarea id="goal" rows="4" maxlength="1600" data-p="goalPlaceholder"></textarea></label>
-              <label><span data-i="term"></span><input type="text" id="term" placeholder="Spring 2027" maxlength="32"></label>
-              <label class="course-field"><span data-i="courses"></span><textarea id="plan-input" rows="4" spellcheck="false" maxlength="4000" data-p="planPlaceholder" aria-describedby="plan-help"></textarea><small id="plan-help" data-i="format"></small></label>
-            </div>
-            <div class="plan-footer"><p id="analysis-error" role="alert" hidden></p><button id="run-analysis" type="submit" class="button primary" data-i="run"></button></div>
-          </div>
-        </form>
-
-        <section id="results" aria-labelledby="results-title">
-          <div class="section-head"><div><h2 id="results-title" tabindex="-1" data-i="results"></h2><p data-i="resultHelp"></p></div></div>
-          <p id="empty-result" class="empty-state" data-i="empty"></p>
-          <div id="analysis-results" hidden>
-            <p id="dirty-notice" class="notice" role="status" hidden data-i="dirty"></p>
-            <div id="warnings" class="warnings" aria-live="polite"></div>
-            <div class="result-grid">
-              <aside class="simulator" aria-labelledby="scenario-title">
-                <h3 id="scenario-title" data-i="scenario"></h3>
-                <p data-i="scenarioHelp"></p>
-                <label><span data-i="math"></span><select id="math-grade"></select></label>
-                <label class="check-label"><input type="checkbox" id="waitlist"><span data-i="waitlist"></span></label>
-                <label class="check-label"><input type="checkbox" id="repeat-math"><span data-i="repeatMath"></span></label>
-                <label id="repeat-grade-field" hidden><span data-i="repeatGrade"></span><select id="repeat-grade"></select></label>
-                <p id="scenario-baseline" class="scenario-baseline"></p>
-              </aside>
-              <div class="decision-card"><h3 data-i="recommendations"></h3><div id="recommendations"></div></div>
-            </div>
-            <div class="metrics" aria-live="polite">
-              <div><span data-i="gpa"></span><strong id="metric-gpa"></strong></div>
-              <div><span data-i="projectedGpa"></span><strong id="metric-projected-gpa"></strong></div>
-              <div><span data-i="earned"></span><strong id="metric-earned"></strong></div>
-              <div><span data-i="projectedEarned"></span><strong id="metric-projected-earned"></strong></div>
-              <div><span data-i="upper"></span><strong id="metric-upper"></strong></div>
-              <div><span data-i="plannedCredits"></span><strong id="metric-planned"></strong></div>
-            </div>
-            <div class="evidence-grid">
-              <div class="decision-card"><h3 data-i="requirements"></h3><div id="requirements"></div></div>
-              <div class="decision-card"><h3 data-i="checks"></h3><div id="course-checks"></div></div>
-            </div>
-          </div>
-        </section>
-        <footer><span>Degree Strategy</span><p data-i="footer"></p></footer>
-      </div>
-    </main>
-  </div>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="성적표와 Degree Audit으로 졸업 전략을 비교하는 도구. PDF는 브라우저 안에서만 읽어요." />
+    <meta name="referrer" content="no-referrer" />
+    <title>Degree Strategy</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

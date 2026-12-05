@@ -4,5 +4,9 @@ import { defineConfig } from 'vitest/config'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  test: { include: ['src/**/*.test.ts'] },
+  server: {
+    // wrangler dev (worker/) serves /api/*
+    proxy: { '/api': { target: 'http://127.0.0.1:8787', changeOrigin: true } },
+  },
+  test: { include: ['src/**/*.test.ts', 'worker/**/*.test.ts'] },
 })

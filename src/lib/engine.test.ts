@@ -234,3 +234,16 @@ describe('validatePlan', () => {
     expect(v).toMatchObject({ plannedCredits: 0, projectedGraduationTerm: null, creditsShortfall: 120 })
   })
 })
+
+it('counts two Game Design capstones without treating the second as a retake', () => {
+  const first = att('GAME 490', 'A', 'Fall 2027')
+  const second = att('GAME 490', 'B', 'Spring 2028')
+  expect(computeStanding([first, second]).earnedCredits).toBe(6)
+  const checked = validatePlan({ attempts: [first] }, [
+    { term: 'Spring 2028', courses: [{ code: 'GAME 490', credits: 3 }] },
+    { term: 'Fall 2028', courses: [{ code: 'GAME 490', credits: 3 }] },
+    { term: 'Spring 2029', courses: [{ code: 'GAME 490', credits: 3 }] },
+  ])
+  expect(checked.plannedCredits).toBe(6)
+  expect(checked.issues.map((issue) => issue.kind)).toEqual(['repeat_credit_limit'])
+})

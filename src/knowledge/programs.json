@@ -1,0 +1,419 @@
+{
+  "meta": {
+    "checked": "2026-12-05",
+    "scope": "Undergraduate majors listed on https://masonkorea.gmu.edu/academics (8 degree listings, 6 disciplines; Business has 8 concentrations). Course codes only appear if printed in the catalog page or Mason Korea four-year plan named in sources.",
+    "primarySourceRule": "The student's own Degree Audit overrides everything here. This file is the general backup for the 2026-2027 catalog and the Mason Korea four-year plans current on 2026-12-05.",
+    "minGradeNotation": "minGrade C means 'C or better' (catalog notation 'C', also satisfied by XS exemption). D means D or better. 'concurrent' means catalog allows concurrent enrollment. 'rec' means Recommended (not enforced).",
+    "semesterModel": {
+      "ffx67": "semesters 1-5 Songdo, 6-7 Fairfax, 8 Songdo",
+      "ffx78": "semesters 1-6 Songdo, 7-8 Fairfax"
+    },
+    "fourYearPlansIndex": "https://masonkorea.gmu.edu/advising-and-course-registration/four-year-plans",
+    "fourYearPlanUrlNote": "PDF links are cloudfront file URLs that change when the school re-uploads; always re-resolve from the index page. Business, ECON plans are 'University Catalog 2026-2027' plans.",
+    "minors": {
+      "confidence": "partial",
+      "note": "Mason Korea says minors are 15-21 credits and all but 8 credits may double count, but publishes no list of minors. The catalog 'Find Your Program' page is the source; Costello offers minors (Business, Business Analytics, Finance, International Business, MIS, Marketing, OSCM, Organizational Conflict Resolution and others) through Costello advisors. Not verified which are completable at Songdo.",
+      "urls": [
+        "https://masonkorea.gmu.edu/special-opportunities/minors",
+        "https://masonkorea.gmu.edu/special-opportunities/minors/minors-faqs"
+      ]
+    }
+  },
+  "programs": [
+    {
+      "id": "cds-bs",
+      "name": "Computational and Data Sciences, BS",
+      "degreeCode": "SC-BS-CDS",
+      "college": "College of Science",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/431",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/science/computational-data-sciences/computational-data-sciences-bs/",
+      "fourYearPlans": [
+        {
+          "label": "CDS BS, Catalog Year 2024-2025 & After (PDF dated 2026-06-25), Fairfax 6-7 and 7-8 variants",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56503/original/260625_CDS_4YP_%28Catalog_Year_2024-2025___After%29.pdf?1784609554"
+        },
+        {
+          "label": "CDS BS, Catalog Year 2023-2024 & Under (adds CDS 205, COS/COEC elective, Synthesis CDS 492)",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56502/original/260625_CDS_4YP_%28Catalog_Year_2023-2024___Under%29.pdf?1784609536"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore": ["CDS 130", "CDS 151", "CDS 230", "CDS 301", "CDS 302", "CDS 303"],
+        "extendedCoreOptions24cr": ["CDS 101+CDS 102", "CDS 201", "CDS 205", "CDS 251", "CDS 292", "CDS 321", "CDS 351", "CDS 403", "CDS 411", "CDS 421", "CDS 461", "CDS 468", "CSI 500", "CSI 501"],
+        "math10to11cr": ["MATH 113", "MATH 114", "MATH 125", "MATH 203", "MATH 446 or MATH 447 or CDS 410"],
+        "statistics6cr": ["STAT 250", "STAT 350", "STAT 344", "STAT 346"],
+        "scienceOrEngineering6cr": "Additional Mason Core Natural Science or Information Technology courses, or any STEM course in College of Science / College of Engineering and Computing",
+        "planOnly": ["HIST 125", "COMM 101", "ENGH 100 or ENGH 101", "ENGH 302", "CDS 492 (recommended Mason Apex)"],
+        "writingIntensive": "CDS 302",
+        "apex": "CDS 492 (highly recommended by the plan)"
+      },
+      "asteriskCourses": ["MATH 113", "MATH 114", "STAT 250", "CDS 230", "ENGH 100/101", "ENGH 302"],
+      "prereqChains": [
+        { "course": "MATH 113", "prereqs": [{ "code": "MATH 104 or MATH 105", "minGrade": "C" }], "alt": "ALEKS placement score 80+", "source": "catalog MATH" },
+        { "course": "MATH 114", "prereqs": [{ "code": "MATH 113", "minGrade": "C" }] },
+        { "course": "MATH 203", "prereqs": [{ "code": "MATH 114 (or 114T/116)", "minGrade": "C" }] },
+        { "course": "STAT 350", "prereqs": [{ "code": "STAT 250 (or STAT 260)", "minGrade": "C" }] },
+        { "course": "CDS 230", "prereqs": [{ "code": "CDS 130", "minGrade": "rec" }], "note": "Plan requires C or higher in CDS 230 itself." },
+        { "course": "CDS 301", "prereqs": [{ "code": "CDS 101 or CDS 130", "minGrade": "rec" }] },
+        { "course": "CDS 302", "prereqs": [{ "code": "CDS 101 or CDS 130", "minGrade": "rec" }] },
+        { "course": "CDS 303", "prereqs": [{ "code": "CDS 101 or CDS 130", "minGrade": "rec" }], "confidence": "partial", "note": "Recommended-prerequisite wording for CDS 303 taken from earlier project research (EVIDENCE.md), not re-read this session." },
+        { "course": "CDS 403", "prereqs": [{ "code": "CDS 230", "minGrade": "C" }, { "code": "MATH 203", "minGrade": "C" }, { "code": "CDS 303", "minGrade": "C" }], "note": "Required; all three must be met." },
+        { "course": "CDS 411", "prereqs": [{ "code": "CDS 230", "minGrade": "C" }], "note": "MATH 203 / PHYS 262 / PHYS 245 / programming are recommended only." },
+        { "course": "CDS 492", "prereqs": [{ "code": "CDS 230 and (CDS 301 or CDS 302)", "minGrade": "rec" }] },
+        { "course": "ENGH 302", "prereqs": [{ "code": "ENGH 100 or ENGH 101", "minGrade": "C-" }, { "code": "approved literature course (e.g. ENGH 201/202)", "minGrade": "D" }], "note": "Closed to Freshmen; 45 credits recommended. Plan shows * (C or higher)." }
+      ],
+      "confidence": "official",
+      "notes": "CDS 101+102 is the plan's Extended Core 1 and Natural Science with Lab. CDS 303 sits in semester 4 and unlocks CDS 403."
+    },
+    {
+      "id": "econ-bs",
+      "name": "Economics, BS",
+      "degreeCode": "LA-BS-ECON",
+      "college": "College of Humanities and Social Sciences",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/la-bs-econ-kor",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/humanities-social-sciences/economics/economics-bs/",
+      "fourYearPlans": [
+        {
+          "label": "ECON BS, Catalog Year 2026-2027 & After (University Catalog 2026-2027), Fairfax 6-7 and 7-8",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56500/original/ECON_BS_FA_26_Catalog_Year_2026-2027___After.pdf?1784611963"
+        },
+        {
+          "label": "ECON BS, Catalog Year 2025-2026 & Under (still lists ACCT 203; no CDS 101/102 footnote)",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/53295/original/ECON_BS_SP_26_Catalog_Year_2025-2026___After.pdf?1770603989"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore": ["ECON 103", "ECON 104", "ECON 306", "ECON 309", "ECON 311", "ECON 345", "MATH 113", "MATH 114"],
+        "statistics6cr": ["STAT 250+STAT 350", "STAT 344+STAT 354", "(dept permission) BUS 210+BUS 310"],
+        "additionalCourse": ["CDS 101+CDS 102", "STAT 362"],
+        "electives": "24 credits upper-level ECON (>= 6 at 400-level); ECON 385 does not count",
+        "writingIntensive": ["ECON 365", "ECON 395", "ECON 485"],
+        "apex": "ECON 491 or ECON 493 (catalog); plan labels 'ECON Elective VIII Mason Apex'",
+        "concentrationsOptional": ["Managerial Economics (MECN)", "Philosophy, Politics, and Economics (PPE)"]
+      },
+      "asteriskCourses": ["ECON 103", "ECON 104", "MATH 113", "MATH 114", "Statistics I and II", "ENGH 100/101", "ENGH 302"],
+      "prereqChains": [
+        { "course": "ECON 104", "prereqs": [{ "code": "ECON 103", "minGrade": "rec" }] },
+        { "course": "ECON 306", "prereqs": [{ "code": "ECON 103 and ECON 104 and (MATH 108 or MATH 113)", "minGrade": "rec" }] },
+        { "course": "ECON 311", "prereqs": [{ "code": "ECON 103 and ECON 104", "minGrade": "rec" }] },
+        { "course": "ECON 309", "prereqs": [{ "code": "ECON 100 or (ECON 103 and ECON 104)", "minGrade": "rec" }] },
+        { "course": "ECON 345", "prereqs": [{ "code": "ECON 306", "minGrade": "D" }, { "code": "ECON 311", "minGrade": "D" }, { "code": "(STAT 250 and STAT 350) or (STAT 344 and STAT 354) or (BUS 210 and BUS 310)", "minGrade": "D" }], "note": "Required. Plan puts it in semester 5." },
+        { "course": "ECON 340", "prereqs": [{ "code": "ECON 306", "minGrade": "C" }, { "code": "ECON 311", "minGrade": "C" }, { "code": "MATH 113", "minGrade": "C" }], "note": "May replace MATH 114 (then not usable as elective)." },
+        { "course": "MATH 114", "prereqs": [{ "code": "MATH 113", "minGrade": "C" }] },
+        { "course": "STAT 350", "prereqs": [{ "code": "STAT 250 (or STAT 260)", "minGrade": "C" }] }
+      ],
+      "confidence": "official",
+      "notes": "Plan: ECON 306 and ECON 311 in semesters 3-4, ECON 345 sem 5, ECON 309 sem 6/7 (Fairfax). Some upper ECON electives alternate by semester. Prereq of ECON 385 and 4xx electives not collected."
+    },
+    {
+      "id": "econ-ba",
+      "name": "Economics, BA",
+      "degreeCode": "LA-BA-ECON",
+      "college": "College of Humanities and Social Sciences",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/la-ba-econ-kor",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/humanities-social-sciences/economics/economics-ba/",
+      "fourYearPlans": [
+        {
+          "label": "ECON BA, Catalog Year 2025-2026 & After (University Catalog 2026-2027), Fairfax 6-7 and 7-8; assumes foreign language waiver",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56501/original/ECON_BA_FA_26_Catalog_Year_2025-2026___After.pdf?1784609416"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore": ["ECON 103", "ECON 104", "ECON 306", "ECON 309", "ECON 311", "ECON 345", "MATH 108 or MATH 113"],
+        "statistics6cr": ["BUS 210+BUS 310", "STAT 250+STAT 350", "STAT 344+STAT 354"],
+        "electives": "21 credits upper-level ECON (>= 6 at 400-level); ECON 385 does not count",
+        "collegeBA": ["intermediate foreign language (202-level or test)", "Philosophy or Religious Studies", "extra Social and Behavioral Sciences (different discipline)", "Non-Western Culture (waivable)"],
+        "writingIntensive": "ECON elective flagged WI (catalog lists ECON 365/395/485 for the BS; check audit for the BA)",
+        "apex": "plan: ECON Elective VII Mason Apex"
+      },
+      "asteriskCourses": ["ECON 103", "ECON 104", "MATH 108/113", "Statistics I and II", "ENGH 100/101", "ENGH 302"],
+      "prereqChains": [
+        { "course": "ECON 345", "prereqs": [{ "code": "ECON 306", "minGrade": "D" }, { "code": "ECON 311", "minGrade": "D" }, { "code": "(STAT 250 and STAT 350) or (STAT 344 and STAT 354) or (BUS 210 and BUS 310)", "minGrade": "D" }] },
+        { "course": "ECON 306", "prereqs": [{ "code": "ECON 103 and ECON 104 and (MATH 108 or MATH 113)", "minGrade": "rec" }] },
+        { "course": "ECON 311", "prereqs": [{ "code": "ECON 103 and ECON 104", "minGrade": "rec" }] },
+        { "course": "STAT 350", "prereqs": [{ "code": "STAT 250 (or STAT 260)", "minGrade": "C" }] }
+      ],
+      "confidence": "partial",
+      "partialReason": "Core codes and plan verified; the WI course list was read from the BS page, and the BA catalog excerpt retrieved did not show its own WI paragraph."
+    },
+    {
+      "id": "gloa-ba",
+      "name": "Global Affairs, BA",
+      "degreeCode": "LA-BA-GLOA",
+      "college": "College of Humanities and Social Sciences",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/la-ba-gloa-kor",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/humanities-social-sciences/global-affairs/global-affairs-ba/",
+      "fourYearPlans": [
+        {
+          "label": "GLOA BA, Catalog Year 2024-2025 & After, Fairfax 6-7 and 7-8; assumes sufficient foreign language placement",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/53273/original/GLOA_BA_Catalog_Year_2024-2025___After.pdf?1752711307"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore": ["GLOA 101", "CONF 340", "CULT 320", "ECON 385", "EVPP 337 or INTS 334", "GOVT 322"],
+        "capstoneApex": ["GLOA 400", "GLOA 492"],
+        "planOnly": ["GOVT 132 or GOVT 133", "HIST 125", "ENGH 302", "foreign language", "Philosophy or Religious Studies", "Non-Western Culture"],
+        "concentrations": "one required (e.g. Environment, Global Economy and Management, Global Governance, Global Inequalities and Responses, Human Security, International Development, Media/Communication/Culture, regional concentrations, Individualized); concentration and language courses need C-; at least one GLOA-prefix course",
+        "languageBeyondIntermediate": "6 credits taught in a foreign language beyond CHSS intermediate proficiency (waiver possible)",
+        "writingIntensive": ["EVPP 337", "INTS 334"]
+      },
+      "asteriskCourses": ["GLOA 101", "GOVT 322", "ECON 385", "CONF 340", "EVPP 337", "CULT 320", "GLOA 400/492", "ENGH 100/101", "ENGH 302"],
+      "prereqChains": [
+        { "course": "GOVT 322", "prereqs": [{ "code": "GOVT 132 or GOVT 133", "minGrade": "rec" }], "note": "Course entry says Recommended; the degree page footnote calls it a prerequisite.", "confidence": "partial" },
+        { "course": "GLOA 400", "prereqs": [{ "code": "GLOA 101 (or SOCI 120) and 18 credits in major", "minGrade": "rec" }] },
+        { "course": "ENGH 302", "prereqs": [{ "code": "ENGH 100 or ENGH 101", "minGrade": "C-" }, { "code": "approved literature course", "minGrade": "D" }], "note": "Plan advises taking EVPP 337 (WI) in semester 4 rather than 5." }
+      ],
+      "confidence": "partial",
+      "partialReason": "Prerequisites for ECON 385, CULT 320, CONF 340, EVPP 337 and GLOA 101 were not retrieved; regional/thematic concentration course lists were not enumerated."
+    },
+    {
+      "id": "conf-bs",
+      "name": "Conflict Analysis and Resolution, BS",
+      "degreeCode": "CA-BS-CONF",
+      "college": "Jimmy and Rosalynn Carter School for Peace and Conflict Resolution",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/ca-bs-conf-kor",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/peace-conflict-resolution/conflict-analysis-resolution-bs/",
+      "fourYearPlans": [
+        {
+          "label": "CONF BS, Catalog Year 2024-2025 & After, Fairfax 6-7 and 7-8",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/53289/original/CONF_BS__Catalog_Year__2024-2025___After.pdf?1752712569"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Pass CONF 101, CONF 210 and any two of CONF 320 / 330 / 340, plus complete semesters 1-5 (6-7) or 1-6 (7-8); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore27cr": ["CONF 101", "CONF 210", "CONF 300", "CONF 301", "CONF 302", "CONF 320", "CONF 330", "CONF 340", "CONF 490"],
+        "fieldExperience3cr": ["CONF 370", "CONF 375", "CONF 385", "CONF 499"],
+        "skillsAndPractice4cr": "e.g. CONF 326 (also 310, 314, 325, 331, 341, 425)",
+        "researchMethods6cr": ["BUS 210", "STAT 250", "(many others listed in catalog)"],
+        "concentrationOptional": "six courses; or 18 credits of CONF electives without concentration",
+        "writingIntensive": "CONF 302",
+        "apex": "CONF 490"
+      },
+      "asteriskCourses": ["ENGH 100/101", "ENGH 302"],
+      "gradeRule": "No more than 12 credits of major coursework with C- or D count.",
+      "prereqChains": [
+        { "course": "CONF 490", "prereqs": [{ "code": "CONF 301", "minGrade": "C" }] },
+        { "course": "CONF 300", "prereqs": [], "note": "No prerequisite shown in catalog excerpt." },
+        { "course": "CONF 301", "prereqs": [], "note": "No prerequisite shown in catalog excerpt; plan puts 301/302 in the first Fairfax semester (6-7 plan sem 6, 7-8 plan sem 7)." },
+        { "course": "CONF 320/330", "prereqs": [], "note": "Alternate by semester at Mason Korea (320 or 330 in sem 3, the other in sem 4)." },
+        { "course": "CONF 340", "prereqs": [], "note": "Also a Mason Core Global Contexts course." }
+      ],
+      "confidence": "official"
+    },
+    {
+      "id": "conf-ba",
+      "name": "Conflict Analysis and Resolution, BA",
+      "degreeCode": "CA-BA-CONF",
+      "college": "Jimmy and Rosalynn Carter School for Peace and Conflict Resolution",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/ca-ba-conf-kor",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/peace-conflict-resolution/conflict-analysis-resolution-ba/",
+      "fourYearPlans": [
+        {
+          "label": "CONF BA, Catalog Year 2024-2025 & After, Fairfax 6-7 and 7-8; assumes foreign language waiver",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/53277/original/CONF_BA_Catalog_Year__2024-2025___After.pdf?1752711412"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Pass CONF 101, CONF 210 and any two of CONF 320 / 330 / 340, plus complete semesters 1-5 (6-7) or 1-6 (7-8); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore27cr": ["CONF 101", "CONF 210", "CONF 300", "CONF 301", "CONF 302", "CONF 320", "CONF 330", "CONF 340", "CONF 490"],
+        "fieldExperience3cr": ["CONF 370", "CONF 375", "CONF 385", "CONF 499"],
+        "collegeBA": ["intermediate foreign language (202-level or test)", "Philosophy or Religious Studies, Social and Behavioral Sciences, Non-Western Culture per CHSS BA rules (check audit)"],
+        "writingIntensive": "CONF 302",
+        "apex": "CONF 490"
+      },
+      "asteriskCourses": ["ENGH 100/101", "ENGH 302"],
+      "gradeRule": "No more than 12 credits of major coursework with C- or D count.",
+      "prereqChains": [
+        { "course": "CONF 490", "prereqs": [{ "code": "CONF 301", "minGrade": "C" }] }
+      ],
+      "confidence": "partial",
+      "partialReason": "BA-specific college requirements (Philosophy/Religious Studies, extra social science, non-Western culture) were not read from the BA catalog page this session; shared core verified."
+    },
+    {
+      "id": "game-bfa",
+      "name": "Computer Game Design, BFA",
+      "degreeCode": "AR-BFA-GAME",
+      "college": "College of Visual and Performing Arts",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/AR-BFA-GAME-KOR",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/visual-performing-arts/computer-game-design/computer-game-design-bfa/",
+      "fourYearPlans": [
+        {
+          "label": "GAME BFA, Catalog Year 2022-2023 & After, Fall Admit (PDF dated 2026-06-30), Fairfax 6-7 and 7-8",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56505/original/20260630_GAME_Catalog_Year_2022_-2023___After_Fall_Admit.pdf?1784609672"
+        },
+        {
+          "label": "GAME BFA, Catalog Year 2022-2023 & After, Spring Admit",
+          "url": "https://d101vc9winf8ln.cloudfront.net/documents/56504/original/20260630_GAME_Catalog_Year_2022_-2023___After_Spring_Admit.pdf?1784609653"
+        }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "majorCore": ["GAME 101 (or GAME 210)", "GAME 104", "GAME 140 (or CS 112)", "GAME 230", "GAME 231", "GAME 240", "GAME 250", "GAME 300", "GAME 310", "GAME 330", "GAME 331", "GAME 332", "GAME 367", "GAME 398", "GAME 410", "GAME 489", "GAME 490 (twice, 3 cr each, or with GAME 491 for 6 cr)", "GAME 491 (internship, 135 on-site hours)"],
+        "masonCoreSpecific": ["AVT 180 (IT and Computing)", "PSYC 100", "PHYS 103 or PHYS 160+161 (Natural Science with lab)"],
+        "electives": "12 credits Digital Media Electives, 6 credits Visual Arts Electives",
+        "writingIntensive": "GAME 332",
+        "apex": "GAME 490"
+      },
+      "asteriskCourses": ["GAME 104", "GAME 140", "GAME 230", "GAME 231", "GAME 240", "GAME 300", "GAME 310", "GAME 330", "GAME 331", "GAME 332", "GAME 398", "GAME 410", "GAME 489", "GAME 490", "GAME 491", "ENGH 100/101", "ENGH 302"],
+      "gradeRule": "Every GAME course except GAME 101, 250, 367 needs C or better; major GPA >= 2.00.",
+      "prereqChains": [
+        { "course": "GAME 231", "prereqs": [{ "code": "GAME 104", "minGrade": "C" }] },
+        { "course": "GAME 240", "prereqs": [{ "code": "GAME 140 or CS 112", "minGrade": "C" }] },
+        { "course": "GAME 310", "prereqs": [{ "code": "GAME 231", "minGrade": "C" }, { "code": "GAME 210", "minGrade": "C" }, { "code": "GAME 240", "minGrade": "C" }], "note": "Catalog lists GAME 210 (not GAME 101); the four-year plan uses GAME 101. Confirm with advisor / audit.", "confidence": "partial" },
+        { "course": "GAME 300", "prereqs": [{ "code": "GAME 310", "minGrade": "C" }] },
+        { "course": "GAME 330", "prereqs": [{ "code": "GAME 310", "minGrade": "C" }, { "code": "GAME 331", "minGrade": "C", "concurrent": true }] },
+        { "course": "GAME 331", "prereqs": [{ "code": "GAME 310", "minGrade": "C" }, { "code": "GAME 330", "minGrade": "C", "concurrent": true }] },
+        { "course": "GAME 489", "prereqs": [{ "code": "GAME 300 and 30 credits in major", "minGrade": "rec" }] },
+        { "course": "GAME 490", "prereqs": [{ "code": "60 credits in major and program director permission; major-restricted", "minGrade": "rec" }] },
+        { "course": "GAME 491", "prereqs": [{ "code": "GAME 489 and 60 credits in major", "minGrade": "rec" }] }
+      ],
+      "confidence": "partial",
+      "partialReason": "Prerequisites for GAME 140, 232, 250, 332, 367, 398, 410 not retrieved; the plan PDF shows GAME 490 in both semester 6 and 7 (consistent with 'taken twice') and GAME 491 in semester 7, which deserves an advisor check for the real order."
+    },
+    {
+      "id": "business-bs",
+      "name": "Business, BS (8 concentrations)",
+      "degreeCode": "BC-BS-BUS",
+      "college": "Costello College of Business",
+      "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus",
+      "catalogUrl": "https://catalog.gmu.edu/colleges-schools/business/business-bs/",
+      "fourYearPlans": [
+        { "label": "Accounting (University Catalog 2026-2027)", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56492/original/1_BUS.ACCT.pdf?1784608859" },
+        { "label": "Business Analytics", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56493/original/2_BUS.BUSA.pdf?1784608896" },
+        { "label": "Finance", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56494/original/3_BUS.FNAN.pdf?1784608931" },
+        { "label": "Financial Planning and Wealth Management", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56495/original/4_BUS.FPWM.pdf?1784608971" },
+        { "label": "Management", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56496/original/5_BUS.MGMT.pdf?1784609006" },
+        { "label": "Management Information Systems", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56497/original/6_BUS.MIS.pdf?1784609045" },
+        { "label": "Marketing", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56498/original/7_BUS.MKTG.pdf?1784609082" },
+        { "label": "Operations and Supply Chain Management", "url": "https://d101vc9winf8ln.cloudfront.net/documents/56499/original/8_BUS.OSCM.pdf?1784609105" }
+      ],
+      "semesters": {
+        "ffx67": { "korea": [1, 2, 3, 4, 5, 8], "fairfax": [6, 7] },
+        "ffx78": { "korea": [1, 2, 3, 4, 5, 6], "fairfax": [7, 8] }
+      },
+      "fairfaxGate": "Complete semesters 1-5 (6-7 plan) or 1-6 (7-8 plan); GPA >= 2.0. BUS 498 requires 90+ credits and the Korea 303-level core first, and is taken in Fairfax.",
+      "totalCredits": 120,
+      "keyCourses": {
+        "foundations": ["ACCT 203", "BUS 100", "BUS 103", "BUS 200", "BUS 210", "BUS 310", "ECON 103", "ECON 104", "MATH 108 or MATH 113 (or MATH 114)"],
+        "businessCore24cr": ["ACCT 303", "BULE 303", "BUS 303", "FNAN 303", "MGMT 303", "MIS 303", "MKTG 303", "OSCM 303"],
+        "capstoneApex": "BUS 498",
+        "planOnly": ["HIST 125", "ENGH 302", "Arts", "Literature", "Natural Science non-lab + lab (7 cr)"],
+        "gradeRule": "C or higher in all business foundations, core and concentration courses; three-attempt termination rule applies."
+      },
+      "concentrations": [
+        {
+          "id": "ACCT", "name": "Accounting", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-acct-kor",
+          "courses": ["ACCT 311", "ACCT 331", "ACCT 332", "ACCT 351", "ACCT 361", "ACCT 461 (WI)", "one ACCT elective (e.g. ACCT 370, 372, 390, 408, 411, 433, 441, 451)"],
+          "koreaVsFairfax": "ACCT 331 in sem 5 (Korea); ACCT 311, 332, 361 in sem 6; ACCT 351, 461 in sem 7 (6-7 plan)",
+          "confidence": "official"
+        },
+        {
+          "id": "BUSA", "name": "Business Analytics", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-busa-kor",
+          "courses": ["MIS 310", "MIS 430", "MIS 431 (WI)", "MIS 433", "three BUSA electives"],
+          "koreaVsFairfax": "MIS 310 in sem 5 (Korea); MIS 431 in sem 6; MIS 430, 433 in sem 7 (6-7 plan)",
+          "confidence": "official"
+        },
+        {
+          "id": "FNAN", "name": "Finance", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-fnan-kor",
+          "courses": ["three of FNAN 311/321/341/401", "FNAN 477 or FNAN 498 (WI)", "three FNAN electives (+ one more requirement slot)"],
+          "gradeRule": "B- or higher in FNAN 303 is a prerequisite for FNAN 311, 321, 341, 401, 440; FNAN 477 needs B- in FNAN 311 or 341 (plan footnote).",
+          "confidence": "official"
+        },
+        {
+          "id": "FPWM", "name": "Financial Planning and Wealth Management", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-fpwm-kor",
+          "courses": ["ACCT 390 or FNAN 390", "FNAN 311", "ACCT 351", "ACCT 408", "ACCT 441", "ACCT 493 or FNAN 493 (WI)", "one FPWM elective"],
+          "note": "Plan warns this concentration targets US financial management practice.",
+          "confidence": "partial",
+          "partialReason": "Plan footnotes 3-5 about grade/ prerequisites for FPWM were partially read."
+        },
+        {
+          "id": "MGMT", "name": "Management", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-mgmt-kor",
+          "courses": ["MGMT 313 (WI)", "MGMT 321", "five MGMT electives"],
+          "confidence": "partial",
+          "partialReason": "Prerequisite of MGMT 313/321 not retrieved; plan shows seven 'MGMT Concentration' slots, one WI."
+        },
+        {
+          "id": "MIS", "name": "Management Information Systems", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-mis-kor",
+          "courses": ["MIS 310", "MIS 320", "MIS 330 (WI)", "MIS electives (MIS 350 strongly recommended)"],
+          "confidence": "official"
+        },
+        {
+          "id": "MKTG", "name": "Marketing", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-mktg-kor",
+          "courses": ["MKTG 312", "MKTG 351", "MKTG 471 (WI)", "four MKTG electives"],
+          "confidence": "official"
+        },
+        {
+          "id": "OSCM", "name": "Operations and Supply Chain Management", "mkProgramUrl": "https://masonkorea.gmu.edu/programs/bu-bs-bus-oscm-kor",
+          "courses": ["OSCM 320", "OSCM 456 (WI)", "OSCM 493", "OSCM electives"],
+          "confidence": "official"
+        }
+      ],
+      "asteriskCourses": ["all BUS/ACCT/BULE/FNAN/MGMT/MIS/MKTG/OSCM/ECON 103/104/MATH courses in the plan", "ENGH 302"],
+      "prereqChains": [
+        { "course": "BUS 303", "prereqs": [{ "code": "BUS 103", "minGrade": "C" }], "note": "Not for Freshmen; business advising also says 30 earned credits." },
+        { "course": "BUS 310", "prereqs": [{ "code": "BUS 210", "minGrade": "C" }] },
+        { "course": "ACCT 303", "prereqs": [{ "code": "ACCT 203", "minGrade": "C" }, { "code": "BUS 210", "minGrade": "C" }, { "code": "MATH 108 / 113 / 114", "minGrade": "C" }], "note": "Not for Freshmen; Costello advising also says 30 earned credits." },
+        { "course": "FNAN 303", "prereqs": [{ "code": "ACCT 203", "minGrade": "C" }, { "code": "BUS 210", "minGrade": "C" }, { "code": "MATH 108 / 113 / 114", "minGrade": "C" }] },
+        { "course": "OSCM 303", "prereqs": [{ "code": "BUS 210", "minGrade": "C" }] },
+        { "course": "MGMT 303 / MKTG 303 / MIS 303 / BULE 303", "prereqs": [{ "code": "30 earned credits", "minGrade": "n/a" }], "note": "Per Costello prerequisites page; catalog entries not individually re-read.", "confidence": "partial" },
+        { "course": "ACCT 311", "prereqs": [{ "code": "ACCT 303", "minGrade": "C" }] },
+        { "course": "ACCT 331", "prereqs": [{ "code": "ACCT 303", "minGrade": "C" }] },
+        { "course": "ACCT 332", "prereqs": [{ "code": "ACCT 331", "minGrade": "C" }, { "code": "FNAN 303", "minGrade": "C" }] },
+        { "course": "ACCT 351", "prereqs": [{ "code": "ACCT 303", "minGrade": "C" }] },
+        { "course": "ACCT 361", "prereqs": [{ "code": "ACCT 303", "minGrade": "C" }, { "code": "MIS 303", "minGrade": "C" }] },
+        { "course": "ACCT 461", "prereqs": [{ "code": "ACCT 331", "minGrade": "C" }, { "code": "ACCT 361", "minGrade": "C" }], "note": "Not for Freshmen/Sophomores." },
+        { "course": "MIS 310", "prereqs": [{ "code": "MIS 303", "minGrade": "C" }] },
+        { "course": "MIS 320", "prereqs": [{ "code": "MIS 303", "minGrade": "C" }] },
+        { "course": "MIS 330", "prereqs": [{ "code": "MIS 310", "minGrade": "C" }] },
+        { "course": "MIS 430", "prereqs": [{ "code": "MIS 310", "minGrade": "C" }] },
+        { "course": "MIS 431", "prereqs": [{ "code": "MIS 303", "minGrade": "C" }, { "code": "BUS 310", "minGrade": "C" }] },
+        { "course": "MKTG 312", "prereqs": [{ "code": "MKTG 303", "minGrade": "C" }] },
+        { "course": "MKTG 351", "prereqs": [{ "code": "MKTG 303", "minGrade": "C" }, { "code": "BUS 310 or STAT 250", "minGrade": "C" }] },
+        { "course": "MKTG 471", "prereqs": [{ "code": "MKTG 312", "minGrade": "C" }, { "code": "MKTG 351", "minGrade": "C" }], "note": "Costello advising: also 90 earned credits." },
+        { "course": "FNAN 311 / 321 / 341 / 401 / 440", "prereqs": [{ "code": "FNAN 303", "minGrade": "B-" }] },
+        { "course": "BUS 498", "prereqs": [{ "code": "ACCT 303", "minGrade": "C" }, { "code": "BULE 303", "minGrade": "C" }, { "code": "BUS 303", "minGrade": "C" }, { "code": "FNAN 303", "minGrade": "C" }, { "code": "MGMT 303", "minGrade": "C" }, { "code": "MIS 303", "minGrade": "C" }, { "code": "MKTG 303", "minGrade": "C" }, { "code": "OSCM 303", "minGrade": "C" }, { "code": "BUS 310", "minGrade": "C" }], "note": "Senior (90+ credits). Fairfax only." }
+      ],
+      "confidence": "partial",
+      "partialReason": "Core, plan and most chains verified from catalog and the eight 2026-27 plans; prerequisites for MGMT, OSCM 320/456/493, FPWM courses, BULE 303, BUS 100/103/200/210, MIS 433 and ACCT 390/408/441 were not retrieved, and concentration elective menus were not enumerated."
+    }
+  ]
+}

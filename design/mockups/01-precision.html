@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Strategy · 시안 01 정밀 작업공간</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#F5F5F6; --surface:#FFFFFF; --sunk:#EEEFF1;
+  --ink:#16171A; --ink2:#464951; --muted:#767A83;
+  --line:#E3E4E8; --line2:#EEEFF2; --line3:#D2D4DA;
+  --accent:#E8820C; --accent-ink:#8F4A00; --accent-soft:#FFF3E2; --accent-line:#F3C688;
+  --risk:#B8392D; --risk-soft:#FDF0EE; --risk-line:#EDBDB6;
+  --c-official:#16171A; --c-audit:#3A6A98; --c-assume:#80848D; --c-ai:#E8820C; --c-advisor:#237A74;
+  --font:"Pretendard Variable",Pretendard,Inter,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--font);font-size:13px;line-height:1.45;color:var(--ink);background:#E6E7EA;letter-spacing:-.006em;font-feature-settings:"tnum" 1,"ss06" 0;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:6px}
+kbd{font:600 10.5px/1 var(--font);color:var(--ink2);background:var(--surface);border:1px solid var(--line3);border-bottom-width:2px;border-radius:4px;padding:2px 5px;min-width:18px;text-align:center;display:inline-block}
+.g{width:11px;height:11px;flex:none;display:inline-block;vertical-align:-1px}
+.g-official{color:var(--c-official)}.g-audit{color:var(--c-audit)}.g-assume{color:var(--c-assume)}.g-ai{color:var(--c-ai)}.g-advisor{color:var(--c-advisor)}
+.ico{width:16px;height:16px;flex:none}
+
+/* ---------- 시안 소개 ---------- */
+.intro{max-width:1440px;margin:0 auto;padding:44px 24px 28px;display:grid;grid-template-columns:420px 1fr;gap:48px;align-items:start}
+.intro h1{font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.intro h1 small{display:block;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0;margin-bottom:8px}
+.intro ul{list-style:none;display:grid;gap:10px;font-size:14px;line-height:1.5}
+.intro li{display:grid;grid-template-columns:76px 1fr;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line3)}
+.intro li:last-child{border:0}
+.intro li b{font-weight:650}
+.intro .sw{display:flex;gap:6px;margin-top:16px;align-items:center;color:var(--muted);font-size:12px}
+.intro .sw i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.08);display:inline-block}
+
+.sect{max-width:1440px;margin:0 auto;padding:0 24px}
+.sect-h{display:flex;align-items:baseline;gap:10px;margin:28px 0 10px;font-size:13px;color:var(--muted)}
+.sect-h b{color:var(--ink);font-weight:650;font-size:14px}
+.scroll-x{overflow-x:auto;padding-bottom:20px}
+.frame{width:1392px;background:var(--surface);border:1px solid var(--line3);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(20,22,28,.05),0 12px 32px -16px rgba(20,22,28,.18)}
+
+/* ---------- 공통 부품 ---------- */
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:-.02em;font-size:14px}
+.logo i{width:20px;height:20px;border-radius:6px;background:var(--ink);position:relative;display:inline-block}
+.logo i::before{content:"";position:absolute;left:5px;top:5px;width:10px;height:10px;border-left:2px solid #fff;border-bottom:2px solid #fff;border-radius:0 0 0 3px;transform:translate(0,-1px)}
+.logo i::after{content:"";position:absolute;right:4px;top:4px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:7px;border:1px solid var(--line3);background:var(--surface);font-weight:550;font-size:12.5px;white-space:nowrap}
+.btn:hover{background:#FAFAFB;border-color:#B9BCC4}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri:hover{background:#2B2D33}
+.btn.sm{height:26px;padding:0 9px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.sub{color:var(--muted)}
+.mut{color:var(--muted)}
+
+/* ---------- 1. 랜딩 ---------- */
+.land-nav{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid var(--line)}
+.land-nav nav{display:flex;gap:18px;align-items:center;color:var(--ink2);font-size:13px}
+.land{display:grid;grid-template-columns:1fr 520px;gap:96px;padding:72px 120px 76px;align-items:center;min-height:560px}
+.land h2{font-size:44px;line-height:1.16;font-weight:720;letter-spacing:-.035em;max-width:620px;word-break:keep-all}
+.land .lede{margin-top:16px;font-size:16px;line-height:1.6;color:var(--ink2);max-width:520px;word-break:keep-all}
+.steps{margin-top:34px;display:grid;gap:0;max-width:520px;border-top:1px solid var(--line)}
+.steps li{list-style:none;display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.steps .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--line3);display:grid;place-items:center;font-size:11px;font-weight:650;color:var(--ink2)}
+.steps .t{color:var(--muted);font-size:12.5px}
+.gets{margin-top:18px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
+.gets span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:1px;background:var(--accent);margin-right:7px;vertical-align:1px}
+.drop{border:1px solid var(--line3);border-radius:12px;padding:18px;background:var(--surface);box-shadow:0 1px 0 rgba(20,22,28,.03),0 18px 40px -24px rgba(20,22,28,.22)}
+.slot{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:14px;border:1px dashed var(--line3);border-radius:9px;background:#FBFBFC}
+.slot+.slot{margin-top:10px}
+.slot .f{width:36px;height:44px;border-radius:5px;border:1px solid var(--line3);background:#fff;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:var(--muted)}
+.slot b{display:block;font-weight:620;font-size:14px}
+.slot span{color:var(--muted);font-size:12.5px}
+.slot.done{border-style:solid;border-color:var(--line3);background:#fff}
+.slot.done .f{border-color:var(--c-audit);color:var(--c-audit);background:#F3F7FB}
+.slot .ok{color:var(--c-audit);font-size:12px;font-weight:600;display:flex;gap:4px;align-items:center}
+.priv{display:flex;gap:9px;align-items:flex-start;margin-top:14px;padding:11px 12px;border-radius:8px;background:var(--sunk);font-size:12.5px;color:var(--ink2);line-height:1.5}
+.priv svg{margin-top:2px;color:var(--ink)}
+.drop .go{margin-top:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.drop .go .btn.pri{height:38px;padding:0 18px;font-size:14px;border-radius:8px}
+.link{color:var(--ink2);text-decoration:underline;text-decoration-color:var(--line3);text-underline-offset:3px;font-size:13px}
+.link:hover{text-decoration-color:var(--ink)}
+
+/* ---------- 2. 데스크톱 작업공간 ---------- */
+.app{display:grid;grid-template-rows:52px 1fr 30px;height:980px;background:var(--surface)}
+.top{display:grid;grid-template-columns:340px 1fr 352px;align-items:center;border-bottom:1px solid var(--line);background:var(--surface)}
+.top .l{padding:0 16px;display:flex;align-items:center;gap:14px}
+.crumb{white-space:nowrap;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.crumb b{color:var(--ink);font-weight:600}
+.crumb i{font-style:normal;color:var(--line3)}
+.cmd{justify-self:start;margin-left:0;width:100%;max-width:520px;height:32px;border:1px solid var(--line3);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;color:var(--muted);background:#FAFAFB;font-size:13px}
+.cmd:hover{border-color:#B2B5BD;background:#fff}
+.cmd .ico{width:14px;height:14px}
+.cmd span{flex:1}
+.top .r{padding:0 16px;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.av{width:26px;height:26px;border-radius:50%;background:var(--sunk);border:1px solid var(--line3);display:grid;place-items:center;color:var(--ink2)}
+.av svg{width:14px;height:14px}
+
+.body{display:grid;grid-template-columns:340px 1fr 352px;min-height:0}
+.col{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line3) transparent}
+.col.left{border-right:1px solid var(--line);background:#FAFAFB;display:flex;flex-direction:column}
+.col.right{border-left:1px solid var(--line);background:#FAFAFB}
+.pad{padding:16px}
+.h{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;margin-bottom:10px}
+.h .ct{font-weight:500;color:var(--muted);font-size:12px}
+
+/* 프로필 */
+.prof{padding:16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.prof .who{font-weight:650;font-size:14px;letter-spacing:-.015em}
+.prof .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.bar{height:6px;border-radius:3px;background:var(--sunk);display:flex;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%}
+.bar .e{background:var(--ink);width:39.2%}.bar .p{background:#9AA0AC;width:12.5%;margin-left:1px}
+.prof .nums{display:flex;justify-content:space-between;font-size:12px;margin-top:7px;color:var(--ink2)}
+.prof .nums b{font-weight:650;color:var(--ink)}
+.prof .files{margin-top:12px;display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.prof .files div{display:flex;gap:6px;align-items:center}
+.prof .files .ico{width:13px;height:13px;color:var(--c-audit)}
+
+/* 대화 */
+.chat{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.concern{border-left:2px solid var(--ink);padding:1px 0 1px 11px;font-size:13.5px;line-height:1.55;color:var(--ink)}
+.concern small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:3px}
+.msg{font-size:13px;line-height:1.55}
+.msg.me{align-self:flex-end;max-width:90%;background:var(--ink);color:#fff;padding:8px 11px;border-radius:10px 10px 3px 10px}
+.msg.ai{color:var(--ink)}
+.msg.ai .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.msg.ai .who i{width:12px;height:12px;border-radius:3px;background:var(--ink);display:inline-block}
+.diffbox{margin-top:9px;border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:8px;overflow:hidden}
+.diffbox .dh{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;font-size:11.5px;font-weight:650;color:var(--accent-ink);border-bottom:1px solid var(--accent-line)}
+.diffbox .dr{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:6px 10px;font-size:12.5px;border-bottom:1px solid rgba(243,198,136,.5)}
+.diffbox .dr:last-of-type{border-bottom:0}
+.diffbox .dr span{color:var(--accent-ink)}
+.diffbox s{color:var(--muted);text-decoration-thickness:1px}
+.diffbox b{font-weight:650}
+.diffbox .df{display:flex;gap:6px;padding:7px 10px;border-top:1px solid var(--accent-line);background:rgba(255,255,255,.5)}
+.compose{padding:12px;border-top:1px solid var(--line);background:var(--surface)}
+.cbox{border:1px solid var(--line3);border-radius:9px;padding:9px 10px 7px;background:#fff}
+.cbox:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(22,23,26,.07)}
+.cbox textarea{width:100%;border:0;outline:0;resize:none;height:38px;font-size:13px;line-height:1.5;background:transparent}
+.cbox textarea::placeholder{color:#9A9EA7}
+.cbox .cf{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11.5px}
+.cbox .cf span{display:flex;gap:6px;align-items:center}
+
+/* 가운데: 전략 */
+.col.center{background:var(--surface)}
+.ch{padding:16px 24px 0;position:sticky;top:0;background:var(--surface);z-index:3}
+.ch-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.seg{display:inline-grid;grid-auto-flow:column;gap:2px;padding:2px;background:var(--sunk);border-radius:9px;border:1px solid var(--line)}
+.seg button{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:7px;font-weight:550;color:var(--ink2);white-space:nowrap}
+.seg button b{display:grid;place-items:center;width:17px;height:17px;border-radius:5px;font-size:10.5px;background:rgba(0,0,0,.06);color:var(--ink2)}
+.seg button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line3),0 1px 2px rgba(20,22,28,.08)}
+.seg button[aria-selected=true] b{background:var(--ink);color:#fff}
+.seg .rec{width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:1px}
+.sw-toggle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);height:30px;padding:0 4px 0 2px;border-radius:7px}
+.sw-toggle .t{width:26px;height:16px;border-radius:9px;background:#C8CAD0;position:relative;transition:background .15s}
+.sw-toggle .t::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.2);transition:transform .15s}
+.sw-toggle[aria-pressed=true] .t{background:var(--accent)}
+.sw-toggle[aria-pressed=true] .t::after{transform:translateX(10px)}
+.sw-toggle[disabled]{opacity:.4;cursor:not-allowed}
+.title{margin:18px 0 4px;display:flex;align-items:baseline;gap:10px}
+.title h2{font-size:20px;font-weight:700;letter-spacing:-.025em}
+.title .tag{font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:5px;padding:1px 7px}
+.props{margin:10px 24px 0;border-top:1px solid var(--line)}
+.props .p{display:grid;grid-template-columns:66px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px;align-items:baseline}
+.props dt{color:var(--muted)}
+.props dd{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline}
+.props .rk{display:flex;gap:7px;align-items:flex-start;width:100%}
+.props .rk .g{margin-top:4px}
+.props .rk em{font-style:normal;color:var(--muted);font-size:11.5px;margin-left:4px;white-space:nowrap}
+.delta{color:var(--accent-ink);font-weight:650}
+.was{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.good{color:var(--ink);font-weight:600}
+
+.tl{margin:20px 0 0}
+.tl-h{display:grid;grid-template-columns:150px 66px 44px 1fr 120px;gap:12px;padding:0 24px 0 24px;height:28px;align-items:center;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#FAFAFB;position:sticky;top:0}
+.tl-h span:nth-child(3){text-align:right}
+.row{position:relative;display:grid;grid-template-columns:150px 66px 44px 1fr 120px;gap:12px;padding:9px 24px;align-items:center;min-height:50px;border-bottom:1px solid var(--line2);transition:background .12s}
+.row:hover{background:#FAFAFB}
+.row .lab{position:relative;padding-left:22px;font-weight:600;letter-spacing:-.01em}
+.row .lab::before{content:"";position:absolute;left:4px;top:-30px;bottom:-30px;width:1px;background:var(--line3)}
+.row:first-of-type .lab::before{top:50%}
+.row.last .lab::before{bottom:50%}
+.row .lab::after{content:"";position:absolute;left:0;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.row.now .lab::after{background:var(--ink);box-shadow:0 0 0 3px rgba(22,23,26,.12)}
+.row.leave .lab::after{border-style:dashed;border-color:var(--c-assume)}
+.row.grad .lab::after{background:var(--accent);border-color:var(--accent);border-radius:2px;transform:rotate(45deg)}
+.row .lab small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:1px;letter-spacing:0}
+.row .pl{color:var(--ink2);font-size:12.5px}
+.row .pl.ff{color:var(--ink);font-weight:600}
+.row .cr{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.row .cs{display:flex;flex-wrap:wrap;gap:5px}
+.row .nt{font-size:12px;color:var(--muted);text-align:right;line-height:1.35}
+.row.leave{background:repeating-linear-gradient(135deg,#FAFAFB 0 7px,#F3F3F5 7px 8px)}
+.row.leave .cs{color:var(--ink2)}
+.row.ghost{opacity:.62}
+.row.ghost .lab,.row.ghost .cs{text-decoration:line-through;text-decoration-thickness:1px}
+.row.chg{background:linear-gradient(90deg,var(--accent-soft),rgba(255,243,226,0) 70%)}
+.row.chg::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.row.chg .nt{color:var(--accent-ink);font-weight:600}
+.c{display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 8px 0 7px;border:1px solid var(--line3);border-radius:6px;background:#fff;font-size:12.5px;font-weight:550;transition:border-color .12s,box-shadow .12s}
+.c i{font-style:normal;color:var(--muted);font-weight:500;font-size:11.5px}
+.c:hover{border-color:#8E929C}
+.c.sel{border-color:var(--ink);box-shadow:0 0 0 2px rgba(22,23,26,.1)}
+.c.warn{border-color:var(--risk-line);background:var(--risk-soft);color:var(--risk)}
+.c.warn .wi{width:11px;height:11px}
+.c.new{border-color:var(--accent-line);background:var(--accent-soft)}
+.c.soft{font-weight:500;color:var(--ink2);border-style:dashed}
+.leave-t{display:flex;gap:8px;align-items:center;color:var(--ink2)}
+.leave-t b{font-weight:600;color:var(--ink)}
+
+/* 오른쪽 */
+.fd{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:11px 12px 11px;display:grid;gap:5px}
+.fd+.fd{margin-top:8px}
+.fd .t{display:flex;gap:8px;align-items:flex-start;font-weight:620;line-height:1.35;letter-spacing:-.012em}
+.fd .t svg{margin-top:2px;width:14px;height:14px;flex:none}
+.fd.w .t svg{color:var(--risk)}
+.fd.i .t svg{color:var(--accent)}
+.fd p{color:var(--ink2);padding-left:22px;font-size:12.5px;line-height:1.5}
+.fd .srcs{padding-left:22px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted)}
+.fd .srcs span{display:inline-flex;gap:4px;align-items:center}
+.fd .act{padding-left:22px;margin-top:3px;display:flex;gap:6px;align-items:center}
+.fd .done{font-size:12px;color:var(--accent-ink);font-weight:600;display:flex;gap:6px;align-items:center}
+.fd .done button{color:var(--muted);text-decoration:underline;text-underline-offset:2px;font-weight:500}
+.insp{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:12px}
+.insp .ih{display:flex;align-items:baseline;gap:8px}
+.insp .ih b{font-size:15px;font-weight:700;letter-spacing:-.02em}
+.insp .ih span{color:var(--muted);font-size:12px}
+.insp .kv{margin-top:9px;display:grid;grid-template-columns:50px 1fr;gap:6px 10px;font-size:12.5px}
+.insp .kv dt{color:var(--muted)}
+.insp .kv dd{display:flex;gap:6px;align-items:flex-start;line-height:1.5}
+.insp .kv dd .g{margin-top:3px}
+.legend{display:grid;gap:7px;font-size:12px;color:var(--ink2)}
+.legend div{display:grid;grid-template-columns:16px 76px 1fr;align-items:center;gap:4px}
+.legend em{font-style:normal;color:var(--muted)}
+.status{border-top:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 16px;font-size:11.5px;color:var(--muted);background:#FAFAFB}
+.status span{display:inline-flex;gap:6px;align-items:center}
+.status .sp{flex:1}
+.status .live{width:6px;height:6px;border-radius:50%;background:#3F9D6B}
+
+/* ---------- 명령 팔레트 ---------- */
+.pal-back{position:fixed;inset:0;background:rgba(18,19,22,.28);backdrop-filter:blur(2px);display:none;z-index:50;align-items:flex-start;justify-content:center;padding-top:14vh}
+.pal-back.on{display:flex}
+.pal{width:600px;max-width:calc(100vw - 24px);background:#fff;border-radius:12px;border:1px solid var(--line3);box-shadow:0 24px 64px -12px rgba(18,19,22,.35);overflow:hidden}
+.pal .in{display:flex;align-items:center;gap:10px;padding:0 14px;height:50px;border-bottom:1px solid var(--line)}
+.pal .in input{flex:1;border:0;outline:0;font-size:15px;background:transparent}
+.pal .in input::placeholder{color:#9A9EA7}
+.pal .list{padding:6px;max-height:340px;overflow:auto}
+.pal .grp{padding:8px 10px 4px;font-size:11.5px;color:var(--muted);font-weight:600}
+.pal .it{display:flex;align-items:center;gap:10px;width:100%;padding:0 10px;height:36px;border-radius:7px;font-size:13.5px}
+.pal .it.on,.pal .it:hover{background:var(--sunk)}
+.pal .it .ico{width:15px;height:15px;color:var(--muted)}
+.pal .it span{flex:1}
+.pal .it em{font-style:normal;color:var(--muted);font-size:12px}
+.pal .ft{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);background:#FAFAFB}
+.pal .ft span{display:inline-flex;gap:5px;align-items:center}
+.pal .empty{padding:18px 12px;color:var(--muted);font-size:13px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:9px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px -8px rgba(0,0,0,.4)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast .ico{width:14px;height:14px;color:#8BD8A9}
+
+/* ---------- 3. 모바일 ---------- */
+.phones{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start;padding-bottom:20px}
+.phone-wrap .cap{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.phone{position:relative;width:390px;height:844px;background:#fff;border:1px solid var(--line3);border-radius:30px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(20,22,28,.05),0 20px 44px -18px rgba(20,22,28,.28);font-size:14px}
+.p-top{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+.p-top .ib{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;color:var(--ink2)}
+.p-top .ib:active{background:var(--sunk)}
+.p-pane{flex:1;min-height:0;overflow:auto;display:none;position:relative}
+.p-pane.on{display:block}
+.p-seg{position:sticky;top:0;z-index:4;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:12px 12px 10px;border-bottom:1px solid var(--line)}
+.p-seg .seg{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+.p-seg .seg button{justify-content:center;height:40px;padding:0 4px;font-size:13px;gap:6px}
+.phone .sw-toggle kbd{display:none}
+.p-seg .sw-toggle{flex-direction:row-reverse;height:36px;margin-top:6px;width:100%;justify-content:space-between;padding:0 4px;font-size:13.5px}
+.p-sum{padding:14px 16px 4px}
+.p-sum .title{margin:0 0 6px}
+.p-sum .title h2{font-size:18px}
+.phone .props{margin:6px 16px 0}
+.phone .props .p{grid-template-columns:52px 1fr;font-size:13.5px;padding:9px 0}
+.phone .tl{margin-top:16px}
+.prow{position:relative;padding:12px 16px 12px 40px;border-bottom:1px solid var(--line2);min-height:64px}
+.prow::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:1px;background:var(--line3)}
+.prow.first::before{top:26px}.prow.last::before{bottom:calc(100% - 26px)}
+.prow::after{content:"";position:absolute;left:15px;top:21px;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.prow.now::after{background:var(--ink);box-shadow:0 0 0 3px rgba(22,23,26,.12)}
+.prow.leave::after{border-style:dashed;border-color:var(--c-assume)}
+.prow.grad::after{background:var(--accent);border-color:var(--accent);border-radius:2px;transform:rotate(45deg)}
+.prow.leave{background:repeating-linear-gradient(135deg,#FAFAFB 0 7px,#F3F3F5 7px 8px)}
+.prow.ghost{opacity:.62}.prow.ghost .pl1 b{text-decoration:line-through}
+.prow.chg{background:linear-gradient(90deg,var(--accent-soft),rgba(255,243,226,0) 80%)}
+.prow.chg .nt{color:var(--accent-ink);font-weight:650}
+.pl1{display:flex;align-items:baseline;gap:8px}
+.pl1 b{font-weight:650;font-size:14.5px;letter-spacing:-.015em}
+.pl1 .pl{color:var(--muted);font-size:12.5px;flex:1}
+.pl1 .pl.ff{color:var(--ink);font-weight:600}
+.pl1 .cr{font-weight:700;font-variant-numeric:tabular-nums}
+.pl1 .cr small{font-weight:500;color:var(--muted);font-size:12px}
+.prow .cs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.prow .nt{margin-top:7px;font-size:12.5px;color:var(--muted)}
+.phone .c{height:32px;padding:0 10px 0 8px;font-size:13px;border-radius:8px}
+.phone .c i{font-size:12px}
+.p-ask{position:absolute;left:12px;right:12px;bottom:10px;z-index:6;height:46px;border-radius:12px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;box-shadow:0 10px 26px -8px rgba(20,22,28,.5)}
+.p-ask span{flex:1;color:#D7D9DE}
+.p-ask .ico{width:16px;height:16px}
+.p-ask .send{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#1b1000}
+.p-tabs{flex:none;height:60px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.97)}
+.p-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;color:var(--muted);font-weight:550;position:relative}
+.p-tabs button .ico{width:20px;height:20px}
+.p-tabs button[aria-selected=true]{color:var(--ink)}
+.p-tabs button[aria-selected=true]::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;background:var(--ink);border-radius:0 0 2px 2px}
+.p-tabs .n{position:absolute;top:7px;left:calc(50% + 8px);min-width:16px;height:16px;border-radius:8px;background:var(--risk);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.p-pad{padding:16px}
+.phone .fd{padding:13px}
+.phone .fd .t{font-size:14.5px}
+.phone .fd p{font-size:13.5px}
+.phone .fd .srcs{font-size:12px}
+.phone .chat{overflow:visible;padding:16px 16px 90px}
+.phone .msg{font-size:14px}
+.p-compose{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:#fff;border-top:1px solid var(--line);z-index:5}
+.p-compose .cbox textarea{font-size:14px}
+.phone .prof{border:0;padding:16px}
+.sheet-back{position:absolute;inset:0;background:rgba(18,19,22,.34);opacity:0;pointer-events:none;transition:opacity .18s;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px -10px rgba(18,19,22,.3);transform:translateY(102%);transition:transform .22s cubic-bezier(.2,.8,.2,1);padding:8px 16px 22px;max-height:78%;overflow:auto}
+.phone.sheet-on .sheet-back{opacity:1;pointer-events:auto}
+.phone.sheet-on .sheet{transform:none}
+.sheet .hd{width:36px;height:4px;border-radius:2px;background:var(--line3);margin:2px auto 14px}
+.sheet .in{display:flex;align-items:center;gap:10px;height:46px;border:1px solid var(--line3);border-radius:10px;padding:0 12px;margin-bottom:10px}
+.sheet .in input{flex:1;border:0;outline:0;font-size:15px}
+.sheet .it{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 6px;border-radius:8px;font-size:14.5px}
+.sheet .it:active{background:var(--sunk)}
+.sheet .it .ico{color:var(--muted)}
+.sheet .grp{font-size:12px;color:var(--muted);font-weight:600;padding:8px 6px 2px}
+.sheet .insp{border:0;padding:0}
+.sheet .insp .ih b{font-size:18px}
+.sheet .insp .kv{grid-template-columns:56px 1fr;font-size:14px;gap:9px 10px}
+.sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.sheet .acts .btn{height:44px;justify-content:center;font-size:14px;border-radius:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- 아이콘 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g-official" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.6" fill="currentColor"/></symbol>
+    <symbol id="g-audit" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="currentColor"/></symbol>
+    <symbol id="g-assume" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 1.5"/></symbol>
+    <symbol id="g-ai" viewBox="0 0 12 12"><path d="M6 1 11 6 6 11 1 6z" fill="currentColor"/></symbol>
+    <symbol id="g-advisor" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 4.3v2.1M6 7.9v.05" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5H1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.05" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4z" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.6 10.6 3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-find" viewBox="0 0 20 20"><path d="M10 2.8 17.6 16.2H2.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.4M10 13.6v.05" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 20 20"><path d="M3.5 5.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-3.5 3v-3h0a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 16.5c.8-3 3.2-4.4 6.2-4.4s5.4 1.4 6.2 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5l3 3V14H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 1.8v3h3" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.4 8 3l4.5 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-diff" viewBox="0 0 16 16"><path d="M5 2v8M5 10a2 2 0 1 0 0 .01M11 14V6M11 6a2 2 0 1 0 0-.01" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-q" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1M8 11.4v.05" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- ===== 시안 소개 ===== -->
+<header class="intro">
+  <h1><small>Degree Strategy 디자인 시안</small>01 정밀 작업공간</h1>
+  <div>
+    <ul>
+      <li><b>Linear</b><span>한 줄이 곧 한 학기. 밀도 높은 행, 속성 목록, 키보드 중심 조작(⌘K, 1·2·3, D)을 가져왔어요.</span></li>
+      <li><b>Vercel</b><span>얇은 경계선과 차분한 중립 팔레트. 상태는 색 면이 아니라 작은 기호와 선으로만 표시해요.</span></li>
+      <li><b>내 선택</b><span>카드와 통계 타일을 빼고 호박색 하나로 "바뀐 것"만 표시해요. 출처 5종은 모양으로 구분해요.</span></li>
+    </ul>
+    <div class="sw" aria-label="팔레트"><i style="background:#16171A"></i><i style="background:#F5F5F6"></i><i style="background:#E3E4E8"></i><i style="background:#E8820C"></i><i style="background:#B8392D"></i><span>잉크 · 캔버스 · 경계 · 호박(변경) · 경고</span></div>
+  </div>
+</header>
+
+<!-- ===== 1. 랜딩 ===== -->
+<section class="sect" aria-label="랜딩">
+  <div class="sect-h"><b>1. 첫 방문</b><span>랜딩과 업로드</span></div>
+  <div class="scroll-x"><div class="frame">
+    <div class="land-nav">
+      <div class="logo"><i></i>Degree Strategy</div>
+      <nav><span>Mason Korea 학생용</span><a class="link" href="#land-up">한국어 / English</a></nav>
+    </div>
+    <div class="land">
+      <div>
+        <h2>성적표를 올리면, 졸업까지의 선택지를 학기별로 비교해 줘요</h2>
+        <p class="lede">휴학, 계절학기, Fairfax 전환 같은 고민을 말해 보세요. 내 Transcript와 Degree Audit을 기준으로 전략 여러 개를 짜고, 직접 고쳐 볼 수 있어요.</p>
+        <ol class="steps">
+          <li><span class="n">1</span><span>PDF 2개 올리기</span><span class="t">Transcript, Degree Audit</span></li>
+          <li><span class="n">2</span><span>고민을 말하기</span><span class="t">한국어, English</span></li>
+          <li><span class="n">3</span><span>전략을 비교하고 고치기</span><span class="t">대화와 화면이 같은 계획</span></li>
+        </ol>
+        <div class="gets"><span>학기별 계획</span><span>졸업 시점</span><span>위험과 근거</span><span>다음 행동</span></div>
+      </div>
+      <div class="drop" id="land-up">
+        <div class="slot done">
+          <div class="f">PDF</div>
+          <div><b>Unofficial Transcript</b><span>transcript_2027-03.pdf · 4쪽</span></div>
+          <div class="ok"><svg class="ico" style="width:14px;height:14px"><use href="#i-check"/></svg>읽음</div>
+        </div>
+        <div class="slot">
+          <div class="f">PDF</div>
+          <div><b>Degree Audit</b><span>여기에 끌어놓거나 파일 선택</span></div>
+          <button class="btn sm">파일 선택</button>
+        </div>
+        <div class="priv"><svg class="ico" style="width:15px;height:15px"><use href="#i-lock"/></svg><span>PDF는 이 브라우저에서만 읽어요. 파일 자체는 서버로 보내지 않아요.</span></div>
+        <div class="go"><a class="link" href="#">샘플 데이터로 먼저 보기</a><button class="btn pri" disabled>프로필 만들기</button></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===== 2. 데스크톱 ===== -->
+<section class="sect" aria-label="데스크톱 작업공간">
+  <div class="sect-h"><b>2. 전략 작업공간</b><span>데스크톱 1440 · 키보드 1 2 3 시안 전환, D 차이 보기, ⌘K 명령</span></div>
+  <div class="scroll-x"><div class="frame">
+    <div class="app">
+      <div class="top">
+        <div class="l"><div class="logo"><i></i>Degree Strategy</div></div>
+        <div style="padding:0 24px;display:flex;align-items:center;gap:16px">
+          <div class="crumb"><span>전략 작업공간</span><i>/</i><b>Fall 2027 인턴십 휴학</b></div>
+          <button class="cmd" data-open-pal aria-label="명령 막대 열기" style="margin-left:auto"><svg class="ico"><use href="#i-search"/></svg><span>무엇이든 물어보세요</span><kbd>⌘</kbd><kbd>K</kbd></button>
+        </div>
+        <div class="r"><button class="btn sm">advisor용으로 내보내기</button><div class="av" aria-hidden="true"><svg><use href="#i-user"/></svg></div></div>
+      </div>
+
+      <div class="body">
+        <!-- 왼쪽: 프로필 + 대화 -->
+        <aside class="col left" aria-label="프로필과 대화">
+          <div class="prof">
+            <div class="who">2학년 · Computational &amp; Data Sciences BS</div>
+            <div class="meta">Mason Korea · 누적 GPA 3.41</div>
+            <div class="bar" role="img" aria-label="취득 47학점, 수강 중 15학점, 총 120학점"><i class="e"></i><i class="p"></i></div>
+            <div class="nums"><span><b>47</b> / 120학점 취득</span><span>수강 중 15 · Spring 2027</span></div>
+            <div class="files"><div><svg class="ico"><use href="#i-file"/></svg>Transcript · Audit 2027.03.12 기준</div></div>
+          </div>
+          <div class="chat">
+            <div class="concern"><small>내 고민</small>Fall 2027에 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고 싶고 마지막 두 학기는 Fairfax에서 보내고 싶어.</div>
+            <div class="msg me">Summer 2027이랑 Summer 2028 계절학기 넣으면 졸업 안 밀려?</div>
+            <div class="msg ai">
+              <div class="who"><i></i>Degree Strategy</div>
+              계절학기 2번을 넣으면 안 밀려요. 졸업이 한 학기 당겨져서 Spring 2029가 돼요. 계절학기가 열릴지는 학교 시간표가 나와야 알 수 있어서 가정으로 표시했어요.
+              <div class="diffbox">
+                <div class="dh"><span>B안에 반영됨</span><span>A 대비</span></div>
+                <div class="dr"><span>졸업</span><div><s>Fall 2029</s> → <b>Spring 2029</b></div></div>
+                <div class="dr"><span>계절학기</span><div><b>+2</b> Summer 2027, Summer 2028 · 각 6학점</div></div>
+                <div class="dr"><span>학기 중</span><div>최대 15학점 그대로</div></div>
+                <div class="df"><button class="btn sm" data-act="diff-on">전체 차이 보기</button><button class="btn sm" data-act="undo">되돌리기</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="compose">
+            <div class="cbox">
+              <textarea placeholder="계획을 바꾸거나 물어보세요. English도 돼요." aria-label="대화 입력"></textarea>
+              <div class="cf"><span>한국어 · English</span><span><kbd>⌘</kbd><kbd>↵</kbd> 보내기</span></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 가운데: 전략 -->
+        <main class="col center" aria-label="전략 비교">
+          <div class="ch">
+            <div class="ch-row">
+              <div id="d-seg"></div>
+              <div id="d-diff"></div>
+            </div>
+            <div class="title" id="d-title"></div>
+          </div>
+          <dl class="props" id="d-props"></dl>
+          <div class="tl">
+            <div class="tl-h"><span>학기</span><span>위치</span><span>학점</span><span>과목</span><span style="text-align:right" id="d-tlh-note"></span></div>
+            <div id="d-rows"></div>
+          </div>
+        </main>
+
+        <!-- 오른쪽: 발견 + 선택 -->
+        <aside class="col right" aria-label="먼저 찾은 것">
+          <div class="pad">
+            <div class="h"><span>먼저 찾은 것</span><span class="ct">3</span></div>
+            <div id="d-find"></div>
+          </div>
+          <div class="pad" style="padding-top:0">
+            <div class="h"><span>선택한 과목</span></div>
+            <div id="d-insp"></div>
+          </div>
+          <div class="pad" style="padding-top:0">
+            <div class="h"><span>정보 구분</span></div>
+            <div class="legend" id="d-legend"></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="status">
+        <span><i class="live"></i>이 브라우저에만 저장됨</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 시안</span>
+        <span><kbd>D</kbd> 차이</span>
+        <span><kbd>⌘</kbd><kbd>K</kbd> 명령</span>
+        <span class="sp"></span>
+        <span>Catalog 2026-27 기준</span>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===== 3. 모바일 ===== -->
+<section class="sect" aria-label="모바일 작업공간">
+  <div class="sect-h"><b>3. 모바일 390</b><span>탭 4개 + 하단 시트. 과목을 누르면 근거가 시트로 올라와요.</span></div>
+  <div class="phones">
+    <div class="phone-wrap"><div class="cap">계획 탭 · 과목 탭하면 시트</div><div class="phone" data-phone data-start="plan"></div></div>
+    <div class="phone-wrap"><div class="cap">대화 탭 · 변경 전후</div><div class="phone" data-phone data-start="chat"></div></div>
+    <div class="phone-wrap"><div class="cap">발견 탭 · 근거와 다음 행동</div><div class="phone" data-phone data-start="find"></div></div>
+  </div>
+</section>
+
+<!-- 명령 팔레트 -->
+<div class="pal-back" id="pal-back" role="dialog" aria-modal="true" aria-label="명령 막대">
+  <div class="pal">
+    <div class="in"><svg class="ico"><use href="#i-search"/></svg><input id="pal-in" placeholder="무엇이든 물어보세요" autocomplete="off" aria-label="명령 입력"><kbd>esc</kbd></div>
+    <div class="list" id="pal-list"></div>
+    <div class="ft"><span><kbd>↑</kbd><kbd>↓</kbd> 이동</span><span><kbd>↵</kbd> 실행</span><span>질문은 한국어, English 모두 돼요</span></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"><svg class="ico"><use href="#i-check"/></svg><span id="toast-t"></span></div>
+
+<script>
+/* ---------- 데이터 ---------- */
+const SRC = {
+  official:{l:'공식',d:'Mason 공식 자료(카탈로그·학사 안내)'},
+  audit:{l:'내 Audit',d:'내가 올린 Transcript와 Degree Audit 기준'},
+  assume:{l:'가정',d:'확정 전이라 가정한 값'},
+  ai:{l:'AI 추정',d:'AI가 계산하거나 배치한 값'},
+  advisor:{l:'advisor 확인',d:'advisor에게 확인해야 하는 값'}
+};
+const SEM=[
+  {id:'s27',l:'Spring 2027'},{id:'u27',l:'Summer 2027'},{id:'f27',l:'Fall 2027'},
+  {id:'s28',l:'Spring 2028'},{id:'u28',l:'Summer 2028'},{id:'f28',l:'Fall 2028'},
+  {id:'s29',l:'Spring 2029'},{id:'f29',l:'Fall 2029'}
+];
+const c=(code,cr,src,o)=>Object.assign({code,cr,src},o||{});
+const NOW=[c('CDS 230',3,'audit'),c('MATH 203',3,'audit'),c('Mason Core 교양',9,'audit',{soft:1})];
+const SUM=(code,cr)=>c(code,cr,'assume',{why:'계절학기 개설은 가정이에요. 학교 Summer 시간표가 나오면 확인해요.'});
+const PLANS={
+ A:{name:'한 학기 휴학',grad:'Fall 2029',gradSem:'f29',delay:'한 학기 지연',fairfax:'Spring–Fall 2029',
+  judge:'가장 단순하지만 졸업이 한 학기 늦어져요.',
+  risks:[{t:'CDS 303은 Fall에만 열려요. 휴학 때문에 CDS 403이 1년 밀려요.',src:'official',tag:'Catalog 개설 학기'}],
+  rows:{
+   s27:{cr:15,now:1,p:'송도',cs:NOW},
+   u27:null,
+   f27:{leave:1,note:'인턴십'},
+   s28:{cr:15,p:'송도',cs:[c('CDS 302',3,'audit'),c('STAT 250',3,'audit',{warn:1}),c('ENGH 302',3,'audit'),c('STAT 344',3,'audit'),c('전공 선택',3,'ai',{soft:1})]},
+   u28:null,
+   f28:{cr:15,p:'송도',cs:[c('CDS 303',3,'official'),c('전공 선택',9,'ai',{soft:1}),c('자유 선택',3,'ai',{soft:1})]},
+   s29:{cr:15,p:'Fairfax',ff:1,cs:[c('전공 선택',9,'ai',{soft:1}),c('자유 선택',6,'ai',{soft:1})]},
+   f29:{cr:13,p:'Fairfax',ff:1,grad:1,cs:[c('CDS 403',3,'official'),c('전공 선택',6,'ai',{soft:1}),c('자유 선택',4,'ai',{soft:1})]}
+  }},
+ B:{name:'휴학 + 계절학기 2회',grad:'Spring 2029',gradSem:'s29',delay:'지연 없음',fairfax:'Fall 2028–Spring 2029',rec:1,
+  judge:'졸업을 늦추지 않으면서 학기 중 학점 부담이 가장 적어요.',
+  risks:[{t:'여름에 6학점씩 두 번. 짧은 기간에 부담이 몰려요.',src:'ai'},{t:'계절학기가 열릴지는 학교 확정 전이에요.',src:'assume'}],
+  rows:{
+   s27:{cr:15,now:1,p:'송도',cs:NOW},
+   u27:{cr:6,p:'송도',cs:[SUM('CDS 302',3),SUM('STAT 344',3)]},
+   f27:{leave:1,note:'인턴십'},
+   s28:{cr:15,p:'송도',cs:[c('STAT 250',3,'audit',{warn:1}),c('ENGH 302',3,'audit'),c('전공 선택',9,'ai',{soft:1})]},
+   u28:{cr:6,p:'송도',cs:[c('전공 선택',6,'assume',{soft:1,why:'계절학기 개설은 가정이에요. 열리는 과목에 맞춰 바꿔요.'})]},
+   f28:{cr:15,p:'Fairfax',ff:1,cs:[c('CDS 303',3,'official'),c('전공 선택',9,'ai',{soft:1}),c('자유 선택',3,'ai',{soft:1})]},
+   s29:{cr:13,p:'Fairfax',ff:1,grad:1,cs:[c('CDS 403',3,'official'),c('전공 선택',6,'ai',{soft:1}),c('자유 선택',4,'ai',{soft:1})]},
+   f29:null
+  }},
+ C:{name:'인턴십 병행 · 9학점',grad:'Spring 2029',gradSem:'s29',delay:'지연 없음',fairfax:'Fall 2028–Spring 2029',
+  judge:'졸업은 같지만 GPA와 회사 승인에 기대야 해요.',
+  risks:[{t:'인턴과 9학점을 함께 하면 GPA 3.41 유지가 부담돼요.',src:'ai'},{t:'인턴 회사가 학기 중 병행을 승인해야 해요.',src:'assume'}],
+  rows:{
+   s27:{cr:15,now:1,p:'송도',cs:NOW},
+   u27:null,
+   f27:{cr:9,p:'송도',part:1,cs:[c('CDS 302',3,'audit'),c('STAT 344',3,'audit'),c('ENGH 302',3,'audit')],note:'파트타임 병행'},
+   s28:{cr:15,p:'송도',cs:[c('STAT 250',3,'audit',{warn:1}),c('전공 선택',12,'ai',{soft:1})]},
+   u28:null,
+   f28:{cr:15,p:'Fairfax',ff:1,cs:[c('CDS 303',3,'official'),c('전공 선택',9,'ai',{soft:1}),c('자유 선택',3,'ai',{soft:1})]},
+   s29:{cr:13,p:'Fairfax',ff:1,grad:1,cs:[c('CDS 403',3,'official'),c('전공 선택',6,'ai',{soft:1}),c('자유 선택',4,'ai',{soft:1})]},
+   f29:null
+  }}
+};
+const INFO={
+ 'CDS 230':{t:'수강 중',why:'지금 듣고 있는 전공 기초 과목이에요.',basis:'Transcript Spring 2027 수강 중'},
+ 'MATH 203':{t:'수강 중',why:'지금 듣고 있는 과목이에요.',basis:'Transcript Spring 2027 수강 중'},
+ 'Mason Core 교양':{t:'수강 중',why:'Mason Core 요건 과목 3개를 듣고 있어요.',basis:'Transcript Spring 2027 수강 중'},
+ 'CDS 302':{t:'전공 필수 · Writing Intensive',why:'전공 필수와 Writing Intensive 요건을 한 번에 채워요.',basis:'Degree Audit 미충족 항목 2개'},
+ 'STAT 250':{t:'졸업에 도움 안 됨',why:'Mason Core Quant 요건을 이미 채웠어요. 학점으로만 세어져요.',basis:'Degree Audit Quant 충족'},
+ 'ENGH 302':{t:'쓰기 요건 후보',why:'Audit에서 남은 쓰기 요건을 채울 수 있는 후보예요.',basis:'Degree Audit 쓰기 요건'},
+ 'STAT 344':{t:'전공 선택 후보',why:'전공 선택 학점으로 세어져요.',basis:'Degree Audit 전공 선택'},
+ 'CDS 303':{t:'Fall에만 개설',why:'Fall에만 열려서 놓치면 CDS 403이 1년 밀려요.',basis:'Mason Course Catalog 개설 학기'},
+ 'CDS 403':{t:'CDS 303 다음 과목',why:'CDS 303을 마친 뒤에 들을 수 있어요.',basis:'Mason Course Catalog 선수과목'},
+ '전공 선택':{t:'남은 전공 선택',why:'남은 후보 중에서 학기 부담이 고르게 되도록 배치했어요. 바꿀 수 있어요.',basis:'AI 배치 · Audit 남은 학점'},
+ '자유 선택':{t:'남은 자유 선택',why:'120학점을 채우기 위한 자리예요. 아무 과목이나 가능해요.',basis:'AI 배치 · Audit 남은 학점'}
+};
+const FINDS=[
+ {id:'stat',k:'w',t:'STAT 250은 졸업에 도움이 안 돼요',p:'Mason Core Quant를 이미 채웠어요. 지금 계획의 Spring 2028에 들어 있어요.',srcs:['audit'],act:'stat',jump:'STAT 250'},
+ {id:'ff',k:'w',t:'Fairfax 전환 조건을 확인해야 해요',p:'Four-Year Plan 1~6학기 과목을 마치고 GPA 2.0 이상이어야 해요. 휴학하면 이수 순서가 달라질 수 있어요.',srcs:['official','advisor'],act:'ask'},
+ {id:'302',k:'i',t:'CDS 302 하나로 두 요건을 채워요',p:'전공 필수와 Writing Intensive를 함께 충족해요. 먼저 넣는 편이 좋아요.',srcs:['audit'],jump:'CDS 302'}
+];
+const PALETTE=[
+ {g:'제안',items:[
+  {i:'i-diff',t:'A와 B 차이 보기',k:'D',run:'diffB'},
+  {i:'i-warn',t:'STAT 250 빼고 다시 짜기',run:'stat'},
+  {i:'i-q',t:'advisor에게 보낼 질문 만들기',run:'ask'},
+  {i:'i-spark',t:'Can I take summer courses at Fairfax?',e:'English',run:'toastEn'}
+ ]},
+ {g:'이동',items:[
+  {i:'i-plan',t:'A 한 학기 휴학',k:'1',run:'A'},{i:'i-plan',t:'B 휴학 + 계절학기 2회',k:'2',run:'B'},{i:'i-plan',t:'C 인턴십 병행 · 9학점',k:'3',run:'C'}
+ ]}
+];
+
+/* ---------- 상태 ---------- */
+const S={plan:'B',diff:false,noStat:false,sel:{code:'STAT 250',sem:'s28'},askDone:false};
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const gl=k=>`<svg class="g g-${k}" aria-hidden="true"><use href="#g-${k}"/></svg>`;
+const ic=(k,cls)=>`<svg class="ico ${cls||''}" aria-hidden="true"><use href="#${k}"/></svg>`;
+
+function courses(pk,sem){
+  const r=PLANS[pk].rows[sem]; if(!r||!r.cs) return [];
+  return r.cs.map(x=> (S.noStat&&x.code==='STAT 250') ? c('전공 선택',3,'ai',{soft:1,isNew:1,why:'STAT 250을 빼고 대신 넣은 자리예요. 남은 전공 선택에서 골라요.'}) : x);
+}
+function rowChanged(sem){
+  const a=PLANS.A.rows[sem], b=PLANS[S.plan].rows[sem];
+  if(S.plan==='A'||!S.diff) return null;
+  if(!a&&!b) return null;
+  if(!a&&b) return {type:'add',txt:`계절학기 +${b.cr}학점`};
+  if(a&&!b) return {type:'rm',txt:'A에만 있음'};
+  if(a.leave&&b.leave) return null;
+  if(a.leave&&!b.leave) return {type:'chg',txt:`휴학 → ${b.cr}학점`};
+  const parts=[];
+  if(a.cr!==b.cr) parts.push(`${b.cr-a.cr>0?'+':''}${b.cr-a.cr}학점`);
+  if(a.p!==b.p) parts.push(`${b.p}로 이동`);
+  const ca=a.cs.map(x=>x.code+x.cr).join(),cb=courses(S.plan,sem).map(x=>x.code+x.cr).join();
+  if(!parts.length&&ca!==cb) parts.push('과목 변경');
+  return parts.length?{type:'chg',txt:parts.join(' · ')}:null;
+}
+function chip(x,sem){
+  const sel=(S.sel.code===x.code&&S.sel.sem===sem)?' sel':'';
+  const cls='c'+(x.warn?' warn':'')+(x.soft?' soft':'')+(x.isNew?' new':'')+sel;
+  const mark=x.warn?ic('i-warn','wi'):gl(x.src);
+  return `<button class="${cls}" data-code="${x.code}" data-sem="${sem}" aria-label="${x.code} ${x.cr}학점, ${SRC[x.src].l}">${mark}${x.code}<i>${x.cr}</i></button>`;
+}
+function rowD(s,i,list){
+  const pk=S.plan,P=PLANS[pk],r=P.rows[s.id],a=PLANS.A.rows[s.id],ch=rowChanged(s.id);
+  const visible=list.filter(z=>P.rows[z.id]||(S.diff&&pk!=='A'&&PLANS.A.rows[z.id]));
+  const last=visible[visible.length-1].id===s.id;
+  if(!r){
+    if(S.diff&&pk!=='A'&&a){
+      return `<div class="row ghost chg last"><div class="lab">${s.l}<small>A안 마지막 학기</small></div><div class="pl ff">${a.p}</div><div class="cr">${a.cr}</div><div class="cs">${a.cs.map(x=>`<span class="c soft">${x.code}<i>${x.cr}</i></span>`).join('')}</div><div class="nt">졸업이 한 학기 당겨져요</div></div>`;
+    } return '';
+  }
+  let cls='row'+(r.now?' now':'')+(r.leave?' leave':'')+(r.grad?' grad':'')+(last?' last':'')+(ch&&ch.type!=='rm'?' chg':'');
+  if(r.leave) return `<div class="${cls}"><div class="lab">${s.l}<small>${P.rows[s.id].note}</small></div><div class="pl">—</div><div class="cr">0</div><div class="cs leave-t"><b>휴학</b><span>Fall 2027 인턴십</span></div><div class="nt">${ch?ch.txt:''}</div></div>`;
+  const nt = r.grad?`<span style="color:var(--accent-ink);font-weight:650">졸업</span>`:(r.now?'수강 중':(ch?ch.txt:(r.note||'')));
+  const lbSub = r.now?'현재':(r.grad?'졸업 학기':(r.part?'파트타임':''));
+  const ntHtml = ch&&r.grad? `<span style="color:var(--accent-ink);font-weight:650">졸업 · ${ch.txt}</span>` : nt;
+  return `<div class="${cls}"><div class="lab">${s.l}${lbSub?`<small>${lbSub}</small>`:''}</div><div class="pl${r.ff?' ff':''}">${r.p}</div><div class="cr">${r.cr}</div><div class="cs">${courses(pk,s.id).map(x=>chip(x,s.id)).join('')}</div><div class="nt">${ntHtml}</div></div>`;
+}
+function rowM(s,list){
+  const pk=S.plan,P=PLANS[pk],r=P.rows[s.id],a=PLANS.A.rows[s.id],ch=rowChanged(s.id);
+  const vis=list.filter(z=>P.rows[z.id]||(S.diff&&pk!=='A'&&PLANS.A.rows[z.id]));
+  const first=vis[0].id===s.id,last=vis[vis.length-1].id===s.id;
+  const pos=(first?' first':'')+(last?' last':'');
+  if(!r){
+    if(S.diff&&pk!=='A'&&a) return `<div class="prow ghost chg${pos}"><div class="pl1"><b>${s.l}</b><span class="pl ff">${a.p}</span><span class="cr">${a.cr}<small>학점</small></span></div><div class="nt">A안 마지막 학기 · 졸업이 한 학기 당겨져요</div></div>`;
+    return '';
+  }
+  const cls='prow'+(r.now?' now':'')+(r.leave?' leave':'')+(r.grad?' grad':'')+(ch&&ch.type!=='rm'?' chg':'')+pos;
+  if(r.leave) return `<div class="${cls}"><div class="pl1"><b>${s.l}</b><span class="pl">인턴십</span><span class="cr">0<small>학점</small></span></div><div class="nt" style="color:var(--ink2)"><b style="color:var(--ink);font-weight:600">휴학</b>${ch?` · <span style="color:var(--accent-ink)">${ch.txt}</span>`:''}</div></div>`;
+  const note=[]; if(r.now) note.push('수강 중'); if(r.grad) note.push('<b style="color:var(--accent-ink)">졸업 학기</b>'); if(r.part) note.push('파트타임 병행'); if(ch) note.push(ch.txt);
+  return `<div class="${cls}"><div class="pl1"><b>${s.l}</b><span class="pl${r.ff?' ff':''}">${r.p}</span><span class="cr">${r.cr}<small>학점</small></span></div><div class="cs">${courses(pk,s.id).map(x=>chip(x,s.id)).join('')}</div>${note.length?`<div class="nt">${note.join(' · ')}</div>`:''}</div>`;
+}
+function segHTML(){
+  return `<div class="seg" role="tablist" aria-label="전략 선택">${['A','B','C'].map(k=>`<button role="tab" data-plan="${k}" aria-selected="${S.plan===k}">${'<b>'+k+'</b>'}${PLANS[k].name.replace(' · 9학점','').replace('휴학 + 계절학기 2회','휴학 + 계절학기')}${PLANS[k].rec?'<span class="rec" title="추천"></span>':''}</button>`).join('')}</div>`;
+}
+function diffToggle(){
+  const dis=S.plan==='A';
+  return `<button class="sw-toggle" data-act="toggle-diff" aria-pressed="${S.diff&&!dis}" ${dis?'disabled title="A가 기준이에요"':''}><span class="t"></span>A와 차이 <kbd>D</kbd></button>`;
+}
+function summers(pk){return ['u27','u28'].filter(k=>PLANS[pk].rows[k]).length}
+function propsHTML(mobile){
+  const P=PLANS[S.plan],d=S.diff&&S.plan!=='A';
+  let grad=`<span class="good">${P.grad}</span><span>${P.delay}</span>`;
+  if(d){
+    const sd=summers(S.plan)-summers('A');
+    grad=`<span><span class="was">${PLANS.A.grad}</span> → <span class="delta">${P.grad}</span></span><span class="delta">${sd?`계절학기 ${sd>0?'+':''}${sd}`:''}</span>`;
+  }
+  return `<div class="p"><dt>졸업</dt><dd>${grad} ${gl('ai')}</dd></div>
+  <div class="p"><dt>Fairfax</dt><dd><span>${P.fairfax}</span><span class="mut">조건 확인 필요 ${gl('advisor')}</span></dd></div>
+  <div class="p"><dt>위험</dt><dd>${P.risks.map(r=>`<div class="rk">${gl(r.src)}<span>${r.t}${r.tag?`<em>${r.tag}</em>`:''}</span></div>`).join('')}</dd></div>
+  <div class="p"><dt>판단</dt><dd><span>${S.plan==='B'?'<b class="good">추천</b> · ':''}${P.judge}</span></dd></div>`;
+}
+function titleHTML(){
+  const P=PLANS[S.plan];
+  return `<h2>${P.name}</h2>${P.rec?'<span class="tag">추천</span>':''}`;
+}
+function findHTML(){
+  return FINDS.map(f=>{
+    const done=f.act==='stat'&&S.noStat, asked=f.act==='ask'&&S.askDone;
+    const act = f.act==='stat'
+      ? (done?`<div class="done">${ic('i-check')}Spring 2028에서 뺐어요 <button data-act="stat">되돌리기</button></div>`:`<button class="btn sm" data-act="stat">빼고 다시 짜기</button>`)
+      : f.act==='ask' ? (asked?`<div class="done">${ic('i-check')}질문 초안을 만들었어요</div>`:`<button class="btn sm" data-act="ask">advisor 질문 만들기</button>`)
+      : `<button class="btn sm" data-act="jump" data-code="${f.jump}">CDS 302 보기</button>`;
+    return `<div class="fd ${f.k}"><div class="t">${ic(f.k==='w'?'i-warn':'i-spark')}<span>${f.t}</span></div><p>${f.p}</p><div class="srcs">${f.srcs.map(s=>`<span>${gl(s)}${SRC[s].l}</span>`).join('')}</div><div class="act">${act}</div></div>`;
+  }).join('');
+}
+function findSel(){
+  // 현재 선택 과목 찾기
+  let found=null;
+  for(const x of courses(S.plan,S.sel.sem)) if(x.code===S.sel.code){found=x;break;}
+  if(!found){ for(const s of SEM){ const f=courses(S.plan,s.id).find(x=>x.code===S.sel.code); if(f){found=f;S.sel.sem=s.id;break;} } }
+  return found;
+}
+function inspHTML(){
+  const x=findSel();
+  if(!x) return `<div class="insp"><span class="mut">과목을 누르면 근거가 보여요.</span></div>`;
+  const info=INFO[x.code]||{t:'',why:'',basis:''};
+  const sem=SEM.find(s=>s.id===S.sel.sem).l;
+  return `<div class="insp"><div class="ih"><b>${x.code}</b><span>${x.cr}학점 · ${sem}</span></div>
+   <dl class="kv"><dt>구분</dt><dd>${gl(x.src)}${SRC[x.src].l}</dd><dt>설명</dt><dd>${x.why||info.why}</dd><dt>근거</dt><dd>${x.src==='assume'?'학교 시간표 확정 전':info.basis}</dd></dl></div>`;
+}
+function legendHTML(){
+  return Object.keys(SRC).map(k=>`<div>${gl(k)}<b style="font-weight:600">${SRC[k].l}</b><em>${SRC[k].d}</em></div>`).join('');
+}
+function chatHTML(){
+  return `<div class="chat">
+   <div class="concern"><small>내 고민</small>Fall 2027에 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고 싶고 마지막 두 학기는 Fairfax에서 보내고 싶어.</div>
+   <div class="msg me">Summer 2027이랑 Summer 2028 계절학기 넣으면 졸업 안 밀려?</div>
+   <div class="msg ai"><div class="who"><i></i>Degree Strategy</div>계절학기 2번을 넣으면 안 밀려요. 졸업이 한 학기 당겨져서 Spring 2029가 돼요. 계절학기가 열릴지는 학교 시간표가 나와야 알 수 있어서 가정으로 표시했어요.
+    <div class="diffbox"><div class="dh"><span>B안에 반영됨</span><span>A 대비</span></div>
+     <div class="dr"><span>졸업</span><div><s>Fall 2029</s> → <b>Spring 2029</b></div></div>
+     <div class="dr"><span>계절학기</span><div><b>+2</b> Summer 2027, 2028 · 각 6학점</div></div>
+     <div class="dr"><span>학기 중</span><div>최대 15학점 그대로</div></div>
+     <div class="df"><button class="btn sm" data-act="diff-on">전체 차이 보기</button><button class="btn sm" data-act="undo">되돌리기</button></div></div></div>
+  </div>`;
+}
+
+/* ---------- 렌더 ---------- */
+function renderDesktop(){
+  $('#d-seg').innerHTML=segHTML();
+  $('#d-diff').innerHTML=diffToggle();
+  $('#d-title').innerHTML=titleHTML();
+  $('#d-props').innerHTML=propsHTML();
+  $('#d-rows').innerHTML=SEM.map((s,i)=>rowD(s,i,SEM)).join('');
+  $('#d-find').innerHTML=findHTML();
+  $('#d-insp').innerHTML=inspHTML();
+  $('#d-legend').innerHTML=legendHTML();
+  $('#d-tlh-note').textContent=(S.diff&&S.plan!=='A')?'A 대비':'';
+}
+function buildPhone(el){
+  const t=el.dataset.tab;
+  const tabs=[['plan','i-plan','계획'],['find','i-find','발견'],['chat','i-chat','대화'],['prof','i-user','프로필']];
+  const dis=S.plan==='A';
+  const plan=`<div class="p-seg">${segHTML()}${diffToggle()}</div>
+    <div class="p-sum"><div class="title">${titleHTML()}</div></div>
+    <dl class="props">${propsHTML(true)}</dl>
+    <div class="tl">${SEM.map(s=>rowM(s,SEM)).join('')}</div><div style="height:78px"></div>`;
+  const find=`<div class="p-pad"><div class="h"><span>먼저 찾은 것</span><span class="ct">3</span></div>${findHTML()}
+    <div class="h" style="margin-top:22px"><span>정보 구분</span></div><div class="legend" style="font-size:13px">${legendHTML()}</div></div>`;
+  const chat=`${chatHTML()}<div class="p-compose"><div class="cbox"><textarea placeholder="계획을 바꾸거나 물어보세요" aria-label="대화 입력"></textarea><div class="cf"><span>한국어 · English</span><span class="btn pri sm" style="height:30px">보내기</span></div></div></div>`;
+  const prof=`<div class="prof"><div class="who" style="font-size:16px">2학년 · Computational &amp; Data Sciences BS</div><div class="meta" style="font-size:13.5px">Mason Korea · 누적 GPA 3.41</div><div class="bar"><i class="e"></i><i class="p"></i></div><div class="nums" style="font-size:13px"><span><b>47</b> / 120학점 취득</span><span>수강 중 15</span></div><div class="files" style="font-size:13px"><div>${ic('i-file')}Transcript · Audit 2027.03.12 기준</div><div>${ic('i-lock')}PDF는 이 브라우저에서만 읽어요</div></div></div>`;
+  const panes={plan,find,chat,prof};
+  el.innerHTML=`<div class="p-top"><div class="logo"><i></i>Degree Strategy</div><button class="ib" data-act="open-sheet" aria-label="무엇이든 물어보세요">${ic('i-search')}</button></div>
+   ${tabs.map(([k])=>`<div class="p-pane${t===k?' on':''}" data-pane="${k}">${panes[k]}</div>`).join('')}
+   ${t==='plan'?`<button class="p-ask" data-act="open-sheet" aria-label="무엇이든 물어보세요">${ic('i-search')}<span>무엇이든 물어보세요</span><i class="send">${ic('i-arrow')}</i></button>`:''}
+   <nav class="p-tabs" role="tablist">${tabs.map(([k,i,l])=>`<button role="tab" data-tab="${k}" aria-selected="${t===k}">${ic(i)}${l}${k==='find'?'<span class="n">3</span>':''}</button>`).join('')}</nav>
+   <div class="sheet-back" data-act="close-sheet"></div>
+   <div class="sheet" role="dialog" aria-label="상세"></div>`;
+}
+function renderPhones(){
+  $$('[data-phone]').forEach(el=>{
+    const keep=el.dataset.tab||el.dataset.start;
+    const pane=$('.p-pane.on',el); const st=pane?pane.scrollTop:0;
+    const sheetOn=el.classList.contains('sheet-on'), sheetHTML=$('.sheet',el)?$('.sheet',el).innerHTML:'';
+    el.dataset.tab=keep;
+    buildPhone(el);
+    const np=$('.p-pane.on',el); if(np) np.scrollTop=st;
+    if(sheetOn){ $('.sheet',el).innerHTML=sheetHTML; el.classList.add('sheet-on'); }
+  });
+}
+function render(){renderDesktop();renderPhones();}
+
+/* ---------- 동작 ---------- */
+let tt;
+function toast(m){$('#toast-t').textContent=m;const t=$('#toast');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function setPlan(k){S.plan=k;if(k==='A')S.diff=false;render()}
+function act(a){
+  if(a==='A'||a==='B'||a==='C'){setPlan(a);toast(`${a}안 · ${PLANS[a].name}`);return}
+  if(a==='diffB'||a==='diff-on'){S.plan='B';S.diff=true;render();return}
+  if(a==='toggle-diff'){if(S.plan!=='A'){S.diff=!S.diff;render()}return}
+  if(a==='stat'){S.noStat=!S.noStat;render();toast(S.noStat?'STAT 250을 빼고 전공 선택 3학점을 넣었어요':'STAT 250을 되돌렸어요');return}
+  if(a==='ask'){S.askDone=true;render();toast('advisor 질문 초안을 대화에 추가했어요');return}
+  if(a==='undo'){S.plan='A';S.diff=false;render();toast('A안으로 되돌렸어요');return}
+  if(a==='toastEn'){toast('Fairfax summer: 학교 시간표 확인이 필요해요 (가정)');return}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-plan],[data-act],[data-code],[data-tab],[data-open-pal]');
+  const ph=e.target.closest('[data-phone]');
+  if(!t) return;
+  if(t.matches('[data-open-pal]')){openPal();return}
+  if(t.dataset.plan){setPlan(t.dataset.plan);return}
+  if(t.dataset.tab&&ph){ph.dataset.tab=t.dataset.tab;ph.classList.remove('sheet-on');renderPhones();return}
+  if(t.dataset.act==='open-sheet'&&ph){openSheet(ph,'ask');return}
+  if(t.dataset.act==='close-sheet'&&ph){ph.classList.remove('sheet-on');return}
+  if(t.dataset.act==='jump'){S.sel={code:t.dataset.code,sem:S.plan==='B'?'u27':'s28'};render();if(ph)openSheet(ph,'course');return}
+  if(t.dataset.act){
+    if(ph&&ph.classList.contains('sheet-on')&&['ask-send'].includes(t.dataset.act)) return;
+    act(t.dataset.act);return}
+  if(t.dataset.code){S.sel={code:t.dataset.code,sem:t.dataset.sem};render();if(ph)openSheet(ph,'course');return}
+});
+function openSheet(ph,mode){
+  const sh=$('.sheet',ph);
+  if(mode==='course'){
+    const x=findSel();
+    const info=INFO[x.code]||{};
+    sh.innerHTML=`<div class="hd"></div>${inspHTML()}<div class="acts"><button class="btn" data-act="close-sheet">다른 과목으로 바꾸기</button><button class="btn pri" data-act="close-sheet">이 과목 빼기</button></div>`;
+  } else {
+    sh.innerHTML=`<div class="hd"></div><div class="in">${ic('i-search')}<input placeholder="무엇이든 물어보세요" aria-label="질문 입력"></div>
+     <div class="grp">제안</div>
+     ${['A와 B 차이 보기|diffB|i-diff','STAT 250 빼고 다시 짜기|stat|i-warn','advisor에게 보낼 질문 만들기|ask|i-q'].map(s=>{const [t,a,i]=s.split('|');return `<button class="it" data-act="${a}">${ic(i)}<span>${t}</span></button>`}).join('')}
+     <div class="grp">이동</div>
+     ${[['A','A 한 학기 휴학'],['B','B 휴학 + 계절학기 2회'],['C','C 인턴십 병행 · 9학점']].map(([a,t])=>`<button class="it" data-act="${a}">${ic('i-plan')}<span>${t}</span></button>`).join('')}`;
+  }
+  ph.classList.add('sheet-on');
+  // 시트 안의 동작 후에는 닫기
+  sh.onclick=e=>{const b=e.target.closest('[data-act]');if(b&&!['close-sheet'].includes(b.dataset.act)){setTimeout(()=>ph.classList.remove('sheet-on'),0)}};
+}
+
+/* 팔레트 */
+let palIdx=0,palFlat=[];
+function palRender(q){
+  q=(q||'').trim().toLowerCase(); palFlat=[];
+  const list=$('#pal-list'); let html='';
+  PALETTE.forEach(g=>{
+    const its=g.items.filter(i=>!q||i.t.toLowerCase().includes(q)); if(!its.length)return;
+    html+=`<div class="grp">${g.g}</div>`;
+    its.forEach(i=>{const idx=palFlat.length;palFlat.push(i);html+=`<button class="it${idx===palIdx?' on':''}" data-pi="${idx}">${ic(i.i)}<span>${i.t}</span>${i.e?`<em>${i.e}</em>`:''}${i.k?`<kbd>${i.k}</kbd>`:''}</button>`});
+  });
+  if(!palFlat.length) html=`<div class="empty">"${q}" 와 맞는 명령이 없어요. Enter를 누르면 대화로 보내요.</div>`;
+  list.innerHTML=html;
+}
+function openPal(){$('#pal-back').classList.add('on');palIdx=0;$('#pal-in').value='';palRender('');setTimeout(()=>$('#pal-in').focus(),0)}
+function closePal(){$('#pal-back').classList.remove('on')}
+function palRun(i){closePal();if(!i){toast('대화로 보냈어요');return}act(i.run)}
+$('#pal-list').addEventListener('click',e=>{const b=e.target.closest('[data-pi]');if(b)palRun(palFlat[+b.dataset.pi])});
+$('#pal-back').addEventListener('mousedown',e=>{if(e.target.id==='pal-back')closePal()});
+$('#pal-in').addEventListener('input',e=>{palIdx=0;palRender(e.target.value)});
+document.addEventListener('keydown',e=>{
+  const open=$('#pal-back').classList.contains('on');
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open?closePal():openPal();return}
+  if(open){
+    if(e.key==='Escape'){closePal()}
+    else if(e.key==='ArrowDown'){e.preventDefault();palIdx=Math.min(palIdx+1,palFlat.length-1);palRender($('#pal-in').value)}
+    else if(e.key==='ArrowUp'){e.preventDefault();palIdx=Math.max(palIdx-1,0);palRender($('#pal-in').value)}
+    else if(e.key==='Enter'){e.preventDefault();palRun(palFlat[palIdx])}
+    return;
+  }
+  if(/input|textarea/i.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey) return;
+  if(e.key==='1')setPlan('A'); else if(e.key==='2')setPlan('B'); else if(e.key==='3')setPlan('C');
+  else if(e.key.toLowerCase()==='d')act('toggle-diff');
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  // Cloudflare Worker: serves the Vite build (dist/) as static assets and handles /api/*.
+  // No resources are created by this file until you run `wrangler deploy`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "degree-strategy",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Only /api/* runs the Worker (billable request); static files stay free and unlimited.
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Non-secret settings. Secrets (GEMINI_API_KEY, GROQ_API_KEY, TURNSTILE_SECRET) are NOT here:
+  //   production:  npx wrangler secret put GEMINI_API_KEY   (etc.)
+  //   local dev:   put them in .dev.vars (git-ignored); wrangler dev loads it.
+  "vars": {
+    "PROVIDER_ORDER": "gemini,workers-ai,groq",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+    "GEMINI_THINKING_LEVEL": "low",
+    "GROQ_MODEL": "openai/gpt-oss-120b",
+    "WORKERS_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "MAX_OUTPUT_TOKENS": "7000",
+    "DAILY_CALL_CAP": "400",
+    "RATE_LIMIT_PER_MIN": "6"
+  },
+
+  // Per-IP limit. Counted per Cloudflare location and approximate (not a strict quota).
+  // Needs wrangler >= 4.36. The namespace_id is an arbitrary integer unique within your account.
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } }
+  ],
+
+  // Strict global daily cap: one SQLite-backed Durable Object (included in the Workers Free plan).
+  "durable_objects": { "bindings": [{ "name": "DAILY_CAP", "class_name": "DailyCap" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCap"] }],
+
+  // Workers AI (free 10,000 neurons/day). Always runs remotely, so `wrangler dev` needs
+  // `wrangler login` once if you keep this binding.
+  "ai": { "binding": "AI" },
+
+  // Do not keep invocation logs; the Worker itself never logs request content.
+  "observability": { "enabled": false }
+}
