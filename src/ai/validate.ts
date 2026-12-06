@@ -1,4 +1,6 @@
 import { compareTerms } from '../lib/terms.ts'
+import { courseNumber } from '../lib/engine.ts'
+import { foreignParts } from './language.ts'
 import { emptyConstraints, type GoalConstraints, type RuleCampus } from './constraints.ts'
 import {
   formatTerm,
@@ -24,6 +26,8 @@ export interface StrategyIssue {
   term?: string
   code?: string
   message: string
+  /** A number the message is about (course count), for localized rewording. */
+  n?: number
 }
 
 export interface ComputedPlan {
@@ -68,6 +72,8 @@ export interface ValidateContext {
   studentCampus?: RuleCampus | null
   /** Fewer strategies than this is a severe issue. Default 2. */
   minStrategies?: number
+  /** Language the student wrote the goal in. "ko" turns on the Korean-text warning. */
+  lang?: 'ko' | 'en'
 }
 
 /* ---------- helpers ---------- */
@@ -250,6 +256,25 @@ export function validateStrategy(profile: AcademicProfile, original: Strategy, c
         issues.push({ severity: 'warning', kind: 'unknown_course', term: m.term, code, message: `${code} appears nowhere in your audit, transcript or the program knowledge and is not labelled as needing confirmation.` })
       }
     }
+  }
+
+  // the last two semesters should not be a pile of courses or lower-level filler while upper-level credits are short
+  const spent = strategy.semesters
+    .filter((m) => m.kind !== 'leave' && m.kind !== 'intern' && m.courses.length > 0 && (pv.projectedGraduationTerm === null || compareTerms(m.term, pv.projectedGraduationTerm) <= 0))
+    .sort((a, b) => compareTerms(a.term, b.term))
+  for (const m of spent.slice(-2)) {
+    if (m.courses.length > 6) issues.push({ severity: 'warning', kind: 'last_term_overload', term: m.term, n: m.courses.length, message: `${m.term} is one of the last two terms and has ${m.courses.length} courses (more than 6).` })
+    const ts = pv.terms.find((t) => t.term === m.term)
+    const upperBefore = ts ? ts.cumulativeUpper - ts.upperCredits : null
+    if (upperBefore !== null && upperBefore < 45 && m.courses.every((c) => courseNumber(normalizeCode(c.code)) < 200)) {
+      issues.push({ severity: 'warning', kind: 'last_term_filler', term: m.term, message: `${m.term} is one of the last two terms but holds only 100-level courses while upper-level credits (${upperBefore}/45) are still short.` })
+    }
+  }
+
+  // Korean goal: names, theses and claims must be Korean
+  if (ctx.lang === 'ko') {
+    const parts = foreignParts(strategy)
+    if (parts.length > 0) issues.push({ severity: 'warning', kind: 'language_mismatch', message: `Strategy ${strategy.id}: ${parts.join(', ')} are not in Korean although the student wrote in Korean.` })
   }
 
   // generic placeholders are only for unspecified free-elective credits, never for a named requirement

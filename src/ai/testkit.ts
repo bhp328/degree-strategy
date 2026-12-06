@@ -14,7 +14,7 @@ export const sem = (term: string, campus: StrategySemester['campus'], kind: Stra
 })
 export const strat = (id: string, semesters: StrategySemester[], extra: Partial<Strategy> = {}): Strategy => ({
   id,
-  name: `Plan ${id}`,
+  name: `전략 ${id}`,
   thesis: '',
   semesters,
   pros: [],

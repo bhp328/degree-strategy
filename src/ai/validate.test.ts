@@ -119,3 +119,36 @@ describe('schema compatibility', () => {
     expect(bad.ok && bad.data.constraints).toBeUndefined()
   })
 })
+
+/* ---------- last-term sanity and language ---------- */
+
+const kinds = (s: ReturnType<typeof strat>, ctx = {}) => validateStrategies(profile, [s], { minStrategies: 1, ...ctx }).strategies[0]!.issues.map((i) => `${i.severity}:${i.kind}${i.term ? `@${i.term}` : ''}`)
+
+test('warns (not an error) when one of the last two terms has more than six courses', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', freeCodes(7, false))])
+  const got = kinds(plan)
+  expect(got).toContain('warning:last_term_overload@Fall 2027')
+  expect(got.filter((k) => k.startsWith('error:last_term'))).toEqual([])
+  expect(kinds(strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', freeCodes(6, false))]))).not.toContain('warning:last_term_overload@Fall 2027')
+})
+
+test('warns when the last term holds only 100-level filler while upper-level credits are short', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', ['FREE 100', 'FREE 101', 'ENGH 100'])])
+  expect(kinds(plan)).toContain('warning:last_term_filler@Fall 2027')
+  const mixed = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', ['FREE 100', 'FREE 300'])])
+  expect(kinds(mixed).some((k) => k.startsWith('warning:last_term_filler'))).toBe(false)
+})
+
+test('earlier terms are not judged by the last-term rules', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(7)), sem('Fall 2027', 'Songdo', 'study', freeCodes(5, false)), sem('Spring 2028', 'Songdo', 'study', freeCodes(5, false))])
+  expect(kinds(plan).some((k) => k.endsWith('@Spring 2027') && k.includes('last_term'))).toBe(false)
+})
+
+test('Korean goal: English strategy text is a warning, Korean text is not', () => {
+  const eng = { ...strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5))]), name: 'Fast Track', thesis: 'Finish early' }
+  expect(kinds(eng, { lang: 'ko' })).toContain('warning:language_mismatch')
+  expect(kinds(eng, { lang: 'en' })).not.toContain('warning:language_mismatch')
+  expect(kinds({ ...eng, name: '빠른 졸업형', thesis: '일찍 졸업해요' }, { lang: 'ko' })).not.toContain('warning:language_mismatch')
+  const claim = { ...eng, name: '안정형', thesis: '', cons: [{ text: 'Takes longer', basis: 'estimate' as const }] }
+  expect(kinds(claim, { lang: 'ko' })).toContain('warning:language_mismatch')
+})

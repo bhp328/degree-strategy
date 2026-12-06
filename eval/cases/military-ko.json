@@ -1,0 +1,7 @@
+{
+  "id": "military-ko",
+  "sample": "econ",
+  "asOf": "2026-12-06",
+  "goal": "내년 1학기 후 군 입대 예정이에요. 복무 기간은 잘 모르겠어요. 졸업은 최대한 안 늦추고 싶어요.",
+  "expect": { "leaveTerms": ["Fall 2027", "Spring 2028", "Fall 2028"] }
+}

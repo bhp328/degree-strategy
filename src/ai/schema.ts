@@ -19,10 +19,12 @@ export const FindingSchema = z.object({
   detail: z.string(),
   basis,
   severity: z.enum(SEVERITY),
+  /** Policy id from POLICIES (or the program id) that backs an "official" claim. Code downgrades "official" without it. */
+  ruleId: z.string().optional(),
 })
 export type AiFinding = z.infer<typeof FindingSchema>
 
-export const ClaimSchema = z.object({ text: z.string(), basis })
+export const ClaimSchema = z.object({ text: z.string(), basis, ruleId: z.string().optional() })
 export type Claim = z.infer<typeof ClaimSchema>
 
 export const PlanCourseSchema = z.object({

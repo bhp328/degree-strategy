@@ -30,7 +30,7 @@ export function Workspace() {
     <aside className="side" aria-label={t('goal.profile')}>
       <Brand onClick={() => s.go('landing')} />
       <div className="prof">
-        <RingFor profile={profile} label={t('prof.credits')} />
+        <RingFor profile={profile} t={t} />
         <div><strong>{name}</strong><p className="muted num">Mason Korea{gpa === null ? '' : ` · GPA ${gpa.toFixed(2)}`}</p></div>
       </div>
       {s.isSample ? <span className="sample-tag">{t('prof.sample')}</span> : null}

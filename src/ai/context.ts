@@ -6,6 +6,7 @@ import { computeFindings, openNeedCodes, type Finding } from '../lib/findings.ts
 import { walkBlocks } from '../lib/match.ts'
 import type { AcademicProfile, CourseAttempt, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import { codesIn } from './prereqs.ts'
+import { parseGoalConstraints, regularTermsFrom } from './constraints.ts'
 import { prereqMapFor, renderChains, renderPolicies, renderProgram, resolveProgram, selectPolicyIds, getProgram, KNOWLEDGE_CHECKED } from './knowledge.ts'
 import type { AnalyzeRequest, ContextPayload } from './schema.ts'
 
@@ -122,6 +123,13 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
   })()
 
   const notes = profile.warnings.slice(0, 6).map((w) => clean(w.message, profile, 140))
+  const military = parseGoalConstraints(goal, { asOf }).military
+  if (military) {
+    const terms = military.start ? regularTermsFrom(military.start, military.terms) : []
+    notes.unshift(
+      `MILITARY LEAVE (code): ${military.terms} consecutive leave terms${terms.length ? `: ${terms.join(', ')}` : ''}${military.assumed ? '. Length ASSUMED (not stated): label as assumption' : ''}. No courses in them.`.slice(0, 160),
+    )
+  }
   if (!hasAudit) notes.unshift('No degree audit was provided: remaining requirements are UNKNOWN. Use only the program knowledge and mark requirement claims as estimate/confirm.')
   if (profile.sources.transcript !== true && profile.attempts.length === 0) notes.unshift('No transcript data: completed courses are unknown.')
 

@@ -40,3 +40,11 @@ test('a prescriptive repair request reaches the model inside the revise prompt',
   const m = buildReviseMessages({ goal: req.goal, lang: req.lang, context: req.context, current: report.strategies.map(toCompact).slice(0, 1), request: rr.request, mode: 'repair', issues: rr.issues })
   expect(m.user).toMatch(/ACTION append exactly these terms after Spring 2027/)
 })
+
+test('the system prompt covers military length, trust rules, citations and Korean prose', () => {
+  expect(SYSTEM_PROMPT).toMatch(/Military service: if the goal gives no length, plan 3 consecutive leave terms/)
+  expect(SYSTEM_PROMPT).toMatch(/Never claim a prerequisite is unmet for a course listed under COMPLETED or IN PROGRESS/)
+  expect(SYSTEM_PROMPT).toMatch(/"ruleId"/)
+  expect(SYSTEM_PROMPT).toMatch(/strategy "name".*Korean/)
+  expect(REVISE_SYSTEM_PROMPT).toMatch(/strategy "name".*Korean/)
+})

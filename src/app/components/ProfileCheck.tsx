@@ -4,6 +4,8 @@ import { computeStanding, GRADUATION_CREDITS } from '../../lib/engine'
 import { compareTerms, normalizeTerm } from '../../lib/terms'
 import { normalizeCode } from '../../lib/textUtil'
 import type { AcademicProfile, CourseAttempt, RequirementBlock } from '../../lib/types'
+import type { TFn } from '../i18n'
+import { creditRingLabel } from '../ring'
 import { useStore } from '../store'
 import { TopBar } from './Chrome'
 import { IconCheck, IconPlus, IconWarn } from './Glyphs'
@@ -28,8 +30,9 @@ function Ring({ value, total, label }: { value: number; total: number; label: st
   )
 }
 
-export function RingFor({ profile, label }: { profile: AcademicProfile; label: string }) {
+export function RingFor({ profile, t }: { profile: AcademicProfile; t: TFn }) {
   const st = useMemo(() => computeStanding(profile.attempts), [profile.attempts])
+  const label = useMemo(() => creditRingLabel(profile, t), [profile, t])
   return <Ring value={st.earnedCredits} total={GRADUATION_CREDITS} label={label} />
 }
 
@@ -173,7 +176,7 @@ export function ProfileCheck() {
 
         <section className="sum" aria-label={t('prof.credits')}>
           <div className="ring-wrap">
-            <RingFor profile={p} label={`${GRADUATION_CREDITS} / ${standing.earnedCredits}`} />
+            <RingFor profile={p} t={t} />
             <span className="cap">{t('prof.credits')}</span>
           </div>
           <dl className="stats">

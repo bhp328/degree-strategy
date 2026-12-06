@@ -16,7 +16,22 @@ export interface GoalConstraints {
   lastN?: { n: number; campus: RuleCampus }
   /** Credits per regular term the student prefers (only when stated). */
   perTermCredits?: number
+  /**
+   * Military service leave. `terms` is the number of consecutive regular terms without classes.
+   * `assumed` = the student gave no duration, so code assumed the typical length (labelled as an assumption).
+   * `start` = the first leave term when the goal states it.
+   */
+  military?: MilitaryLeave
 }
+
+export interface MilitaryLeave {
+  terms: number
+  assumed: boolean
+  start?: string
+}
+
+/** Typical Korean army service (about 18 months) = three consecutive 6-month semesters. */
+export const DEFAULT_MILITARY_TERMS = 3
 
 export const emptyConstraints = (): GoalConstraints => ({ leaveTerms: [], fairfaxTerms: [] })
 
@@ -31,6 +46,8 @@ const FAIRFAX = /fairfax|페어팩스|페어펙스|훼어팩스/i
 const SONGDO = /songdo|송도|korea campus|한국\s*캠퍼스/i
 const LEAVE_WORDS = /휴학|쉬|쉴|쉬고|인턴|군\s*(?:대|복무|휴학)|입대|군휴학|leave of absence|\bleave\b|intern|military|\bbreak\b|gap (?:term|semester)|take (?:a )?(?:term|semester) off|time off/i
 const RETURN_WORDS = /복학|return|resume|re-?enrol/i
+const MILITARY_WORDS = /입대|군대|군\s*복무|군복무|군\s*휴학|군휴학|병역|입영|military|conscription|army\b/i
+const AFTER_TERM = /^\s*(?:후|이후|뒤|끝나고|마치고|마친\s*(?:후|뒤)|종료\s*후|다음|after|following)/i
 
 const SEASON_KO: Record<string, 'Spring' | 'Summer' | 'Fall'> = { 봄: 'Spring', 여름: 'Summer', 가을: 'Fall' }
 
@@ -40,8 +57,8 @@ interface Found {
   end: number
 }
 
-/** Every term mentioned in a sentence ("Fall 2027", "2027년 가을", "가을 학기 2027", "2027 2학기"). */
-function termsIn(s: string): Found[] {
+/** Every term mentioned in a sentence ("Fall 2027", "2027년 가을", "가을 학기 2027", "2027 2학기", "내년 1학기" with `baseYear`). */
+function termsIn(s: string, baseYear?: number): Found[] {
   const out: Found[] = []
   const add = (term: string | null, m: RegExpExecArray): void => {
     if (term) out.push({ term, start: m.index, end: m.index + m[0].length })
@@ -51,6 +68,14 @@ function termsIn(s: string): Found[] {
   for (const m of s.matchAll(/(\d{4})\s*년?\s*(봄|여름|가을)/g)) add(`${SEASON_KO[m[2] ?? ''] ?? 'Fall'} ${m[1]}`, m as RegExpExecArray)
   for (const m of s.matchAll(/(봄|여름|가을)\s*(?:학기)?\s*(\d{4})/g)) add(`${SEASON_KO[m[1] ?? ''] ?? 'Fall'} ${m[2]}`, m as RegExpExecArray)
   for (const m of s.matchAll(/(\d{4})\s*년?\s*([12])\s*학기/g)) add(`${m[2] === '1' ? 'Spring' : 'Fall'} ${m[1]}`, m as RegExpExecArray)
+  if (baseYear) {
+    // relative years: "내년 1학기", "올해 가을", "next spring"
+    for (const m of s.matchAll(/(내후년|내년|올해|금년|이번\s*해)\s*(?:에|의)?\s*(?:([12])\s*학기|(봄|여름|가을))/g)) {
+      const year = baseYear + (m[1] === '내후년' ? 2 : m[1] === '내년' ? 1 : 0)
+      add(m[2] ? `${m[2] === '1' ? 'Spring' : 'Fall'} ${year}` : `${SEASON_KO[m[3] ?? ''] ?? 'Fall'} ${year}`, m as RegExpExecArray)
+    }
+    for (const m of s.matchAll(/\b(next|this)\s+year(?:'s)?\s+(spring|summer|fall|autumn)\b/gi)) add(normalizeTerm(`${m[2]} ${baseYear + (m[1]?.toLowerCase() === 'next' ? 1 : 0)}`) || null, m as RegExpExecArray)
+  }
   return out.sort((a, b) => a.start - b.start).filter((f, i, all) => i === 0 || f.start >= (all[i - 1]?.end ?? 0))
 }
 
@@ -68,11 +93,49 @@ function regularRange(a: string, b: string): string[] {
   return out
 }
 
+/** Regular terms starting at `start`, `n` of them, skipping summers. */
+export function regularTermsFrom(start: string, n: number): string[] {
+  const t0 = parseTerm(start)
+  if (!t0) return []
+  const out: string[] = []
+  let cur: Term = t0.season === 'Summer' ? nextTerm(t0) : t0
+  for (let i = 0; i < 40 && out.length < n; i++) {
+    if (cur.season !== 'Summer') out.push(formatTerm(cur))
+    cur = nextTerm(cur)
+  }
+  return out
+}
+
+/** Stated service length in semesters ("18개월", "1년 반", "세 학기 동안", "for 21 months"), or null when none is stated. */
+export function militaryTermsFrom(sent: string): number | null {
+  const clampN = (n: number): number => Math.max(1, Math.min(6, n))
+  const months = (n: number): number => clampN(Math.ceil(n / 6 - 1e-9))
+  const mo = /(\d{1,2})\s*개월(?!\s*(?:후|뒤|이후|전))/.exec(sent)
+  if (mo) return months(Number(mo[1]))
+  const half = /(?<![\d.])(\d)\s*년\s*반/.exec(sent)
+  if (half) return months((Number(half[1]) + 0.5) * 12)
+  const yr = /(?<![\d.])(\d(?:\.\d)?)\s*년\s*(?=간|동안|정도|쯤|가량|짜리|복무|휴학)/.exec(sent)
+  if (yr) return months(Number(yr[1]) * 12)
+  const sem = /(한|두|세|네|\d)\s*학기\s*(?:간|동안|정도|쯤|가량)/.exec(sent)
+  if (sem) {
+    const n = toNum(sem[1] ?? '')
+    if (n) return clampN(n)
+  }
+  const en = /(?:for|about|around|~|of)?\s*(\d+(?:\.\d)?)[ -]?(months?|years?|semesters?|terms?)\b(?!\s*(?:later|from now|after|before))/i.exec(sent)
+  if (en) {
+    const v = Number(en[1])
+    const u = (en[2] ?? '').toLowerCase()
+    return u.startsWith('month') ? months(v) : u.startsWith('year') ? months(v * 12) : clampN(Math.ceil(v))
+  }
+  return null
+}
+
 const sentences = (goal: string): string[] => goal.split(/[.!?。\n;]+/).map((s) => s.trim()).filter(Boolean)
 
 /** Minimal, conservative parse of the goal text. Unknown phrasing yields no constraint, never a guess. */
-export function parseGoalConstraints(goal: string): GoalConstraints {
+export function parseGoalConstraints(goal: string, opts: { asOf?: string } = {}): GoalConstraints {
   const c = emptyConstraints()
+  const baseYear = opts.asOf && /^\d{4}/.test(opts.asOf) ? Number(opts.asOf.slice(0, 4)) : undefined
   for (const sent of sentences(goal)) {
     // "last two semesters at Fairfax" / "마지막 두 학기는 Fairfax"
     const lastRe = /(?:마지막|막학기|last|final)\s*(\d+|한|두|세|네|one|two|three|four|a)?\s*(?:개\s*)?(?:학기|semesters?|terms?)/i.exec(sent)
@@ -94,8 +157,24 @@ export function parseGoalConstraints(goal: string): GoalConstraints {
         usedLast = true
       }
     }
-    const found = termsIn(sent)
-    if (LEAVE_WORDS.test(sent) && found.length > 0) {
+    const found = termsIn(sent, baseYear)
+    if (MILITARY_WORDS.test(sent) && !c.military) {
+      const stated = militaryTermsFrom(sent)
+      const range = found.length >= 2 && /부터|까지|from|through|until|~|–/i.test(sent.slice(found[0]!.end, found[1]!.start))
+      if (range) {
+        const terms = regularRange(found[0]!.term, found[1]!.term)
+        for (const t of terms) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
+        c.military = { terms: terms.length, assumed: false, start: terms[0] }
+      } else {
+        const n = stated ?? DEFAULT_MILITARY_TERMS
+        const first = found[0]
+        // "내년 1학기 후 입대" = the leave starts the term AFTER the one named
+        const named = first ? parseTerm(first.term) : null
+        const start = first && named ? (AFTER_TERM.test(sent.slice(first.end)) ? regularTermsFrom(formatTerm(nextTerm(named)), 1)[0] : regularTermsFrom(first.term, 1)[0]) : undefined
+        c.military = { terms: n, assumed: stated === null, ...(start ? { start } : {}) }
+        if (start) for (const t of regularTermsFrom(start, n)) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
+      }
+    } else if (LEAVE_WORDS.test(sent) && found.length > 0) {
       const returnAt = RETURN_WORDS.exec(sent)?.index ?? Infinity
       const kept = found.filter((f) => !RETURN_WORDS.test(sent.slice(f.end, f.end + 8)) && f.start < returnAt)
       const terms = kept.length === 2 && /부터|까지|from|through|until|\bto\b|~|–|-/i.test(sent.slice(kept[0]!.end, kept[1]!.start)) ? regularRange(kept[0]!.term, kept[1]!.term) : kept.map((f) => f.term)
@@ -107,6 +186,7 @@ export function parseGoalConstraints(goal: string): GoalConstraints {
     const perN = per ? Number(per[1]) : 0
     if (perN >= 6 && perN <= 18) c.perTermCredits = perN
   }
+  c.leaveTerms.sort(compareTerms)
   return c
 }
 
@@ -132,11 +212,19 @@ export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<
   const uniq = (a: string[], b: string[] | undefined) => [...new Set([...a, ...(b ?? [])])]
   const lastN = fromGoal.lastN ?? m.lastN
   const perTermCredits = fromGoal.perTermCredits ?? m.perTermCredits
+  let leaveTerms = uniq(fromGoal.leaveTerms, m.leaveTerms).sort(compareTerms)
+  let military = fromGoal.military ?? m.military
+  // the goal named military service but no start term: the first leave term the model understood is the start
+  if (military && !military.start && leaveTerms[0]) {
+    military = { ...military, start: leaveTerms[0] }
+    leaveTerms = uniq(leaveTerms, regularTermsFrom(leaveTerms[0], military.terms)).sort(compareTerms)
+  }
   return {
-    leaveTerms: uniq(fromGoal.leaveTerms, m.leaveTerms).sort(compareTerms),
+    leaveTerms,
     fairfaxTerms: uniq(fromGoal.fairfaxTerms, m.fairfaxTerms).sort(compareTerms),
     ...(lastN ? { lastN } : {}),
     ...(perTermCredits ? { perTermCredits } : {}),
+    ...(military ? { military } : {}),
   }
 }
 
@@ -145,7 +233,7 @@ export const hasConstraints = (c: GoalConstraints): boolean => c.leaveTerms.leng
 /** Plain-language summary, used inside repair prompts. */
 export function describeConstraints(c: GoalConstraints): string {
   const parts: string[] = []
-  if (c.leaveTerms.length) parts.push(`leave (no classes, kind "leave", campus "None"): ${c.leaveTerms.join(', ')}`)
+  if (c.leaveTerms.length) parts.push(`leave (no classes, kind "leave", campus "None"): ${c.leaveTerms.join(', ')}${c.military?.assumed ? ' (military service length assumed)' : ''}`)
   if (c.fairfaxTerms.length) parts.push(`Fairfax terms: ${c.fairfaxTerms.join(', ')}`)
   if (c.lastN) parts.push(`last ${c.lastN.n} regular study term(s) before graduation on ${c.lastN.campus}`)
   if (c.perTermCredits) parts.push(`about ${c.perTermCredits} credits per regular term`)

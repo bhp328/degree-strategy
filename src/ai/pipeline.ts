@@ -7,6 +7,9 @@ import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact,
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
 import { buildRepairRequest, strategyScore } from './repair.ts'
 import { compareTerms } from '../lib/terms.ts'
+import { addLastTermNotes, addMilitaryAssumption } from './annotate.ts'
+import { foreignParts, isForeignText, koreanFallback, wantsKorean } from './language.ts'
+import { verifyAiText, type DroppedItem } from './verify.ts'
 
 /**
  * End-to-end flow shared by the browser and scripts/eval-ai.mts:
@@ -59,7 +62,24 @@ export interface AnalysisState {
   /** Number of repair calls made (0 when the first answer was clean). */
   repairRounds: number
   repairMeta?: ProviderMeta
+  /** What code changed in the AI's wording: dropped claims, lowered bases, language fallback. */
+  verification: Verification
 }
+
+export interface Verification {
+  /** AI claims removed because the student's own data contradicts them (or they are about courses outside the plan). */
+  dropped: DroppedItem[]
+  /** Claims whose basis was lowered (an "official" claim without a citation, an unverifiable prerequisite claim). */
+  downgraded: number
+  /** Strategy ids relabelled by code because the model kept answering in English to a Korean goal. */
+  languageFallback: string[]
+  /** True when one translation call fixed English strategy text. */
+  translated: boolean
+  /** AI findings that are still not in the student's language (not translated). */
+  foreignFindings: number
+}
+
+export const emptyVerification = (): Verification => ({ dropped: [], downgraded: 0, languageFallback: [], translated: false, foreignFindings: 0 })
 
 export type AnalysisResult =
   | { ok: true; state: AnalysisState }
@@ -110,6 +130,8 @@ export interface RepairOutcome {
   rounds: number
   accepted: boolean
   meta?: ProviderMeta
+  /** The provider throttled a repair call, so no further model call should be made. */
+  throttled?: boolean
   recommendation?: StrategyResponse['recommendation']
   nextActions?: string[]
   advisorQuestions?: string[]
@@ -130,6 +152,7 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
   let nextActions: string[] | undefined
   let advisorQuestions: string[] | undefined
   let stalls = 0
+  let throttled = false
   for (let round = 1; round <= inp.maxRounds && validation.severe.length > 0; round++) {
     if (round > 1 && inp.now() - inp.startedAt > inp.budgetMs) break
     const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus })
@@ -149,7 +172,10 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
       turnstileToken: inp.turnstileToken,
     })
     if (!fix.ok) {
-      if (STOP_ERRORS.test(fix.error) || STOP_ERRORS.test(fix.message)) break
+      if (STOP_ERRORS.test(fix.error) || STOP_ERRORS.test(fix.message)) {
+        throttled = true
+        break
+      }
       if (++stalls >= 2) break
       continue
     }
@@ -179,7 +205,7 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
       if (fix.data.advisorQuestions.length) advisorQuestions = fix.data.advisorQuestions
     } else if (++stalls >= 2) break
   }
-  return { validation, rounds, accepted, meta, recommendation: rec, nextActions, advisorQuestions }
+  return { validation, rounds, accepted, meta, throttled, recommendation: rec, nextActions, advisorQuestions }
 }
 
 const FORCED_NOTE = {
@@ -204,6 +230,64 @@ export function forceCampusRules(report: ValidationReport, constraints: GoalCons
   })
 }
 
+
+interface LanguagePassInput {
+  validation: ValidationReport
+  goal: string
+  lang: string | undefined
+  context: ContextPayload
+  transport: Transport
+  /** Allow one translation call (false after a provider throttle or in a revision). */
+  mayCall: boolean
+  turnstileToken?: string
+  onCall?: (kind: 'analyze' | 'repair') => void
+}
+
+/**
+ * Korean goal but English strategy text: one translation call (text fields only, plans are never touched),
+ * then a deterministic Korean relabel for anything that is still English.
+ */
+export async function languagePass(inp: LanguagePassInput): Promise<{ strategies: Strategy[]; fallbackIds: string[]; translated: boolean }> {
+  let strategies = inp.validation.strategies.map((v) => v.strategy)
+  const bad = () => strategies.filter((s) => foreignParts(s).length > 0)
+  let translated = false
+  if (bad().length > 0 && inp.mayCall) {
+    const targets = bad()
+    const byId = new Map(inp.validation.strategies.map((v) => [v.strategy.id, v]))
+    inp.onCall?.('repair')
+    const fix = await inp.transport.revise({
+      goal: inp.goal,
+      lang: inp.lang,
+      context: inp.context,
+      current: targets.map((s) => toCompact(byId.get(s.id)!)),
+      request: `Rewrite ONLY the text of ${targets.map((s) => s.id).join(', ')} in Korean. Keep ids, semesters and courses exactly as they are.`,
+      mode: 'repair',
+      issues: targets.map((s) => `[${s.id}] ACTION write name, thesis, every pros/cons/risks text in Korean (course codes and term names stay as they are). Do not change semesters or courses.`),
+      turnstileToken: inp.turnstileToken,
+    })
+    if (fix.ok) {
+      const next = new Map(fix.data.strategies.map((s) => [s.id, s]))
+      strategies = strategies.map((old) => {
+        const n = next.get(old.id)
+        if (!n) return old
+        // only the prose is taken over; the plan stays the code-validated one
+        const cand = { ...old, name: n.name || old.name, thesis: n.thesis || old.thesis, pros: n.pros, cons: n.cons, risks: n.risks }
+        const better = foreignParts(cand).length < foreignParts(old).length
+        if (better) translated = true
+        return better ? cand : old
+      })
+    }
+  }
+  const fallbackIds: string[] = []
+  strategies = strategies.map((s) => {
+    if (foreignParts(s).length === 0) return s
+    fallbackIds.push(s.id)
+    const v = inp.validation.strategies.find((x) => x.strategy.id === s.id)
+    return koreanFallback(s, v?.computed.graduationTerm ?? null)
+  })
+  return { strategies, fallbackIds, translated }
+}
+
 function bestId(report: ValidationReport): string | undefined {
   const hasErr = (v: ValidatedStrategy) => Number(v.issues.some((i) => i.severity === 'error'))
   return [...report.strategies].sort((a, b) => hasErr(a) - hasErr(b) || strategyScore(a) - strategyScore(b))[0]?.strategy.id
@@ -219,18 +303,21 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   const first = await transport.analyze(req)
   if (!first.ok) return { ok: false, error: first.error, message: first.message, findings }
 
-  const constraints = mergeConstraints(parseGoalConstraints(req.goal), cleanModelConstraints(first.data.constraints))
+  const ko = wantsKorean(req.goal, req.lang)
+  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf }), cleanModelConstraints(first.data.constraints))
   const validateCtx: ValidateContext = {
     programId: req.context.student.programId,
     earliestTerm: req.context.standing.nextTerm,
     constraints,
     studentCampus: studentCampusOf(profile),
+    lang: ko ? 'ko' : 'en',
   }
   let validation = validateStrategies(profile, first.data.strategies, validateCtx)
   let response = applyValidation(first.data, validation)
   let repairRounds = 0
   let repairMeta: ProviderMeta | undefined
   let repaired = false
+  let throttled = false
 
   if (validation.severe.length > 0 && opts.repair !== false) {
     const out = await repairLoop({
@@ -241,6 +328,7 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
     repairRounds = out.rounds
     repairMeta = out.meta
     repaired = out.accepted
+    throttled = out.throttled === true
     response = {
       ...applyValidation(first.data, validation),
       recommendation: out.recommendation ?? first.data.recommendation,
@@ -255,10 +343,39 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
     validation = validateStrategies(profile, forced, validateCtx)
     response = applyValidation(response, validation)
   }
+  const verification = emptyVerification()
+  // Korean goal, English text: translate once (or relabel by code)
+  if (ko) {
+    const lp = await languagePass({ validation, goal: req.goal, lang: req.lang, context: req.context, transport, mayCall: !throttled && opts.repair !== false, turnstileToken: opts.turnstileToken, onCall: opts.onCall })
+    verification.languageFallback = lp.fallbackIds
+    verification.translated = lp.translated
+    if (lp.translated || lp.fallbackIds.length > 0) {
+      validation = validateStrategies(profile, lp.strategies, validateCtx)
+      response = applyValidation(response, validation)
+    }
+    verification.foreignFindings = response.findings.filter((f) => isForeignText(`${f.title} ${f.detail}`)).length
+  }
+  // the AI's wording is checked against the student's own data
+  const ver = verifyAiText({
+    profile,
+    findings: response.findings,
+    strategies: validation.strategies.map((v) => v.strategy),
+    policyIds: req.context.policyIds,
+    programId: req.context.student.programId,
+    prereqs: validateCtx.prereqs ?? prereqMapFor(req.context.student.programId).map,
+    probeTerm: req.context.standing.nextTerm,
+  })
+  verification.dropped = ver.dropped
+  verification.downgraded = ver.downgraded
+  const lang2 = ko ? 'ko' : 'en'
+  const noted = addMilitaryAssumption(constraints, lang2, { findings: ver.findings, advisorQuestions: response.advisorQuestions, strategies: ver.strategies })
+  const reval = validateStrategies(profile, noted.strategies, validateCtx)
+  validation = validateStrategies(profile, addLastTermNotes(reval.strategies, lang2), validateCtx)
+  response = { ...applyValidation(response, validation), findings: noted.findings, advisorQuestions: noted.advisorQuestions }
   if (!validation.strategies.some((v) => v.strategy.id === response.recommendation.strategyId)) {
     response = { ...response, recommendation: { strategyId: bestId(validation) ?? response.recommendation.strategyId, why: '' } }
   }
-  return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: first.meta, repaired, repairRounds, repairMeta } }
+  return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: first.meta, repaired, repairRounds, repairMeta, verification } }
 }
 
 export type RevisionResult =
@@ -281,7 +398,8 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   const startedAt = now()
   const merged: Strategy[] = mergeRevision(prev.response.strategies, res.data)
   // a user edit does not have to restore the number of strategies
-  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints: prev.constraints, studentCampus: studentCampusOf(profile), minStrategies: 1 }
+  const ko = wantsKorean(prev.goal, prev.lang)
+  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints: prev.constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
   let validation = validateStrategies(profile, merged, validateCtx)
   let meta = res.meta
   let repaired = false
@@ -298,6 +416,27 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
       if (out.recommendation) data = { ...data, recommendation: out.recommendation }
     }
   }
+  // same trust and language checks as the first answer (no extra model call)
+  const verification: Verification = { ...(prev.verification ?? emptyVerification()) }
+  if (ko) {
+    const lp = await languagePass({ validation, goal: prev.goal, lang: prev.lang, context: prev.context, transport, mayCall: false })
+    if (lp.fallbackIds.length > 0) {
+      validation = validateStrategies(profile, lp.strategies, validateCtx)
+      verification.languageFallback = [...new Set([...verification.languageFallback, ...lp.fallbackIds])]
+    }
+  }
+  const ver = verifyAiText({
+    profile,
+    findings: [],
+    strategies: validation.strategies.map((v) => v.strategy),
+    policyIds: prev.context.policyIds,
+    programId: prev.context.student.programId,
+    prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map,
+    probeTerm: prev.context.standing.nextTerm,
+  })
+  verification.dropped = [...verification.dropped, ...ver.dropped]
+  verification.downgraded += ver.downgraded
+  validation = validateStrategies(profile, addLastTermNotes(validateStrategies(profile, ver.strategies, validateCtx).strategies, ko ? 'ko' : 'en'), validateCtx)
   const response: StrategyResponse = {
     ...prev.response,
     understanding: data.understanding,
@@ -312,6 +451,6 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
     changes: data.changes,
     diffs,
     understanding: data.understanding,
-    state: { ...prev, response, validation, meta, repaired: prev.repaired || repaired },
+    state: { ...prev, response, validation, meta, repaired: prev.repaired || repaired, verification },
   }
 }

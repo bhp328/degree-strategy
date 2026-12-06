@@ -84,6 +84,7 @@ for (const [n, c] of cases.entries()) {
     continue
   }
   const strategies = res.state.response.strategies
+  const korean = /[가-힯]/.test(c.goal)
   const per = strategies.map((s) => {
     const plan = s.semesters.map((m) => ({ term: normalizeTerm(m.term) || m.term, kind: m.kind, courses: m.kind === 'leave' ? [] : m.courses.map((x) => ({ code: x.code.trim().toUpperCase(), credits: x.credits })) }))
     const v = validatePlan(profile, plan, { prereqs })
@@ -95,6 +96,8 @@ for (const [n, c] of cases.entries()) {
       return !m || !(m.kind === 'leave' || m.kind === 'intern') || m.courses.length > 0
     }).length
     const all = s.semesters.flatMap((m) => m.courses.map((x) => x.code.trim().toUpperCase()))
+    const ordered = s.semesters.filter((m) => m.kind !== 'leave' && m.kind !== 'intern' && m.courses.length > 0).sort((a, b) => compareTerms(a.term, b.term))
+    const lastBig = ordered.slice(-2).filter((m) => m.courses.length > 6).length
     const placeholders = all.filter((x) => /^FREE \d{3}$/.test(x) || /자유|상급|선택|elective/i.test(x)).length
     return {
       id: s.id,
@@ -110,8 +113,22 @@ for (const [n, c] of cases.entries()) {
       placeholders,
       courses: all.length,
       terms: s.semesters.length,
+      lastBig,
+      koName: korean && !/[가-힯]/.test(s.name) ? 1 : 0,
+      koProse: korean ? [...s.pros, ...s.cons, ...s.risks].filter((x) => !/[가-힯]/.test(x.text)).length : 0,
     }
   })
+  // independent trust metrics on the AI wording the app would show
+  const held = new Set(profile.attempts.filter((a) => a.status !== 'completed' || (a.grade !== null && !/^(F|W|IN|NC)/.test(a.grade))).map((a) => a.code))
+  const texts = [
+    ...res.state.response.findings.map((f) => ({ text: `${f.title} ${f.detail}`, basis: f.basis as string, ruleId: (f as { ruleId?: string }).ruleId })),
+    ...strategies.flatMap((s) => [...s.cons, ...s.risks].map((x) => ({ text: x.text, basis: x.basis as string, ruleId: (x as { ruleId?: string }).ruleId }))),
+  ]
+  const codesOf = (t: string) => [...t.matchAll(/\b([A-Z]{2,5}) ?(\d{3}[A-Z]?)\b/g)].map((m) => `${m[1]} ${m[2]}`)
+  const falsePrereq = texts.filter((x) => /선행|prereq/i.test(x.text) && /미이수|미충족|부족|이수하지|못했|not (?:yet )?(?:been )?(?:met|completed|taken|satisfied)|missing|unmet/i.test(x.text) && codesOf(x.text).length > 0 && codesOf(x.text).every((c) => held.has(c))).length
+  const officialNoCite = texts.filter((x) => x.basis === 'official' && !x.ruleId && !/[a-z]+-[a-z-]+/.test(x.text)).length
+  const koFindings = korean ? res.state.response.findings.filter((f) => !/[가-힯]/.test(`${f.title}${f.detail}`)).length : 0
+  const assumedMilitary = /군|입대|military/i.test(c.goal) ? res.state.response.findings.some((f) => f.basis === 'assumption' && /군|military/i.test(f.title)) : null
   const row = {
     id: c.id,
     ok: true,
@@ -123,11 +140,18 @@ for (const [n, c] of cases.entries()) {
     repairRounds: (res.state as { repairRounds?: number }).repairRounds ?? (res.state.repaired ? 1 : 0),
     strategies: strategies.length,
     pipelineSevere: res.state.validation.severe.length,
+    severe: res.state.validation.severe,
     per,
+    falsePrereq,
+    officialNoCite,
+    koFindings,
+    assumedMilitary,
+    verification: (res.state as { verification?: unknown }).verification ?? null,
   }
   rows.push(row)
-  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq}`).join(' | ')
-  console.log(`${c.id.padEnd(22)} strat ${strategies.length} sev ${row.pipelineSevere} calls ${log.calls} (429 x${log.throttled}) ${(latencyMs / 1000).toFixed(0)}s ${row.providers} ${row.repaired ? `repaired(${row.repairRounds})` : 'no-repair'}\n   ${fmt}`)
+  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq} lastBig${p.lastBig} koName${p.koName} koProse${p.koProse}`).join(' | ')
+  const trust = `falsePrereq ${falsePrereq} officialNoCite ${officialNoCite} koFindings ${koFindings} militaryAssumptionShown ${assumedMilitary}`
+  console.log(`${c.id.padEnd(22)} strat ${strategies.length} sev ${row.pipelineSevere} calls ${log.calls} (429 x${log.throttled}) ${(latencyMs / 1000).toFixed(0)}s ${row.providers} ${row.repaired ? `repaired(${row.repairRounds})` : 'no-repair'}\n   ${fmt}\n   ${trust}`)
   if (flag('plans')) for (const p of per) console.log(`   plan ${p.id}: ${p.plan}`)
 }
 mkdirSync(new URL('../eval/out/', import.meta.url), { recursive: true })

@@ -43,3 +43,49 @@ test('model-echoed constraints are cleaned and merged with the goal parse', () =
   expect(cleanModelConstraints('x')).toEqual({})
   expect(cleanModelConstraints({ lastNTermsCampus: { n: 99, campus: 'Mars' } }).lastN).toBeUndefined()
 })
+
+test('military service without a length assumes three consecutive leave terms from the stated start', () => {
+  const c = parseGoalConstraints('2027년 가을에 군대 가요. 졸업은 안 늦추고 싶어요.')
+  expect(c.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+  expect(c.military).toEqual({ terms: 3, assumed: true, start: 'Fall 2027' })
+  const en = parseGoalConstraints('I will join the military in Fall 2027.')
+  expect(en.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+  expect(en.military?.assumed).toBe(true)
+})
+
+test('"내년 1학기 후 군 입대" starts the leave in the term after the named one', () => {
+  const c = parseGoalConstraints('다음 학기 과목도 궁금하고 내년 1학기 후 군 입대 예정이에요. 마지막 두 학기는 Fairfax로 가고 싶어요.', { asOf: '2026-12-06' })
+  expect(c.military).toEqual({ terms: 3, assumed: true, start: 'Fall 2027' })
+  expect(c.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+  expect(c.lastN).toEqual({ n: 2, campus: 'Fairfax' })
+})
+
+test('a stated service length wins over the default', () => {
+  expect(parseGoalConstraints('2027년 가을에 입대하고 복무 기간은 18개월이에요').military).toEqual({ terms: 3, assumed: false, start: 'Fall 2027' })
+  expect(parseGoalConstraints('2027년 가을 입대, 21개월 복무').leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028', 'Spring 2029'])
+  expect(parseGoalConstraints('2027년 가을에 입대해서 1년 반 동안 군 복무해요').military?.terms).toBe(3)
+  expect(parseGoalConstraints('2027년 가을에 입대, 두 학기 동안 휴학').leaveTerms).toEqual(['Fall 2027', 'Spring 2028'])
+  expect(parseGoalConstraints('Military service in Fall 2027 for 12 months').leaveTerms).toEqual(['Fall 2027', 'Spring 2028'])
+  // an explicit range is the duration
+  const range = parseGoalConstraints('군휴학 2027년 가을부터 2028년 봄까지')
+  expect(range.leaveTerms).toEqual(['Fall 2027', 'Spring 2028'])
+  expect(range.military?.assumed).toBe(false)
+})
+
+test('"1년 후 입대" is a start date, not a duration', () => {
+  expect(parseGoalConstraints('1년 후 입대할 거예요').military).toEqual({ terms: 3, assumed: true })
+})
+
+test('military without any term borrows the start from the leave term the model understood', () => {
+  const g = parseGoalConstraints('군대 가기 전에 졸업 요건을 정리하고 싶어요')
+  expect(g.leaveTerms).toEqual([])
+  const merged = mergeConstraints(g, { leaveTerms: ['Fall 2027'] })
+  expect(merged.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+  expect(merged.military).toEqual({ terms: 3, assumed: true, start: 'Fall 2027' })
+})
+
+test('non-military leave is unchanged', () => {
+  const c = parseGoalConstraints('2027년 가을 학기는 휴학하고 싶어요.')
+  expect(c.leaveTerms).toEqual(['Fall 2027'])
+  expect(c.military).toBeUndefined()
+})

@@ -192,6 +192,8 @@ export function buildRepairRequest(
     }
     for (const [c, terms] of byCampus) lines.push(`[${id}] ACTION set campus "${c}" on: ${terms.join(', ')}.`)
 
+    if (v.issues.some((i) => i.kind === 'language_mismatch')) lines.push(`[${id}] ACTION also write name, thesis, pros, cons and risks in Korean (course codes and term names stay as they are).`)
+
     // everything else is passed through in the engine's own words
     for (const i of v.issues) {
       if (i.severity !== 'error' || covered.has(i)) continue
