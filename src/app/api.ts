@@ -5,6 +5,7 @@ export type ApiErrorKind = 'quota' | 'unavailable' | 'network' | 'timeout' | 'in
 export class ApiError extends Error {
   kind: ApiErrorKind
   status?: number
+  retryAfterSeconds?: number
   constructor(kind: ApiErrorKind, message: string, status?: number) {
     super(message)
     this.name = 'ApiError'
@@ -28,7 +29,7 @@ function classify(status: number, code: string): ApiErrorKind {
   return 'unavailable'
 }
 
-async function post(path: string, body: unknown, signal?: AbortSignal): Promise<ApiData> {
+async function postOnce(path: string, body: unknown, signal?: AbortSignal): Promise<ApiData> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(new DOMException('timeout', 'TimeoutError')), TIMEOUT_MS)
   const onAbort = (): void => ctl.abort(signal?.reason)
@@ -59,7 +60,10 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
     const j = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>
     if (!res.ok || j.ok === false) {
       const code = typeof j.error === 'string' ? j.error : typeof j.message === 'string' ? j.message : ''
-      throw new ApiError(classify(res.status, code), code || `HTTP ${res.status}`, res.status)
+      const error = new ApiError(classify(res.status, code), code || `HTTP ${res.status}`, res.status)
+      const retry = Number(res.headers.get('retry-after'))
+      if (Number.isFinite(retry) && retry > 0) error.retryAfterSeconds = retry
+      throw error
     }
     const meta = (j.meta && typeof j.meta === 'object' ? j.meta : {}) as Record<string, unknown>
     return {
@@ -70,6 +74,29 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)
+  }
+}
+
+/** Retry one provider throttle only, honoring its reset time and the user's cancellation. */
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<ApiData> {
+  try {
+    return await postOnce(path, body, signal)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.message !== 'provider_rate_limit' || !error.retryAfterSeconds || error.retryAfterSeconds > 60) throw error
+    await new Promise<void>((resolve, reject) => {
+      const cancel = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', cancel)
+        reject(new ApiError('aborted', 'aborted'))
+      }
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', cancel)
+        resolve()
+      }, Math.ceil(error.retryAfterSeconds! * 1000) + 250)
+      if (signal?.aborted) cancel()
+      else signal?.addEventListener('abort', cancel, { once: true })
+    })
+    return postOnce(path, body, signal)
   }
 }
 

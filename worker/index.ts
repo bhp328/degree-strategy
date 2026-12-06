@@ -99,7 +99,7 @@ async function runModel<T>(env: Env, deps: Deps, req: LlmRequest, accept: Accept
   const result = await run(env, req, accept, { fetchFn: deps.fetchFn, now: deps.now })
   if (!result.ok) {
     if (result.failed.length && result.failed.every((attempt) => attempt.reason === 'http_429')) {
-      return fail(429, 'provider_rate_limit', 'The AI provider is throttling requests. Wait a minute and try again.', { failed: result.failed })
+      return Response.json({ ok: false, error: 'provider_rate_limit', message: 'The AI provider is throttling requests.', failed: result.failed }, { status: 429, headers: { ...HEADERS, 'retry-after': String(Math.max(1, ...result.failed.map((attempt) => attempt.retryAfterSeconds ?? 60))) } })
     }
     return fail(503, 'ai_unavailable', 'All AI providers failed or are busy. Showing findings that do not need AI.', { failed: result.failed })
   }

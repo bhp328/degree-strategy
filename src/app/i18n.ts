@@ -90,7 +90,7 @@ const ko = {
   'goal.instantNone': '코드로 찾은 위험이 없어요.',
   'goal.cancel': '취소',
   'goal.phase.prepare': '이 브라우저에서 정보를 줄이는 중',
-  'goal.phase.wait': 'AI 응답을 기다리는 중',
+  'goal.phase.wait': 'AI 응답·요청 한도 회복을 기다리는 중',
   'goal.phase.check': '계획을 코드로 검증하는 중',
   'goal.wait': '보통 20~60초 걸려요 · {n}초',
   'goal.profile': '프로필 다시 보기',

@@ -35,6 +35,7 @@ export interface FailedAttempt {
   provider: string
   model: string
   reason: string
+  retryAfterSeconds?: number
 }
 
 export const DEFAULT_ORDER: ProviderId[] = ['gemini', 'workers-ai', 'groq']
@@ -48,6 +49,7 @@ export const CHAIN_DEADLINE_MS = 60_000
 class ProviderError extends Error {
   readonly reason: string
   readonly status: number | undefined
+  retryAfterSeconds?: number
   constructor(reason: string, status?: number) {
     super(reason)
     this.reason = reason
@@ -178,6 +180,12 @@ async function callGroq(env: Env, model: string, req: LlmRequest, fetchFn: typeo
     })
     lastStatus = res.status
     if (res.status === 400) continue
+    if (res.status === 429) {
+      const error = new ProviderError('http_429', 429)
+      const seconds = Number(res.headers.get('retry-after'))
+      if (Number.isFinite(seconds) && seconds > 0) error.retryAfterSeconds = Math.ceil(seconds)
+      throw error
+    }
     if (!res.ok) throw new ProviderError(`http_${res.status}`, res.status)
     const j = (await res.json()) as OpenAiResponse
     const choice = j.choices?.[0]
@@ -276,7 +284,7 @@ export async function callChain<T>(env: Env, req: LlmRequest, accept: Accept<T>,
       failed.push({ provider: slot.provider, model: slot.model, reason: `invalid_output: ${parsed.error}`.slice(0, 120) })
     } catch (e) {
       const reason = e instanceof ProviderError ? e.reason : e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'network_error'
-      failed.push({ provider: slot.provider, model: slot.model, reason })
+      failed.push({ provider: slot.provider, model: slot.model, reason, ...(e instanceof ProviderError && e.retryAfterSeconds ? { retryAfterSeconds: e.retryAfterSeconds } : {}) })
     }
   }
   return { ok: false, failed, latencyMs: now() - started }
