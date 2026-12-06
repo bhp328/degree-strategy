@@ -121,3 +121,10 @@
 - 개인정보 담당 요청 반영: 저장 시 `stripPii`, `clearAll`에서 `clearConsent()`, 워크스페이스 오류 배너에 `ConsentPrompt`(분석·채팅 수정 모두 재시도).
 - 검증: tsc, vitest 242개, vite build. 실제 UI(합성 예시 학생, Gemini 동의 후): 분석 → 카드 A/B 차이 표시 → 'Fall 2027에 18학점 넣어줘' → 과목 변경 19건·남은 오류 0건·자동 보정 2회·휴학 유지.
 - 남은 일: 카드 두 전략이 여전히 부담 5/5로 비슷한 경우가 있음(모델 출력), 수정 후 FREE 과목 증가(AI가 실제 과목을 지우고 자리표시로 바꾸는 경우), 군 복무 stepper 화면 확인(마운트 전), 영어 UI 시각 확인 안 함.
+
+## 2026-12-06 종합 상태 (Claude, 브랜치 rebuild, HEAD 0dc897b, 미커밋: docs/MONETIZATION.md는 별도 세션 파일)
+- 실행: `Start Degree Strategy.command`(로컬 Worker 8787 + Vite) 또는 `.claude/launch.json`의 web/worker. 키는 `api.dev.vars`(git 제외). Gemini 무료 키는 동의 체크 후에만 호출됨.
+- AI: Groq gpt-oss-120b(무료, 비학습 기본), Gemini 3.5 flash-lite(무료 키=동의 필요), Workers AI 예비. 키·결제·배포는 사용자 승인 전 미실행.
+- 검증: tsc·vitest 242·vite build 통과. 브라우저: 합성 예시와 사용자 본인 PDF(동의 하에 로컬)로 업로드→프로필→목표→전략 비교→채팅 수정→모바일 확인. 독립 검수 1회 수행, 지적 사항 중 동의/Turnstile 프런트/채팅 수정 검증/전략 차별화/개인정보 고지/헤더 반영.
+- 남은 한계: 코드가 메운 '과목 미정' 학점이 많음(예시 63학점), 개설·시간표 근거 없음, 필수 요건 충족은 미검증(학점 기준만), 전공은 CDS만 실PDF 확인(8개 학위 식별·지식만), 두 전략이 비슷할 수 있음, 수정 시 실제 과목이 FREE 슬롯으로 바뀔 수 있음, Turnstile·Durable Object는 배포 후 확인 필요.
+- 공개 전: Cloudflare 계정·Turnstile 키, 개인정보처리방침, launch-checklist, 타 전공 Audit 검증, Gemini 유료/동의 모드 결정, 후원·1인 한도 점검.
