@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { parseGoalConstraints } from './constraints'
 import { parseStrategyResponse } from './schema'
 import { completePlan, freeCodes, sem, strat, syntheticProfile } from './testkit'
+import { buildRepairRequest, strategyScore } from './repair'
 import { validateStrategies } from './validate'
 
 const profile = syntheticProfile()
@@ -151,4 +152,37 @@ test('Korean goal: English strategy text is a warning, Korean text is not', () =
   expect(kinds({ ...eng, name: '빠른 졸업형', thesis: '일찍 졸업해요' }, { lang: 'ko' })).not.toContain('warning:language_mismatch')
   const claim = { ...eng, name: '안정형', thesis: '', cons: [{ text: 'Takes longer', basis: 'estimate' as const }] }
   expect(kinds(claim, { lang: 'ko' })).toContain('warning:language_mismatch')
+})
+
+/* ---------- summer limit, light last terms ---------- */
+
+test('a summer term above 12 credits is a severe issue with a concrete instruction', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Summer 2027', 'Songdo', 'summer', freeCodes(5, false)), sem('Fall 2027', 'Songdo', 'study', freeCodes(5, false))])
+  const r = validateStrategies(profile, [plan], { minStrategies: 1 })
+  expect(r.severe.join('\n')).toMatch(/\[A\] Summer 2027 is a summer term with 15 credits; Mason Korea summer allows at most 12.*Cut Summer 2027 to at most 12 credits/)
+  const ok = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Summer 2027', 'Songdo', 'summer', freeCodes(4, false))])
+  expect(validateStrategies(profile, [ok], { minStrategies: 1 }).severe.join('\n')).not.toMatch(/summer term with/)
+})
+
+test('the repair request tells the model to cut an overloaded summer', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Summer 2027', 'Songdo', 'summer', freeCodes(6, false)), sem('Fall 2027', 'Songdo', 'study', freeCodes(5, false))])
+  const report = validateStrategies(profile, [plan], { minStrategies: 1 })
+  const rr = buildRepairRequest(profile, report, parseGoalConstraints('plain goal'))!
+  expect(rr.issues.join('\n')).toMatch(/Cut Summer 2027 to at most 12 credits/)
+})
+
+test('two light last terms while upper-level credits are missing is a warning', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', ['FREE 100', 'FREE 101', 'FREE 102']), sem('Spring 2028', 'Songdo', 'study', ['FREE 103', 'FREE 104', 'FREE 105'])])
+  const issues = validateStrategies(profile, [plan], { minStrategies: 1 }).strategies[0]!.issues
+  expect(issues.find((i) => i.kind === 'last_terms_light')).toMatchObject({ severity: 'warning' })
+  const full = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Songdo', 'study', ['FREE 100', 'FREE 101', 'FREE 102', 'FREE 103']), sem('Spring 2028', 'Songdo', 'study', ['FREE 104', 'FREE 105', 'FREE 106', 'FREE 107'])])
+  expect(validateStrategies(profile, [full], { minStrategies: 1 }).strategies[0]!.issues.some((i) => i.kind === 'last_terms_light')).toBe(false)
+})
+
+test('upper-level shortfall is prioritised: it weighs double in the score and gets a PRIORITY line', () => {
+  const plan = strat('A', [sem('Spring 2027', 'Songdo', 'study', ['FREE 100', 'FREE 101', 'FREE 102', 'FREE 103', 'FREE 104', 'FREE 105', 'FREE 106', 'FREE 107', 'FREE 108', 'FREE 109', 'FREE 110', 'FREE 111'])])
+  const v = validateStrategies(profile, [plan], { minStrategies: 1 }).strategies[0]!
+  expect(strategyScore(v)).toBeGreaterThanOrEqual(v.computed.creditsShortfall + v.computed.upperShortfall * 2)
+  const rr = buildRepairRequest(profile, validateStrategies(profile, [plan], { minStrategies: 1 }), parseGoalConstraints('plain goal'))!
+  expect(rr.issues.join('\n')).toMatch(/PRIORITY upper-level: \d+ cr numbered 300\+ are still missing/)
 })

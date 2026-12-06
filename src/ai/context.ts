@@ -123,7 +123,7 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
   })()
 
   const notes = profile.warnings.slice(0, 6).map((w) => clean(w.message, profile, 140))
-  const military = parseGoalConstraints(goal, { asOf }).military
+  const military = parseGoalConstraints(goal, { asOf, nextTerm: terms.next, currentTerm: terms.current ?? undefined }).military
   if (military) {
     const terms = military.start ? regularTermsFrom(military.start, military.terms) : []
     notes.unshift(

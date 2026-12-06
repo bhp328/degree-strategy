@@ -22,7 +22,7 @@ interface Case {
   sample: 'econ'
   asOf: string
   goal: string
-  expect: { leaveTerms?: string[]; lastNFairfax?: number }
+  expect: { leaveTerms?: string[]; lastNFairfax?: number; nextTermStudy?: boolean }
 }
 
 const arg = (name: string): string | undefined => {
@@ -114,6 +114,8 @@ for (const [n, c] of cases.entries()) {
       courses: all.length,
       terms: s.semesters.length,
       lastBig,
+      nextTermStudy: c.expect.nextTermStudy ? Number(s.semesters.some((m) => normalizeTerm(m.term) === res.state.context.standing.nextTerm && m.kind === 'study' && m.courses.length > 0)) : null,
+      summerOver: s.semesters.filter((m) => /^summer/i.test(m.term) && m.courses.reduce((n, x) => n + x.credits, 0) > 12).length,
       koName: korean && !/[가-힯]/.test(s.name) ? 1 : 0,
       koProse: korean ? [...s.pros, ...s.cons, ...s.risks].filter((x) => !/[가-힯]/.test(x.text)).length : 0,
     }
@@ -149,7 +151,7 @@ for (const [n, c] of cases.entries()) {
     verification: (res.state as { verification?: unknown }).verification ?? null,
   }
   rows.push(row)
-  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq} lastBig${p.lastBig} koName${p.koName} koProse${p.koProse}`).join(' | ')
+  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq} lastBig${p.lastBig} koName${p.koName} koProse${p.koProse} nextTermStudy${p.nextTermStudy} summerOver${p.summerOver}`).join(' | ')
   const trust = `falsePrereq ${falsePrereq} officialNoCite ${officialNoCite} koFindings ${koFindings} militaryAssumptionShown ${assumedMilitary}`
   console.log(`${c.id.padEnd(22)} strat ${strategies.length} sev ${row.pipelineSevere} calls ${log.calls} (429 x${log.throttled}) ${(latencyMs / 1000).toFixed(0)}s ${row.providers} ${row.repaired ? `repaired(${row.repairRounds})` : 'no-repair'}\n   ${fmt}\n   ${trust}`)
   if (flag('plans')) for (const p of per) console.log(`   plan ${p.id}: ${p.plan}`)

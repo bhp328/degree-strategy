@@ -8,6 +8,7 @@ import { Brand, ErrorBanner, Utility } from './Chrome'
 import { Compare } from './Compare'
 import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
+import { headlineFor } from '../headline'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 
@@ -22,9 +23,7 @@ export function Workspace() {
   const findings = [...s.localFindings, ...(s.analysis?.findings ?? [])]
     .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.severity) - ['high', 'medium', 'low'].indexOf(b.severity))
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
-  const headline = evaluation?.errors ? t('ws.draftIssues', { n: evaluation.errors }) : evaluation?.gradTerm ? t('ws.creditTerm', { term: evaluation.gradTerm }) :
-    evaluation?.shortfall ? t('ws.creditShort', { n: evaluation.shortfall }) :
-      evaluation?.validation.upperShortfall ? t('ws.upperShort', { n: evaluation.validation.upperShortfall }) : t('ws.creditUnknown')
+  const headline = headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
 
   return <div className="app">
     <aside className="side" aria-label={t('goal.profile')}>

@@ -19,10 +19,11 @@ export interface RepairRequest {
   targetIds: string[]
 }
 
-/** Lower is better. Credit gaps count 1:1; any other hard error costs 12 (about four courses). */
+/** Lower is better. Credit gaps count 1:1, upper-level gaps 2:1; any other hard error costs 12 (about four courses). */
 export function strategyScore(v: ValidatedStrategy): number {
   const other = v.issues.filter((i) => i.severity === 'error' && i.kind !== 'plan_short').length
-  return v.computed.creditsShortfall + v.computed.upperShortfall + other * 12
+  // upper-level credits are the harder gap (they need 300+ courses and prerequisites), so they count double
+  return v.computed.creditsShortfall + v.computed.upperShortfall * 2 + other * 12
 }
 
 const hasErrors = (v: ValidatedStrategy): boolean => v.issues.some((i) => i.severity === 'error')
@@ -152,6 +153,7 @@ export function buildRepairRequest(
         const rows = appended.map((a) => (a.credits === 0 ? `${a.term} (leave, no courses)` : `${a.term} (${a.campus}, study, ${a.credits} cr)`))
         lines.push(`[${id}] ACTION append exactly these terms after ${last ? formatTerm(last) : 'the last term'}: ${rows.join('; ')}.`)
       }
+      if (upperGap > 0) lines.push(`[${id}] PRIORITY upper-level: ${upperGap} cr numbered 300+ are still missing${candidates.length ? `; use ${candidates.slice(0, 4).join(', ')} or other 300/400-level courses` : '; use 300/400-level courses'} first, not 100/200-level or FREE 1xx.`)
       if (appended.some((a) => a.credits > 0)) lines.push(`[${id}] The added terms must bring +${creditGap} cr total, at least ${upperGap} cr of them numbered 300+ (plan is ${v.computed.creditsShortfall} cr / ${v.computed.upperShortfall} upper short now).`)
       // existing terms in the "last N" tail on the wrong campus
       const wrong = s.semesters.filter((m) => m.kind === 'study' && m.courses.length > 0 && required(m.term) !== null && m.campus !== required(m.term))

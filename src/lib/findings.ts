@@ -72,6 +72,24 @@ function passedSet(profile: AcademicProfile): Map<string, string | null> {
   return best
 }
 
+/** Audit attribute tags printed as "Arts [UFA]". */
+function attributeTags(profile: AcademicProfile): Set<string> {
+  const out = new Set<string>()
+  walkBlocks(profile.requirements, (b) => {
+    for (const o of [...b.stillNeeded.options, ...b.rules]) for (const a of o.attributes) for (const m of a.matchAll(/\[([A-Z]{2,5})\]/g)) out.add(m[1] ?? '')
+  })
+  return out
+}
+
+/**
+ * Codes that are not real courses: generic free-elective placeholders ("FREE 100") and Mason Core
+ * attribute tags used as a course subject ("UFA 101"). Findings about them are noise.
+ */
+export function isPlaceholderCode(code: string, tags: ReadonlySet<string> = new Set()): boolean {
+  const subject = /^([A-Z]{2,5}) /.exec(code)?.[1] ?? ''
+  return subject === 'FREE' || /^UF[A-Z]$/.test(subject) || tags.has(subject)
+}
+
 /** Explicit codes still needed by open "take at least" rules. */
 export function openNeedCodes(profile: AcademicProfile): string[] {
   const out = new Set<string>()
@@ -170,7 +188,9 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
     const candidates = new Map<string, string>()
     for (const a of inProg) candidates.set(a.code, t('수강 중', 'in progress'))
     for (const pt of opts.plan ?? []) for (const c of pt.courses) if (!candidates.has(c.code)) candidates.set(c.code, `${t('계획', 'planned')} ${pt.term}`)
+    const tags = attributeTags(profile)
     for (const [code, where] of candidates) {
+      if (isPlaceholderCode(code, tags)) continue
       const blocks = applied.get(code) ?? []
       const usesOpen = blocks.some((b) => b.status !== 'complete')
       const onlyComplete = blocks.length > 0 && !usesOpen

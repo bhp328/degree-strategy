@@ -248,3 +248,28 @@ test('a pile-up in the last term is a non-severe risk note', async () => {
   expect(res.state.response.strategies[0]?.risks.at(-1)?.text).toMatch(/Spring 2030은 마지막 두 학기 중 하나인데 8과목/)
   expect(res.state.response.strategies[1]?.risks).toEqual([])
 })
+
+test('military "after next spring": next term keeps its courses and nothing about next term is guessed', async () => {
+  const goal = '다음 학기에 어떤 과목을 듣는 게 좋을까? 내년 1학기를 마치고 군대에 가려고 해요.'
+  const three = ['Fall 2027', 'Spring 2028', 'Fall 2028']
+  // the model echoes a misreading of the goal (leave already in Spring 2027); code does not adopt it
+  const echoed = analysisOf([militaryPlan('A', three), militaryPlan('B', three)], { constraints: { leaveTerms: ['Spring 2027', 'Fall 2027'] } })
+  const { transport, calls } = fake(echoed, [])
+  const res = await runAnalysis(profile, goal, transport, OPTS)
+  if (!res.ok) throw new Error('expected ok')
+  expect(res.state.constraints.leaveTerms).toEqual(three)
+  expect(calls).toHaveLength(0)
+  expect(res.state.response.strategies[1]?.semesters[0]).toMatchObject({ term: 'Spring 2027', kind: 'study' })
+  expect(res.state.response.findings.some((f) => f.title.includes('다음 학기'))).toBe(false)
+})
+
+test('when the leave does cover the very next term, that is disclosed as an assumption with an advisor question', async () => {
+  const three = ['Spring 2027', 'Fall 2027', 'Spring 2028']
+  const { transport } = fake(analysisOf([militaryPlan('A', three), militaryPlan('B', three)]), [])
+  const res = await runAnalysis(profile, '다음 학기부터 군 휴학할 거예요. 복무 기간은 세 학기 동안이에요.', transport, OPTS)
+  if (!res.ok) throw new Error('expected ok')
+  expect(res.state.constraints.leaveTerms).toEqual(three)
+  expect(res.state.response.findings[0]).toMatchObject({ basis: 'assumption', title: '다음 학기(Spring 2027)를 휴학으로 계획했어요' })
+  expect(res.state.response.advisorQuestions[0]).toMatch(/Spring 2027부터인가요, 아니면 Spring 2027을 마친 뒤인가요/)
+  expect(res.state.response.strategies[0]?.risks[0]).toMatchObject({ basis: 'assumption' })
+})

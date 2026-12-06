@@ -47,7 +47,10 @@ const SONGDO = /songdo|송도|korea campus|한국\s*캠퍼스/i
 const LEAVE_WORDS = /휴학|쉬|쉴|쉬고|인턴|군\s*(?:대|복무|휴학)|입대|군휴학|leave of absence|\bleave\b|intern|military|\bbreak\b|gap (?:term|semester)|take (?:a )?(?:term|semester) off|time off/i
 const RETURN_WORDS = /복학|return|resume|re-?enrol/i
 const MILITARY_WORDS = /입대|군대|군\s*복무|군복무|군\s*휴학|군휴학|병역|입영|military|conscription|army\b/i
-const AFTER_TERM = /^\s*(?:후|이후|뒤|끝나고|마치고|마친\s*(?:후|뒤)|종료\s*후|다음|after|following)/i
+/** Words right after a term that mean "once it is over": "1학기를 마치고", "1학기 후에", "Spring 2027 이후". */
+const AFTER_TERM = /^\s*(?:을|를|이|가|은|는|도|까지)?\s*(?:후에?|이후|뒤에?|끝나고|끝내고|끝난\s*(?:후|뒤)|마치고|마친\s*(?:후|뒤)|마무리하고|이수하고|종료\s*후|지나고|다음|after|following)/i
+/** English "after (finishing) Spring 2027" puts the word before the term. */
+const AFTER_BEFORE = /\b(?:after|following|once|when)\s+(?:finishing\s+|completing\s+|the\s+end\s+of\s+)?$/i
 
 const SEASON_KO: Record<string, 'Spring' | 'Summer' | 'Fall'> = { 봄: 'Spring', 여름: 'Summer', 가을: 'Fall' }
 
@@ -55,13 +58,25 @@ interface Found {
   term: string
   start: number
   end: number
+  /** The goal says "after this term" ("내년 1학기를 마치고", "after Spring 2027"): what it describes starts the term AFTER it. */
+  after: boolean
+}
+
+export interface TermHints {
+  /** Calendar base for "내년/올해". */
+  baseYear?: number
+  /** Term meant by "다음 학기" / "next semester". */
+  nextTerm?: string
+  /** Term meant by "이번 학기" / "this semester". */
+  currentTerm?: string
 }
 
 /** Every term mentioned in a sentence ("Fall 2027", "2027년 가을", "가을 학기 2027", "2027 2학기", "내년 1학기" with `baseYear`). */
-function termsIn(s: string, baseYear?: number): Found[] {
+function termsIn(s: string, hints: TermHints = {}): Found[] {
+  const baseYear = hints.baseYear
   const out: Found[] = []
   const add = (term: string | null, m: RegExpExecArray): void => {
-    if (term) out.push({ term, start: m.index, end: m.index + m[0].length })
+    if (term) out.push({ term, start: m.index, end: m.index + m[0].length, after: false })
   }
   for (const m of s.matchAll(/\b(spring|summer|fall|autumn)\b\W{0,2}(?:'|’)?(\d{4}|\d{2})\b/gi)) add(normalizeTerm(`${m[1]} ${m[2]}`) || null, m as RegExpExecArray)
   for (const m of s.matchAll(/\b(\d{4})\s+(spring|summer|fall|autumn)\b/gi)) add(normalizeTerm(`${m[2]} ${m[1]}`) || null, m as RegExpExecArray)
@@ -76,7 +91,18 @@ function termsIn(s: string, baseYear?: number): Found[] {
     }
     for (const m of s.matchAll(/\b(next|this)\s+year(?:'s)?\s+(spring|summer|fall|autumn)\b/gi)) add(normalizeTerm(`${m[2]} ${baseYear + (m[1]?.toLowerCase() === 'next' ? 1 : 0)}`) || null, m as RegExpExecArray)
   }
-  return out.sort((a, b) => a.start - b.start).filter((f, i, all) => i === 0 || f.start >= (all[i - 1]?.end ?? 0))
+  if (hints.nextTerm) for (const m of s.matchAll(/다음\s*학기|\bnext\s+(?:term|semester)\b/gi)) add(hints.nextTerm, m as RegExpExecArray)
+  if (hints.currentTerm) for (const m of s.matchAll(/이번\s*학기|\b(?:this|current)\s+(?:term|semester)\b/gi)) add(hints.currentTerm, m as RegExpExecArray)
+  return out
+    .sort((a, b) => a.start - b.start)
+    .filter((f, i, all) => i === 0 || f.start >= (all[i - 1]?.end ?? 0))
+    .map((f) => ({ ...f, after: AFTER_TERM.test(s.slice(f.end)) || AFTER_BEFORE.test(s.slice(0, f.start)) }))
+}
+
+/** First regular term strictly after `term` (summers are skipped). */
+function termAfter(term: string): string {
+  const t = parseTerm(term)
+  return t ? (regularTermsFrom(formatTerm(nextTerm(t)), 1)[0] ?? term) : term
 }
 
 /** Regular terms from a to b inclusive. */
@@ -133,7 +159,7 @@ export function militaryTermsFrom(sent: string): number | null {
 const sentences = (goal: string): string[] => goal.split(/[.!?。\n;]+/).map((s) => s.trim()).filter(Boolean)
 
 /** Minimal, conservative parse of the goal text. Unknown phrasing yields no constraint, never a guess. */
-export function parseGoalConstraints(goal: string, opts: { asOf?: string } = {}): GoalConstraints {
+export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTerm?: string; currentTerm?: string } = {}): GoalConstraints {
   const c = emptyConstraints()
   const baseYear = opts.asOf && /^\d{4}/.test(opts.asOf) ? Number(opts.asOf.slice(0, 4)) : undefined
   for (const sent of sentences(goal)) {
@@ -157,7 +183,7 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string } = {})
         usedLast = true
       }
     }
-    const found = termsIn(sent, baseYear)
+    const found = termsIn(sent, { baseYear, nextTerm: opts.nextTerm, currentTerm: opts.currentTerm })
     if (MILITARY_WORDS.test(sent) && !c.military) {
       const stated = militaryTermsFrom(sent)
       const range = found.length >= 2 && /부터|까지|from|through|until|~|–/i.test(sent.slice(found[0]!.end, found[1]!.start))
@@ -167,17 +193,18 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string } = {})
         c.military = { terms: terms.length, assumed: false, start: terms[0] }
       } else {
         const n = stated ?? DEFAULT_MILITARY_TERMS
-        const first = found[0]
-        // "내년 1학기 후 입대" = the leave starts the term AFTER the one named
+        // the term the goal ties the service to: one marked "after", else the one nearest to the military word
+        const at = MILITARY_WORDS.exec(sent)?.index ?? 0
+        const first = found.find((f) => f.after) ?? [...found].sort((x, y) => Math.abs(x.start - at) - Math.abs(y.start - at))[0]
         const named = first ? parseTerm(first.term) : null
-        const start = first && named ? (AFTER_TERM.test(sent.slice(first.end)) ? regularTermsFrom(formatTerm(nextTerm(named)), 1)[0] : regularTermsFrom(first.term, 1)[0]) : undefined
+        const start = first && named ? (first.after ? termAfter(first.term) : regularTermsFrom(first.term, 1)[0]) : undefined
         c.military = { terms: n, assumed: stated === null, ...(start ? { start } : {}) }
         if (start) for (const t of regularTermsFrom(start, n)) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
       }
     } else if (LEAVE_WORDS.test(sent) && found.length > 0) {
       const returnAt = RETURN_WORDS.exec(sent)?.index ?? Infinity
       const kept = found.filter((f) => !RETURN_WORDS.test(sent.slice(f.end, f.end + 8)) && f.start < returnAt)
-      const terms = kept.length === 2 && /부터|까지|from|through|until|\bto\b|~|–|-/i.test(sent.slice(kept[0]!.end, kept[1]!.start)) ? regularRange(kept[0]!.term, kept[1]!.term) : kept.map((f) => f.term)
+      const terms = kept.length === 2 && /부터|까지|from|through|until|\bto\b|~|–|-/i.test(sent.slice(kept[0]!.end, kept[1]!.start)) ? regularRange(kept[0]!.term, kept[1]!.term) : kept.map((f) => (f.after ? termAfter(f.term) : f.term))
       for (const t of terms) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
     } else if (!usedLast && FAIRFAX.test(sent) && !SONGDO.test(sent) && found.length > 0) {
       for (const f of found) if (!c.fairfaxTerms.includes(f.term)) c.fairfaxTerms.push(f.term)
@@ -212,7 +239,10 @@ export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<
   const uniq = (a: string[], b: string[] | undefined) => [...new Set([...a, ...(b ?? [])])]
   const lastN = fromGoal.lastN ?? m.lastN
   const perTermCredits = fromGoal.perTermCredits ?? m.perTermCredits
-  let leaveTerms = uniq(fromGoal.leaveTerms, m.leaveTerms).sort(compareTerms)
+  // the goal pinned the leave start ("after Spring 2027"): a model echo that starts earlier is a misreading
+  const pinned = fromGoal.military?.start
+  const echoed = pinned ? (m.leaveTerms ?? []).filter((t) => compareTerms(t, pinned) >= 0) : m.leaveTerms
+  let leaveTerms = uniq(fromGoal.leaveTerms, echoed).sort(compareTerms)
   let military = fromGoal.military ?? m.military
   // the goal named military service but no start term: the first leave term the model understood is the start
   if (military && !military.start && leaveTerms[0]) {

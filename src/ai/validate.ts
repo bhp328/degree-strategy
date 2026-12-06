@@ -1,5 +1,5 @@
 import { compareTerms } from '../lib/terms.ts'
-import { courseNumber } from '../lib/engine.ts'
+import { courseNumber, MAX_CREDITS_SUMMER } from '../lib/engine.ts'
 import { foreignParts } from './language.ts'
 import { emptyConstraints, type GoalConstraints, type RuleCampus } from './constraints.ts'
 import {
@@ -238,6 +238,14 @@ export function validateStrategy(profile: AcademicProfile, original: Strategy, c
       issues.push({ severity: 'error', kind: 'term_before_start', term: name, message: `${name} is before the first planning term (${ctx.earliestTerm}).` })
     }
   }
+  // Mason Korea summer: ask the advisor before going past 12 credits (policy credit-load), so more is a hard error
+  for (const m of strategy.semesters) {
+    if (parseTerm(m.term)?.season !== 'Summer' || m.kind === 'leave') continue
+    const credits = m.courses.reduce((n, c) => n + c.credits, 0)
+    if (credits > MAX_CREDITS_SUMMER) {
+      issues.push({ severity: 'error', kind: 'summer_overload', term: m.term, n: credits, message: `${m.term} is a summer term with ${credits} credits; Mason Korea summer allows at most ${MAX_CREDITS_SUMMER} without advisor approval. Cut ${m.term} to at most ${MAX_CREDITS_SUMMER} credits and move the removed courses to regular terms (up to 18 credits each) or later terms.` })
+    }
+  }
   if (strategy.semesters.length > 14) issues.push({ severity: 'warning', kind: 'plan_too_long', message: `Plan spans ${strategy.semesters.length} terms.` })
 
   // course-code hygiene
@@ -269,6 +277,16 @@ export function validateStrategy(profile: AcademicProfile, original: Strategy, c
     if (upperBefore !== null && upperBefore < 45 && m.courses.every((c) => courseNumber(normalizeCode(c.code)) < 200)) {
       issues.push({ severity: 'warning', kind: 'last_term_filler', term: m.term, message: `${m.term} is one of the last two terms but holds only 100-level courses while upper-level credits (${upperBefore}/45) are still short.` })
     }
+  }
+
+  // the plan ends with upper-level credits still missing while the last two terms are light
+  if (pv.upperShortfall > 0) {
+    const tail = strategy.semesters
+      .filter((m) => m.kind !== 'leave' && m.kind !== 'intern' && m.courses.length > 0 && parseTerm(m.term)?.season !== 'Summer')
+      .sort((a, b) => compareTerms(a.term, b.term))
+      .slice(-2)
+    const light = tail.length === 2 && tail.every((m) => m.courses.reduce((n, c) => n + c.credits, 0) < 12)
+    if (light) issues.push({ severity: 'warning', kind: 'last_terms_light', n: pv.upperShortfall, message: `The last two terms have under 12 credits each (${tail.map((m) => m.courses.reduce((n, c) => n + c.credits, 0)).join(' and ')}) while ${pv.upperShortfall} upper-level credits are still missing.` })
   }
 
   // Korean goal: names, theses and claims must be Korean

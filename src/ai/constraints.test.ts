@@ -89,3 +89,56 @@ test('non-military leave is unchanged', () => {
   expect(c.leaveTerms).toEqual(['Fall 2027'])
   expect(c.military).toBeUndefined()
 })
+
+/* ---------- when does the leave start? ---------- */
+
+const OPTS = { asOf: '2026-12-06', nextTerm: 'Spring 2027' }
+
+test('"내년 1학기를 마치고 군대에 가려고" leaves AFTER Spring 2027, so next term keeps its courses', () => {
+  const goal = '다음 학기에 어떤 과목을 듣는 게 가장 좋을까? 내년 1학기를 마치고 군대에 가려고 하는데 졸업 계획을 어떻게 세워야 할까? 마지막 두 학기는 Fairfax에서 보내고 싶어.'
+  const c = parseGoalConstraints(goal, OPTS)
+  expect(c.military).toEqual({ terms: 3, assumed: true, start: 'Fall 2027' })
+  expect(c.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+  expect(c.leaveTerms).not.toContain('Spring 2027')
+  expect(c.lastN).toEqual({ n: 2, campus: 'Fairfax' })
+})
+
+test.each([
+  ['내년 1학기를 마치고 군대 가요', 'Fall 2027'],
+  ['내년 1학기 끝나고 입대합니다', 'Fall 2027'],
+  ['내년 1학기 이후 군 입대 예정', 'Fall 2027'],
+  ['내년 1학기 후에 군대에 갑니다', 'Fall 2027'],
+  ['내년 1학기 마친 뒤 입대', 'Fall 2027'],
+  ['내년 2학기를 마치고 군대 가요', 'Spring 2028'],
+  ['2027년 1학기를 마치고 입대해요', 'Fall 2027'],
+  ['다음 학기를 마치고 군대에 가요', 'Fall 2027'],
+  ['올해 2학기를 끝내고 입대', 'Spring 2027'],
+  ['I will enlist in the military after Spring 2027', 'Fall 2027'],
+  ['Military service after finishing Fall 2027', 'Spring 2028'],
+  ['Going to the army, after Spring 2027 ends', 'Fall 2027'],
+])('leave start for "%s" is %s', (goal, start) => {
+  expect(parseGoalConstraints(goal, OPTS).military?.start).toBe(start)
+})
+
+test('the leave only starts next term when the goal clearly says so', () => {
+  expect(parseGoalConstraints('다음 학기부터 군 휴학할 거예요', OPTS).leaveTerms[0]).toBe('Spring 2027')
+  expect(parseGoalConstraints('내년 1학기에 입대해요', OPTS).military?.start).toBe('Spring 2027')
+  expect(parseGoalConstraints('I will leave for the military in Spring 2027', OPTS).military?.start).toBe('Spring 2027')
+  // no term in the military sentence: nothing is guessed
+  expect(parseGoalConstraints('다음 학기에 뭘 들을까요? 나중에 군대도 가야 해요.', OPTS).leaveTerms).toEqual([])
+})
+
+test('the "after" term wins over an unrelated "다음 학기" in the same sentence', () => {
+  const c = parseGoalConstraints('다음 학기 수강 과목이 궁금하고 내년 1학기 마치고 군대 가요', OPTS)
+  expect(c.military?.start).toBe('Fall 2027')
+})
+
+test('"after" also moves ordinary (non-military) leave', () => {
+  expect(parseGoalConstraints('2027년 1학기를 마치고 한 학기 휴학할 거예요', OPTS).leaveTerms).toEqual(['Fall 2027'])
+})
+
+test('a model echo that starts the leave earlier than the goal says is ignored', () => {
+  const g = parseGoalConstraints('내년 1학기를 마치고 군대에 가요', OPTS)
+  const merged = mergeConstraints(g, { leaveTerms: ['Spring 2027', 'Fall 2027'] })
+  expect(merged.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+})

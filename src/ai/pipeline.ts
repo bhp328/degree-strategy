@@ -7,7 +7,7 @@ import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact,
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
 import { buildRepairRequest, strategyScore } from './repair.ts'
 import { compareTerms } from '../lib/terms.ts'
-import { addLastTermNotes, addMilitaryAssumption } from './annotate.ts'
+import { addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote } from './annotate.ts'
 import { foreignParts, isForeignText, koreanFallback, wantsKorean } from './language.ts'
 import { verifyAiText, type DroppedItem } from './verify.ts'
 
@@ -304,7 +304,7 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   if (!first.ok) return { ok: false, error: first.error, message: first.message, findings }
 
   const ko = wantsKorean(req.goal, req.lang)
-  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf }), cleanModelConstraints(first.data.constraints))
+  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined }), cleanModelConstraints(first.data.constraints))
   const validateCtx: ValidateContext = {
     programId: req.context.student.programId,
     earliestTerm: req.context.standing.nextTerm,
@@ -369,9 +369,10 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   verification.downgraded = ver.downgraded
   const lang2 = ko ? 'ko' : 'en'
   const noted = addMilitaryAssumption(constraints, lang2, { findings: ver.findings, advisorQuestions: response.advisorQuestions, strategies: ver.strategies })
-  const reval = validateStrategies(profile, noted.strategies, validateCtx)
+  const notedNext = addNextTermLeaveNote(constraints, req.context.standing.nextTerm, lang2, noted)
+  const reval = validateStrategies(profile, notedNext.strategies, validateCtx)
   validation = validateStrategies(profile, addLastTermNotes(reval.strategies, lang2), validateCtx)
-  response = { ...applyValidation(response, validation), findings: noted.findings, advisorQuestions: noted.advisorQuestions }
+  response = { ...applyValidation(response, validation), findings: notedNext.findings, advisorQuestions: notedNext.advisorQuestions }
   if (!validation.strategies.some((v) => v.strategy.id === response.recommendation.strategyId)) {
     response = { ...response, recommendation: { strategyId: bestId(validation) ?? response.recommendation.strategyId, why: '' } }
   }

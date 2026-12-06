@@ -1,0 +1,7 @@
+{
+  "id": "military-after-ko",
+  "sample": "econ",
+  "asOf": "2026-12-06",
+  "goal": "다음 학기에 어떤 과목을 듣는 게 가장 좋을까? 내년 1학기를 마치고 군대에 가려고 하는데 졸업 계획을 어떻게 세워야 할까? 마지막 두 학기는 Fairfax에서 보내고 싶어.",
+  "expect": { "leaveTerms": ["Fall 2027", "Spring 2028", "Fall 2028"], "lastNFairfax": 2, "nextTermStudy": true }
+}
