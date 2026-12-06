@@ -1,4 +1,5 @@
 import { compareTerms } from '../lib/terms.ts'
+import { emptyConstraints, type GoalConstraints, type RuleCampus } from './constraints.ts'
 import {
   formatTerm,
   normalizeTerm,
@@ -46,6 +47,8 @@ export interface ValidatedStrategy {
 
 export interface ValidationReport {
   strategies: ValidatedStrategy[]
+  /** Ids of strategies that were dropped because they had no courses at all. */
+  dropped: string[]
   /** Error-severity issues across all strategies, prefixed with the strategy id. */
   severe: string[]
   /** Everything else worth showing. */
@@ -59,6 +62,12 @@ export interface ValidateContext {
   knownCodes?: ReadonlySet<string>
   korea?: boolean
   earliestTerm?: string
+  /** Student constraints (goal parse merged with what the model echoed). Violations are severe. */
+  constraints?: GoalConstraints
+  /** Campus the student attends now; used to fill in "Other"/"None" on study terms. */
+  studentCampus?: RuleCampus | null
+  /** Fewer strategies than this is a severe issue. Default 2. */
+  minStrategies?: number
 }
 
 /* ---------- helpers ---------- */
@@ -106,9 +115,100 @@ function fromEngine(i: ValidationIssue): StrategyIssue {
   return { severity: i.severity, kind: i.kind, term: i.term, code: i.code, message: i.message }
 }
 
+/** Campus the profile says the student attends, as a rule campus. */
+export function studentCampusOf(profile: AcademicProfile): RuleCampus | null {
+  const c = profile.student.campus ?? ''
+  if (/fairfax/i.test(c)) return 'Fairfax'
+  if (/korea|songdo|incheon|송도/i.test(c)) return 'Songdo'
+  return null
+}
+
+const isRegular = (term: string): boolean => parseTerm(term)?.season !== 'Summer'
+const isSong = (c: string): c is RuleCampus => c === 'Songdo' || c === 'Fairfax'
+
+/**
+ * Deterministic clean-up that needs no model: leave/intern terms get campus "None" and no courses when the
+ * student asked for them, an omitted requested leave term inside the plan range is inserted, and
+ * "Other"/"None" on a study term takes the campus of the previous term (or the student's campus).
+ */
+export function normalizeStrategy(strategy: Strategy, ctx: ValidateContext = {}): Strategy {
+  const leave = new Set(ctx.constraints?.leaveTerms ?? [])
+  const sems = strategy.semesters.map((m) => ({ ...m, term: normalizeTerm(m.term) || m.term }))
+  const have = new Set(sems.map((m) => m.term))
+  const parsed = sems.map((m) => parseTerm(m.term)).filter((t): t is NonNullable<typeof t> => t !== null)
+  if (parsed.length > 0) {
+    const first = parsed.reduce((a, b) => (compareTerms(a, b) <= 0 ? a : b))
+    const last = parsed.reduce((a, b) => (compareTerms(a, b) >= 0 ? a : b))
+    for (const t of leave) {
+      if (!have.has(t) && compareTerms(t, first) > 0 && compareTerms(t, last) < 0) sems.push({ term: t, campus: 'None', kind: 'leave', courses: [] })
+    }
+  }
+  sems.sort((a, b) => compareTerms(a.term, b.term))
+  let prev: RuleCampus | null = ctx.studentCampus ?? null
+  const out = sems.map((m) => {
+    if (m.kind === 'leave' || m.kind === 'intern') {
+      const required = leave.has(m.term)
+      return { ...m, campus: 'None' as const, courses: m.kind === 'leave' || required ? [] : m.courses }
+    }
+    let campus = m.campus
+    if (!isSong(campus) && prev) campus = prev
+    if (isSong(campus)) prev = campus
+    return { ...m, campus }
+  })
+  return { ...strategy, semesters: out }
+}
+
+/** Study terms that count toward "the last N semesters": regular, with courses, up to graduation. */
+function studyTermsUntil(strategy: Strategy, until: string): Strategy['semesters'] {
+  return strategy.semesters
+    .filter((m) => m.kind === 'study' && m.courses.length > 0 && isRegular(m.term) && compareTerms(m.term, until) <= 0)
+    .sort((a, b) => compareTerms(a.term, b.term))
+}
+
+/** The constraint rules. Pure; shared by validation and the repair prompt builder. */
+export function constraintIssues(strategy: Strategy, graduationTerm: string | null, c: GoalConstraints): StrategyIssue[] {
+  const out: StrategyIssue[] = []
+  const last = strategy.semesters.map((m) => m.term).sort(compareTerms).at(-1)
+  for (const t of c.leaveTerms) {
+    const m = strategy.semesters.find((x) => x.term === t)
+    if (!m) {
+      if (last && compareTerms(t, last) < 0) out.push({ severity: 'error', kind: 'leave_missing', term: t, message: `${t} must be a leave term (student request) but the plan has no ${t} row. Add it as kind "leave" with no courses.` })
+    } else if (m.kind !== 'leave' && m.kind !== 'intern') {
+      out.push({ severity: 'error', kind: 'leave_violated', term: t, message: `${t} must be a leave term (student request) but it is planned as "${m.kind}" with ${m.courses.length} course(s). Make it "leave" with no courses and move the courses to other terms.` })
+    } else if (m.courses.length > 0) {
+      out.push({ severity: 'error', kind: 'leave_violated', term: t, message: `${t} must have no courses (student request).` })
+    }
+  }
+  for (const t of c.fairfaxTerms) {
+    const m = strategy.semesters.find((x) => x.term === t)
+    if (m && m.kind === 'study' && m.campus !== 'Fairfax') out.push({ severity: 'error', kind: 'campus_rule', term: t, message: `${t} must be on the Fairfax campus (student request) but is on ${m.campus}.` })
+  }
+  if (c.lastN && graduationTerm) {
+    const study = studyTermsUntil(strategy, graduationTerm)
+    const tail = study.slice(-c.lastN.n)
+    if (study.length < c.lastN.n) out.push({ severity: 'error', kind: 'campus_rule', message: `Student asked for the last ${c.lastN.n} semesters on ${c.lastN.campus}, but the plan has only ${study.length} study term(s).` })
+    for (const m of tail) {
+      if (m.campus !== c.lastN.campus) out.push({ severity: 'error', kind: 'campus_rule', term: m.term, message: `The last ${c.lastN.n} study terms must be on ${c.lastN.campus} (student request) but ${m.term} is on ${m.campus}.` })
+    }
+  }
+  return out
+}
+
+/** Terms whose campus code must set to satisfy the campus rules (used to force the rule as a last resort). */
+export function campusFixes(strategy: Strategy, graduationTerm: string | null, c: GoalConstraints): Map<string, RuleCampus> {
+  const fixes = new Map<string, RuleCampus>()
+  for (const i of constraintIssues(strategy, graduationTerm, c)) {
+    if (i.kind !== 'campus_rule' || !i.term) continue
+    const campus: RuleCampus = c.fairfaxTerms.includes(i.term) ? 'Fairfax' : c.lastN?.campus ?? 'Fairfax'
+    fixes.set(i.term, campus)
+  }
+  return fixes
+}
+
 /* ---------- validation ---------- */
 
-export function validateStrategy(profile: AcademicProfile, strategy: Strategy, ctx: ValidateContext = {}): ValidatedStrategy {
+export function validateStrategy(profile: AcademicProfile, original: Strategy, ctx: ValidateContext = {}): ValidatedStrategy {
+  const strategy = normalizeStrategy(original, ctx)
   const program = ctx.programId ?? resolveProgram(profile.student)?.id
   const prereqs = ctx.prereqs ?? prereqMapFor(program).map
   const known = ctx.knownCodes ?? knownCodesFor(profile, program)
@@ -152,6 +252,17 @@ export function validateStrategy(profile: AcademicProfile, strategy: Strategy, c
     }
   }
 
+  // generic placeholders are only for unspecified free-elective credits, never for a named requirement
+  let placeholderCredits = 0
+  for (const m of strategy.semesters) {
+    for (const c of m.courses) {
+      if (!/^FREE [13]\d{2}$/.test(normalizeCode(c.code))) continue
+      placeholderCredits += c.credits
+      if (c.satisfies.length > 0) issues.push({ severity: 'warning', kind: 'placeholder_for_requirement', term: m.term, code: normalizeCode(c.code), message: `${normalizeCode(c.code)} is a generic placeholder but claims to satisfy "${c.satisfies[0]}". Name a concrete course code for requirement credits.` })
+    }
+  }
+  if (placeholderCredits > 0) issues.push({ severity: 'info', kind: 'placeholder_credits', message: `${placeholderCredits} credits are generic free-elective placeholders (FREE ...).` })
+
   // Mason Korea: two regular Fairfax semesters (policy fairfax-two-semester-rule)
   if (korea) {
     const ffx = strategy.semesters.filter((m) => m.campus === 'Fairfax')
@@ -181,6 +292,8 @@ export function validateStrategy(profile: AcademicProfile, strategy: Strategy, c
     claim = computed
   }
 
+  issues.push(...constraintIssues(strategy, computed, ctx.constraints ?? emptyConstraints()))
+
   return {
     strategy: { ...strategy, graduationTermClaim: claim },
     issues,
@@ -199,17 +312,27 @@ export function validateStrategy(profile: AcademicProfile, strategy: Strategy, c
 
 export function validateStrategies(profile: AcademicProfile, strategies: readonly Strategy[], ctx: ValidateContext = {}): ValidationReport {
   const program = ctx.programId ?? resolveProgram(profile.student)?.id
-  const shared: ValidateContext = { ...ctx, programId: program, prereqs: ctx.prereqs ?? prereqMapFor(program).map, knownCodes: ctx.knownCodes ?? knownCodesFor(profile, program) }
-  const validated = strategies.map((s) => validateStrategy(profile, s, shared))
+  const shared: ValidateContext = {
+    ...ctx,
+    programId: program,
+    prereqs: ctx.prereqs ?? prereqMapFor(program).map,
+    knownCodes: ctx.knownCodes ?? knownCodesFor(profile, program),
+    studentCampus: ctx.studentCampus === undefined ? studentCampusOf(profile) : ctx.studentCampus,
+  }
+  const dropped = strategies.filter((s) => s.semesters.every((m) => m.courses.length === 0)).map((s) => s.id)
+  const kept = strategies.filter((s) => !dropped.includes(s.id))
+  const validated = kept.map((s) => validateStrategy(profile, s, shared))
   const severe: string[] = []
   let warnings = 0
+  const min = ctx.minStrategies ?? 2
+  if (validated.length < min) severe.push(`[all] Only ${validated.length} strategy returned; ${min}-3 genuinely different strategies are required.`)
   for (const v of validated) {
     for (const i of v.issues) {
       if (i.severity === 'error') severe.push(`[${v.strategy.id}] ${i.message}`)
       else if (i.severity === 'warning') warnings++
     }
   }
-  return { strategies: validated, severe, warnings }
+  return { strategies: validated, dropped, severe, warnings }
 }
 
 /* ---------- revision helpers ---------- */

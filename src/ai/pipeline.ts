@@ -3,7 +3,10 @@ import type { AcademicProfile } from '../lib/types.ts'
 import { buildAnalyzeRequest, type ContextOptions } from './context.ts'
 import { prereqMapFor, resolveProgram } from './knowledge.ts'
 import type { AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
-import { diffStrategies, issueLines, mergeRevision, toCompact, validateStrategies, type StrategyDiff, type ValidationReport } from './validate.ts'
+import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
+import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
+import { buildRepairRequest, strategyScore } from './repair.ts'
+import { compareTerms } from '../lib/terms.ts'
 
 /**
  * End-to-end flow shared by the browser and scripts/eval-ai.mts:
@@ -47,10 +50,14 @@ export interface AnalysisState {
   /** AI response with strategies replaced by the code-validated versions (graduation term overwritten). */
   response: StrategyResponse
   validation: ValidationReport
+  /** Constraints enforced by code: goal parse merged with what the model echoed. */
+  constraints: GoalConstraints
   /** Deterministic findings (no AI). */
   findings: Finding[]
   meta: ProviderMeta
   repaired: boolean
+  /** Number of repair calls made (0 when the first answer was clean). */
+  repairRounds: number
   repairMeta?: ProviderMeta
 }
 
@@ -60,8 +67,15 @@ export type AnalysisResult =
 
 export interface RunOptions extends ContextOptions {
   turnstileToken?: string
-  /** Default true: one automatic repair call when validation finds errors. */
+  /** Default true: automatic repair calls when validation finds severe issues. */
   repair?: boolean
+  /** Default 2. */
+  maxRepairRounds?: number
+  /** No new repair round starts after this much time since the run began. Default 90 s. */
+  repairBudgetMs?: number
+  /** Called right before each model call ("analyze" first, then "repair"). */
+  onCall?: (kind: 'analyze' | 'repair') => void
+  now?: () => number
 }
 
 function codeFindings(profile: AcademicProfile, lang: 'ko' | 'en' | undefined): Finding[] {
@@ -73,43 +87,178 @@ function applyValidation(response: StrategyResponse, validation: ValidationRepor
   return { ...response, strategies: validation.strategies.map((v) => v.strategy) }
 }
 
+const STOP_ERRORS = /rate.?limit|quota|429|daily|abort/i
+
+export interface RepairInput {
+  profile: AcademicProfile
+  goal: string
+  lang: string | undefined
+  context: ContextPayload
+  constraints: GoalConstraints
+  validation: ValidationReport
+  validateCtx: ValidateContext
+  transport: Transport
+  turnstileToken?: string
+  maxRounds: number
+  budgetMs: number
+  startedAt: number
+  now: () => number
+  onCall?: (kind: 'analyze' | 'repair') => void
+}
+export interface RepairOutcome {
+  validation: ValidationReport
+  rounds: number
+  accepted: boolean
+  meta?: ProviderMeta
+  recommendation?: StrategyResponse['recommendation']
+  nextActions?: string[]
+  advisorQuestions?: string[]
+}
+
+/**
+ * Up to `maxRounds` prescriptive repair calls. Every round recomputes the plan of action from the current
+ * validation (code decides which terms to add, campus, credits). A changed strategy replaces the old one only
+ * when its score (credit gaps + hard errors) is lower; new strategies are added as they come.
+ * Stops on provider throttling, after two rounds without progress, or when the time budget is spent.
+ */
+export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
+  let validation = inp.validation
+  let rounds = 0
+  let accepted = false
+  let meta: ProviderMeta | undefined
+  let rec: StrategyResponse['recommendation'] | undefined
+  let nextActions: string[] | undefined
+  let advisorQuestions: string[] | undefined
+  let stalls = 0
+  for (let round = 1; round <= inp.maxRounds && validation.severe.length > 0; round++) {
+    if (round > 1 && inp.now() - inp.startedAt > inp.budgetMs) break
+    const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus })
+    if (!rr) break
+    const target = new Set(rr.targetIds)
+    const current = validation.strategies.filter((v) => target.has(v.strategy.id)).map(toCompact)
+    inp.onCall?.('repair')
+    rounds++
+    const fix = await inp.transport.revise({
+      goal: inp.goal,
+      lang: inp.lang,
+      context: inp.context,
+      current: current.length > 0 ? current : validation.strategies.slice(0, 1).map(toCompact),
+      request: rr.request,
+      mode: 'repair',
+      issues: rr.issues,
+      turnstileToken: inp.turnstileToken,
+    })
+    if (!fix.ok) {
+      if (STOP_ERRORS.test(fix.error) || STOP_ERRORS.test(fix.message)) break
+      if (++stalls >= 2) break
+      continue
+    }
+    const changed = new Map(fix.data.strategies.map((s) => [s.id, s]))
+    const old = new Map(validation.strategies.map((v) => [v.strategy.id, v]))
+    const trial = validateStrategies(inp.profile, mergeRevision(validation.strategies.map((v) => v.strategy), fix.data), inp.validateCtx)
+    const next: Strategy[] = []
+    let improved = false
+    for (const nv of trial.strategies) {
+      const id = nv.strategy.id
+      const ov = old.get(id)
+      if (!ov) {
+        next.push(nv.strategy) // a brand-new strategy (add-one repair)
+        improved = true
+      } else if (changed.has(id) && strategyScore(nv) < strategyScore(ov)) {
+        next.push(nv.strategy)
+        improved = true
+      } else next.push(ov.strategy)
+    }
+    meta = fix.meta
+    if (improved) {
+      validation = validateStrategies(inp.profile, next, inp.validateCtx)
+      accepted = true
+      stalls = 0
+      rec = fix.data.recommendation
+      if (fix.data.nextActions.length) nextActions = fix.data.nextActions
+      if (fix.data.advisorQuestions.length) advisorQuestions = fix.data.advisorQuestions
+    } else if (++stalls >= 2) break
+  }
+  return { validation, rounds, accepted, meta, recommendation: rec, nextActions, advisorQuestions }
+}
+
+const FORCED_NOTE = {
+  ko: (terms: string, campus: string) => `요청한 대로 ${terms}를 ${campus} 캠퍼스로 표시했어요. 이동 조건과 개설 여부는 확인이 필요해요.`,
+  en: (terms: string, campus: string) => `Marked ${terms} as ${campus} per your request. Eligibility and offerings need confirmation.`,
+}
+
+/** Last resort: the model kept ignoring a campus rule, so code applies the label and says so in the strategy's risks. */
+export function forceCampusRules(report: ValidationReport, constraints: GoalConstraints, lang: string | undefined): Strategy[] {
+  const ko = !lang || lang.startsWith('ko')
+  return report.strategies.map((v) => {
+    const fixes = campusFixes(v.strategy, v.computed.graduationTerm, constraints)
+    if (fixes.size === 0) return v.strategy
+    const terms = [...fixes.keys()].sort(compareTerms)
+    const campus = fixes.get(terms[0] ?? '') ?? 'Fairfax'
+    const note = (ko ? FORCED_NOTE.ko : FORCED_NOTE.en)(terms.join(', '), campus)
+    return {
+      ...v.strategy,
+      semesters: v.strategy.semesters.map((m) => (fixes.has(m.term) ? { ...m, campus: fixes.get(m.term) ?? m.campus } : m)),
+      risks: [...v.strategy.risks, { text: note, basis: 'confirm' as const }],
+    }
+  })
+}
+
+function bestId(report: ValidationReport): string | undefined {
+  const hasErr = (v: ValidatedStrategy) => Number(v.issues.some((i) => i.severity === 'error'))
+  return [...report.strategies].sort((a, b) => hasErr(a) - hasErr(b) || strategyScore(a) - strategyScore(b))[0]?.strategy.id
+}
+
 export async function runAnalysis(profile: AcademicProfile, goal: string, transport: Transport, opts: RunOptions = {}): Promise<AnalysisResult> {
+  const now = opts.now ?? Date.now
+  const startedAt = now()
   const lang = opts.lang
   const findings = codeFindings(profile, lang)
   const req = buildAnalyzeRequest(profile, goal, opts)
+  opts.onCall?.('analyze')
   const first = await transport.analyze(req)
   if (!first.ok) return { ok: false, error: first.error, message: first.message, findings }
 
-  let validation = validateStrategies(profile, first.data.strategies, { programId: req.context.student.programId })
+  const constraints = mergeConstraints(parseGoalConstraints(req.goal), cleanModelConstraints(first.data.constraints))
+  const validateCtx: ValidateContext = {
+    programId: req.context.student.programId,
+    earliestTerm: req.context.standing.nextTerm,
+    constraints,
+    studentCampus: studentCampusOf(profile),
+  }
+  let validation = validateStrategies(profile, first.data.strategies, validateCtx)
   let response = applyValidation(first.data, validation)
-  let meta = first.meta
-  let repaired = false
+  let repairRounds = 0
   let repairMeta: ProviderMeta | undefined
+  let repaired = false
 
   if (validation.severe.length > 0 && opts.repair !== false) {
-    const fix = await transport.revise({
-      goal: req.goal,
-      lang: req.lang,
-      context: req.context,
-      current: validation.strategies.map(toCompact),
-      request: 'Fix the validation issues listed; change nothing else.',
-      mode: 'repair',
-      issues: issueLines(validation),
-      turnstileToken: opts.turnstileToken,
+    const out = await repairLoop({
+      profile, goal: req.goal, lang: req.lang, context: req.context, constraints, validation, validateCtx, transport,
+      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, onCall: opts.onCall,
     })
-    if (fix.ok) {
-      const merged = mergeRevision(response.strategies, fix.data)
-      const v2 = validateStrategies(profile, merged, { programId: req.context.student.programId })
-      // keep the repair only when it did not make things worse
-      if (v2.severe.length <= validation.severe.length) {
-        validation = v2
-        response = { ...applyValidation(first.data, v2), recommendation: fix.data.recommendation, nextActions: fix.data.nextActions.length ? fix.data.nextActions : first.data.nextActions, advisorQuestions: fix.data.advisorQuestions.length ? fix.data.advisorQuestions : first.data.advisorQuestions }
-        repaired = true
-      }
-      repairMeta = fix.meta
+    validation = out.validation
+    repairRounds = out.rounds
+    repairMeta = out.meta
+    repaired = out.accepted
+    response = {
+      ...applyValidation(first.data, validation),
+      recommendation: out.recommendation ?? first.data.recommendation,
+      nextActions: out.nextActions ?? first.data.nextActions,
+      advisorQuestions: out.advisorQuestions ?? first.data.advisorQuestions,
     }
   }
-  return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, findings, meta, repaired, repairMeta } }
+
+  // code guarantee for explicit campus requests the model still got wrong
+  const forced = forceCampusRules(validation, constraints, req.lang)
+  if (forced.some((s, i) => s !== validation.strategies[i]?.strategy)) {
+    validation = validateStrategies(profile, forced, validateCtx)
+    response = applyValidation(response, validation)
+  }
+  if (!validation.strategies.some((v) => v.strategy.id === response.recommendation.strategyId)) {
+    response = { ...response, recommendation: { strategyId: bestId(validation) ?? response.recommendation.strategyId, why: '' } }
+  }
+  return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: first.meta, repaired, repairRounds, repairMeta } }
 }
 
 export type RevisionResult =
@@ -128,31 +277,25 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
     turnstileToken: opts.turnstileToken,
   })
   if (!res.ok) return { ok: false, error: res.error, message: res.message }
+  const now = opts.now ?? Date.now
+  const startedAt = now()
   const merged: Strategy[] = mergeRevision(prev.response.strategies, res.data)
-  let validation = validateStrategies(profile, merged, { programId: prev.context.student.programId })
+  // a user edit does not have to restore the number of strategies
+  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints: prev.constraints, studentCampus: studentCampusOf(profile), minStrategies: 1 }
+  let validation = validateStrategies(profile, merged, validateCtx)
   let meta = res.meta
   let repaired = false
   let data = res.data
   if (validation.severe.length > 0 && opts.repair !== false) {
-    const fix = await transport.revise({
-      goal: prev.goal,
-      lang: prev.lang,
-      context: prev.context,
-      current: validation.strategies.map(toCompact),
-      request: 'Fix the validation issues listed; change nothing else.',
-      mode: 'repair',
-      issues: issueLines(validation),
-      turnstileToken: opts.turnstileToken,
+    const out = await repairLoop({
+      profile, goal: prev.goal, lang: prev.lang, context: prev.context, constraints: prev.constraints, validation, validateCtx, transport,
+      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, onCall: opts.onCall,
     })
-    if (fix.ok) {
-      const merged2 = mergeRevision(validation.strategies.map((v) => v.strategy), fix.data)
-      const v2 = validateStrategies(profile, merged2, { programId: prev.context.student.programId })
-      if (v2.severe.length <= validation.severe.length) {
-        validation = v2
-        repaired = true
-        meta = fix.meta
-        data = { ...data, recommendation: fix.data.recommendation }
-      }
+    if (out.accepted) {
+      validation = out.validation
+      repaired = true
+      meta = out.meta ?? meta
+      if (out.recommendation) data = { ...data, recommendation: out.recommendation }
     }
   }
   const response: StrategyResponse = {

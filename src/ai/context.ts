@@ -1,4 +1,4 @@
-import { nextPlanningTerm } from '../lib/terms.ts'
+import { formatTerm, nextPlanningTerm, nextTerms } from '../lib/terms.ts'
 import { controlCharsRe } from '../lib/ctrl.ts'
 import { cleanForAi, scrubText } from '../lib/deidentify.ts'
 import { computeStanding, creditSummary, parseTerm, compareTerms } from '../lib/engine.ts'
@@ -194,6 +194,15 @@ export function renderContext(c: ContextPayload): string {
   lines.push(
     `NUMBERS (computed by code, trust these): GPA ${s.gpa === null ? 'n/a' : s.gpa.toFixed(2)} (${s.gpaHours} GPA hrs)${s.programGpa !== undefined ? ` | program GPA ${s.programGpa.toFixed(2)}` : ''} | earned ${s.earnedCredits} cr (upper ${s.upperLevelCredits}, transfer/test ${s.transferCredits}) | in progress ${s.inProgressCredits} cr | still needed for 120/45: ${s.creditsToGraduate} cr total, ${s.upperToGraduate} cr upper-level`,
   )
+  const need = Math.max(s.creditsToGraduate, s.upperToGraduate)
+  const start = parseTerm(s.nextTerm)
+  if (need > 0 && start) {
+    const finish = (perTerm: number): string => {
+      const n = Math.ceil(need / perTerm)
+      return n <= 1 ? formatTerm(start) : formatTerm(nextTerms(start, n - 1, { includeSummer: false }).at(-1) ?? start)
+    }
+    lines.push(`PLAN LENGTH (computed by code): ${need} cr still needed = ${Math.ceil(need / 15)} regular terms at 15 cr, ending ${finish(15)} (${finish(18)} at the 18 cr maximum). A plan that ends earlier is incomplete; leave terms add to the length.`)
+  }
   if (c.completed.length) lines.push(`COMPLETED (code grade term): ${c.completed.join('; ')}`)
   if (c.inProgress.length) lines.push(`IN PROGRESS: ${c.inProgress.join('; ')}`)
   if (c.transfer.length) lines.push(`TRANSFER/TEST: ${c.transfer.join('; ')}`)

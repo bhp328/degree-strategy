@@ -1,0 +1,7 @@
+{
+  "id": "fairfax-last-two-en",
+  "sample": "econ",
+  "asOf": "2026-12-06",
+  "goal": "I want to graduate on time and spend my last two semesters at Fairfax. I would like at most 15 credits a term.",
+  "expect": { "lastNFairfax": 2 }
+}

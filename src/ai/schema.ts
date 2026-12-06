@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cleanModelConstraints } from './constraints.ts'
 
 /* ---------- vocabulary ---------- */
 
@@ -35,7 +36,8 @@ export type StrategyCourse = z.infer<typeof PlanCourseSchema>
 export const SemesterSchema = z.object({
   /** "Fall 2027" */
   term: z.string(),
-  campus: z.enum(['Songdo', 'Fairfax', 'Other']),
+  /** "None" for leave/internship terms (no campus attendance). "Other" is tolerated and normalised by code. */
+  campus: z.enum(['Songdo', 'Fairfax', 'Other', 'None']),
   kind: z.enum(['study', 'leave', 'summer', 'intern']),
   courses: z.array(PlanCourseSchema),
 })
@@ -54,8 +56,17 @@ export const StrategySchema = z.object({
 })
 export type Strategy = z.infer<typeof StrategySchema>
 
+/** Constraints the model understood from the goal. Code checks them (merged with its own parse of the goal). */
+export const ConstraintsSchema = z.object({
+  leaveTerms: z.array(z.string()).optional(),
+  fairfaxTerms: z.array(z.string()).optional(),
+  lastNTermsCampus: z.object({ n: z.number(), campus: z.enum(['Fairfax', 'Songdo']) }).optional(),
+})
+export type ModelConstraints = z.infer<typeof ConstraintsSchema>
+
 export const StrategyResponseSchema = z.object({
   understanding: z.string(),
+  constraints: ConstraintsSchema.optional(),
   findings: z.array(FindingSchema),
   strategies: z.array(StrategySchema),
   recommendation: z.object({ strategyId: z.string(), why: z.string() }),
@@ -123,11 +134,31 @@ function fixCredits(x: unknown): unknown {
   return x
 }
 
+const CAMPUS_VALUES = ['Songdo', 'Fairfax', 'Other', 'None'] as const
+
+/** Case/wording tolerant campus label: unknown text becomes "Other", empty or "n/a" becomes "None". */
+export function normalizeCampus(v: unknown): (typeof CAMPUS_VALUES)[number] {
+  const t = typeof v === 'string' ? v.trim().toLowerCase() : ''
+  if (/fairfax|페어팩스/.test(t)) return 'Fairfax'
+  if (/songdo|송도|korea|incheon/.test(t)) return 'Songdo'
+  if (t === '' || /^(none|n\/a|na|-|—|null|없음)$/.test(t)) return 'None'
+  return 'Other'
+}
+
 /** Small, safe repairs before validation: numeric strings for credits, missing optional arrays. */
 export function normalizeRaw(raw: unknown): unknown {
   const o = fixCredits(raw)
   if (!o || typeof o !== 'object' || Array.isArray(o)) return o
   const r = { ...(o as Record<string, unknown>) }
+  if (r['constraints'] !== undefined) {
+    const c = cleanModelConstraints(r['constraints'])
+    const clean: Record<string, unknown> = {}
+    if (c.leaveTerms?.length) clean['leaveTerms'] = c.leaveTerms
+    if (c.fairfaxTerms?.length) clean['fairfaxTerms'] = c.fairfaxTerms
+    if (c.lastN) clean['lastNTermsCampus'] = { n: c.lastN.n, campus: c.lastN.campus }
+    if (Object.keys(clean).length > 0) r['constraints'] = clean
+    else delete r['constraints']
+  }
   for (const k of ['findings', 'nextActions', 'advisorQuestions', 'changes']) if (r[k] === undefined) r[k] = []
   if (Array.isArray(r['strategies'])) {
     r['strategies'] = r['strategies'].map((s: unknown) => {
@@ -139,6 +170,7 @@ export function normalizeRaw(raw: unknown): unknown {
           if (!m || typeof m !== 'object') return m
           const y = { ...(m as Record<string, unknown>) }
           if (y['courses'] === undefined) y['courses'] = []
+          y['campus'] = normalizeCampus(y['campus'])
           if (Array.isArray(y['courses'])) {
             y['courses'] = y['courses'].map((c: unknown) => (c && typeof c === 'object' ? { why: '', satisfies: [], ...(c as Record<string, unknown>) } : c))
           }

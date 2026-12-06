@@ -1,0 +1,7 @@
+{
+  "id": "intern-fairfax-ko",
+  "sample": "econ",
+  "asOf": "2026-12-06",
+  "goal": "Fall 2027 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고, 마지막 두 학기는 Fairfax에서 보내고 싶어.",
+  "expect": { "leaveTerms": ["Fall 2027"], "lastNFairfax": 2 }
+}

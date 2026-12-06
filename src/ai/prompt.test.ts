@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest'
+import { CONTEXT_TOKEN_BUDGET, buildAnalyzeRequest, estimateTokens, renderContext } from './context'
+import { REVISE_SYSTEM_PROMPT, SYSTEM_PROMPT, buildAnalyzeMessages, buildReviseMessages } from './prompt'
+import { buildRepairRequest } from './repair'
+import { parseGoalConstraints } from './constraints'
+import { completePlan, strat, sem, freeCodes, syntheticProfile } from './testkit'
+import { validateStrategies, toCompact } from './validate'
+
+const profile = syntheticProfile()
+const goal = 'Fall 2027 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고, 마지막 두 학기는 Fairfax에서 보내고 싶어.'
+
+test('prompts stay inside the token budget', () => {
+  const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-06', lang: 'ko' })
+  expect(estimateTokens(renderContext(req.context))).toBeLessThanOrEqual(CONTEXT_TOKEN_BUDGET)
+  const m = buildAnalyzeMessages(req)
+  expect(estimateTokens(m.system)).toBeLessThanOrEqual(2500)
+  expect(estimateTokens(REVISE_SYSTEM_PROMPT)).toBeLessThanOrEqual(2600)
+  expect(estimateTokens(m.system) + estimateTokens(m.user)).toBeLessThanOrEqual(5300)
+})
+
+test('the context states the plan length computed by code', () => {
+  const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-06', lang: 'ko' })
+  expect(renderContext(req.context)).toMatch(/PLAN LENGTH \(computed by code\): 78 cr still needed = 6 regular terms at 15 cr, ending Fall 2029 \(Spring 2029 at the 18 cr maximum\)/)
+})
+
+test('the system prompt demands 2-3 strategies, concrete codes, campus None for leave and echoed constraints', () => {
+  expect(SYSTEM_PROMPT).toMatch(/return 2 or 3 \(never 1\)/)
+  expect(SYSTEM_PROMPT).toMatch(/concrete code/)
+  expect(SYSTEM_PROMPT).toMatch(/leave and intern terms use "None"/)
+  expect(SYSTEM_PROMPT).toMatch(/lastNTermsCampus/)
+  expect(REVISE_SYSTEM_PROMPT).toMatch(/ACTION are exact instructions/)
+})
+
+test('a prescriptive repair request reaches the model inside the revise prompt', () => {
+  const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-06', lang: 'ko' })
+  const c = parseGoalConstraints(goal)
+  const short = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5))])
+  const report = validateStrategies(profile, [short, completePlan('B')], { constraints: c })
+  const rr = buildRepairRequest(profile, report, c)!
+  const m = buildReviseMessages({ goal: req.goal, lang: req.lang, context: req.context, current: report.strategies.map(toCompact).slice(0, 1), request: rr.request, mode: 'repair', issues: rr.issues })
+  expect(m.user).toMatch(/ACTION append exactly these terms after Spring 2027/)
+})

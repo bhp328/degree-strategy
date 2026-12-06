@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { buildAnalyzeRequest } from '../ai/context'
+import { runAnalysis } from '../ai/pipeline'
+import type { Transport } from '../ai/pipeline'
 import { ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
-import { issueLines, toCompact as compactValidated, validateStrategies } from '../ai/validate'
+import type { ApiResult } from '../ai/schema'
 import { cleanForAi } from '../lib/deidentify'
 import { prereqMapFor, resolveProgram } from '../ai/knowledge'
 import { computeFindings } from '../lib/findings'
@@ -127,6 +129,31 @@ export function useStore(): Store {
   const s = useContext(Ctx)
   if (!s) throw new Error('StoreProvider missing')
   return s
+}
+
+/** Adapts the browser client (which throws and retries one throttle) to the pipeline's Transport. */
+function apiTransport(signal: AbortSignal): Transport {
+  async function call<T>(run: () => Promise<api.ApiData>, accept: (data: unknown) => T | null): Promise<ApiResult<T>> {
+    try {
+      const res = await run()
+      const data = accept(res.data)
+      if (data === null) return { ok: false, error: 'invalid', message: 'invalid response' }
+      return { ok: true, data, meta: { provider: res.provider ?? '', model: res.model ?? '', latencyMs: 0 } }
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
+      return { ok: false, error: err.kind, message: err.message }
+    }
+  }
+  return {
+    analyze: (req) => call(() => api.analyze(req, signal), (d) => {
+      const r = StrategyResponseSchema.safeParse(d)
+      return r.success && r.data.strategies.length > 0 ? r.data : null
+    }),
+    revise: (req) => call(() => api.revise(req, signal), (d) => {
+      const r = ReviseResponseSchema.safeParse(d)
+      return r.success ? r.data : null
+    }),
+  }
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -301,48 +328,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setBusy({ kind: 'analyze', phase: 'prepare', startedAt: Date.now() })
       try {
         await new Promise((r) => setTimeout(r, 120))
-        const req = buildAnalyzeRequest(profile, g, { lang })
-        setBusy((b) => (b ? { ...b, phase: 'wait' } : b))
-        const res = await api.analyze(req, ctl.signal)
-        setBusy((b) => (b ? { ...b, phase: 'check' } : b))
-        const raw = StrategyResponseSchema.safeParse(res.data)
-        if (!raw.success || raw.data.strategies.length === 0) throw new ApiError('invalid', 'no strategies')
-        const constraints = { programId: req.context.student.programId, earliestTerm: req.context.standing.nextTerm }
-        let result = raw.data
-        let validation = validateStrategies(profile, result.strategies, constraints)
-        let provider = res.provider
-        if (validation.severe.length && !ctl.signal.aborted) {
-          setBusy((b) => b ? { ...b, phase: 'wait' } : b)
-          try {
-            const fix = await api.revise({
-              ...req,
-              mode: 'repair',
-              request: 'Fix the issues while preserving the student constraints and the differences between options.',
-              issues: issueLines(validation),
-              current: validation.strategies.slice(0, 4).map(compactValidated),
-            }, ctl.signal)
-            const revised = ReviseResponseSchema.safeParse(fix.data)
-            if (revised.success) {
-              const updates = revised.data
-              const strategies = result.strategies.map((plan) => updates.strategies.find((update) => update.id === plan.id) ?? plan)
-              const repaired = validateStrategies(profile, strategies, constraints)
-              // A repair must not introduce new hard failures into a previously valid strategy.
-              const improves = repaired.severe.length < validation.severe.length
-                && repaired.strategies.every((plan, i) => plan.issues.filter((issue) => issue.severity === 'error').length
-                  <= (validation.strategies[i]?.issues.filter((issue) => issue.severity === 'error').length ?? 0))
-              if (improves) {
-                result = { ...result, strategies, recommendation: updates.recommendation }
-                validation = repaired
-                provider = fix.provider ?? provider
-              }
-            }
-          } catch (e) {
-            if (ctl.signal.aborted) throw e
-          }
-        }
+        const result = await runAnalysis(profile, g, apiTransport(ctl.signal), {
+          lang,
+          onCall: () => setBusy((b) => (b ? { ...b, phase: 'wait' } : b)),
+        })
         if (ctl.signal.aborted) return
-        const parsed = readResponse(result)
-        const valid = validation.strategies.filter((plan) => !plan.issues.some((issue) => issue.severity === 'error'))
+        if (!result.ok) {
+          if (result.error === 'aborted') return
+          finishWithBaseline(g, { scope: 'analyze', kind: result.error as api.ApiErrorKind })
+          return
+        }
+        setBusy((b) => (b ? { ...b, phase: 'check' } : b))
+        const { state } = result
+        const provider = (state.repaired ? state.repairMeta?.provider : undefined) || state.meta.provider || undefined
+        const parsed = readResponse(state.response)
+        const valid = state.validation.strategies.filter((plan) => !plan.issues.some((issue) => issue.severity === 'error'))
         if (!valid.some((plan) => plan.strategy.id === parsed.analysis.recommendedId)) {
           parsed.analysis.recommendedId = undefined
           parsed.analysis.recommendWhy = undefined

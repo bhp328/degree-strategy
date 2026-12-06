@@ -13,7 +13,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
   const s = useStore()
   const { t } = s
   const evaluation = s.evals.get(strategy.id)
-  const courseName = (code: string) => isPlaceholder(code) ? t(code.startsWith('FREE 3') ? 'ws.placeholderUp' : 'ws.placeholder') : code
+  const courseName = (code: string, credits?: number) => isPlaceholder(code) ? `${t(code.startsWith('FREE 3') ? 'ws.placeholderUp' : 'ws.placeholder')}${credits ? ` ${credits}${t('ws.credits')}` : ''}` : code
 
   return <ol className="tl">
     {strategy.semesters.map((term) => (
@@ -23,7 +23,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
             <span className="t-term num">{term.term}<small>{term.campus || t(`kind.${term.kind}`)}</small></span>
             <span className="mk"><Sq kind={sqKind(term)} fx={isFairfax(term)} grad={evaluation?.gradTerm === term.term} /></span>
             <span className="codes">
-              {term.kind === 'leave' ? t('kind.leave') : term.courses.slice(0, 3).map((c) => courseName(c.code)).join(' · ') || t('ws.emptyTerm')}
+              {term.kind === 'leave' ? t('kind.leave') : term.courses.slice(0, 3).map((c) => courseName(c.code, c.credits)).join(' · ') || t('ws.emptyTerm')}
               {term.kind !== 'leave' && term.courses.length > 3 ? <em> {t('ws.codesMore', { n: term.courses.length - 3 })}</em> : null}
             </span>
             <span className="cr num">{term.kind === 'leave' ? 0 : term.courses.reduce((n, c) => n + c.credits, 0)} <small>{t('ws.credits')}</small></span>

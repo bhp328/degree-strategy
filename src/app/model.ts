@@ -120,7 +120,9 @@ export function readStrategy(raw: unknown, index: number): Strategy | null {
       })
     }
     const kind: SemKind = s.kind === 'leave' || s.kind === 'summer' || s.kind === 'intern' ? s.kind : 'study'
-    semesters.push({ term, kind, campus: str(s.campus, 40) || undefined, courses })
+    // "None"/"Other" mean no usable campus (leave and internship terms): the UI shows the term kind instead.
+    const campus = str(s.campus, 40)
+    semesters.push({ term, kind, campus: /^(none|other|n\/a|-)?$/i.test(campus) ? undefined : campus, courses })
   }
   semesters.sort((a, b) => compareTerms(a.term, b.term))
   const id = str(raw.id, 24) || String.fromCharCode(65 + index)
