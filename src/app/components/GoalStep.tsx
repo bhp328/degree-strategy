@@ -3,6 +3,7 @@ import { useStore } from '../store'
 import { TopBar } from './Chrome'
 import { FindingList } from './Findings'
 import { ConsentPrompt, PrivacyNotice } from './PrivacyNotice'
+import { MilitaryField } from './MilitaryField'
 
 const EXAMPLES = ['next', 'retake', 'military', 'fairfax', 'intern', 'career'] as const
 
@@ -60,6 +61,7 @@ export function GoalStep() {
         />
         {empty ? <p className="field-err" role="alert">{t('goal.empty')}</p> : null}
         <p className="edit-guide">{s.lang === 'ko' ? '휴학 시작·복학 학기, Fairfax 희망 학기, 확정 등록·대기 과목, 아직 모르는 성적을 함께 적어 주세요. PDF에는 다음 수강신청 상태와 개인 일정이 없을 수 있어요.' : 'Include leave and return terms, Fairfax plans, registered or waitlisted courses, and pending grades.'}</p>
+        <MilitaryField goal={text} />
         <div className="chips" role="group" aria-label={t('goal.chips')}>
           {EXAMPLES.map((k) => (
             <button key={k} type="button" className="chip" disabled={running} onClick={() => setText(t(`ex.${k}.full` as 'ex.next.full'))}>
