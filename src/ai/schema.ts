@@ -32,6 +32,8 @@ export const PlanCourseSchema = z.object({
   credits: z.number(),
   why: z.string(),
   satisfies: z.array(z.string()),
+  /** "code-fill": a slot code added so the plan reaches 120/45. Not a course; the student picks one. Never set by the AI. */
+  source: z.enum(['code-fill']).optional(),
 })
 export type StrategyCourse = z.infer<typeof PlanCourseSchema>
 
@@ -97,12 +99,24 @@ export type ReviseResponse = z.infer<typeof ReviseResponseSchema>
 
 const schemaCache = new Map<string, Record<string, unknown>>()
 
+function stripKey(node: unknown, key: string): void {
+  if (Array.isArray(node)) for (const x of node) stripKey(x, key)
+  else if (node && typeof node === 'object') {
+    const o = node as Record<string, unknown>
+    const props = o['properties']
+    if (props && typeof props === 'object') delete (props as Record<string, unknown>)[key]
+    if (Array.isArray(o['required'])) o['required'] = o['required'].filter((k) => k !== key)
+    for (const v of Object.values(o)) stripKey(v, key)
+  }
+}
+
 /** JSON Schema handed to providers (draft-07 subset, no $schema key). Cached: building it costs CPU. */
 export function jsonSchemaFor(kind: 'strategy' | 'revise'): Record<string, unknown> {
   const hit = schemaCache.get(kind)
   if (hit) return hit
   const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
   delete js['$schema']
+  stripKey(js, 'source') // "source" is set by code only; the model must not see it, or it would echo it on every course
   schemaCache.set(kind, js)
   return js
 }
@@ -174,7 +188,12 @@ export function normalizeRaw(raw: unknown): unknown {
           if (y['courses'] === undefined) y['courses'] = []
           y['campus'] = normalizeCampus(y['campus'])
           if (Array.isArray(y['courses'])) {
-            y['courses'] = y['courses'].map((c: unknown) => (c && typeof c === 'object' ? { why: '', satisfies: [], ...(c as Record<string, unknown>) } : c))
+            // "source" marks slots written by code; whatever the model sends is discarded
+            y['courses'] = y['courses'].map((c: unknown) => {
+              if (!c || typeof c !== 'object') return c
+              const { source: _ignored, ...rest } = { why: '', satisfies: [], ...(c as Record<string, unknown>) } as Record<string, unknown>
+              return rest
+            })
           }
           return y
         })
@@ -286,6 +305,8 @@ export const ReviseRequestSchema = z.object({
   request: short(1500).min(1),
   mode: z.enum(['user', 'repair']).default('user'),
   issues: list(30, 240).optional(),
+  /** Output-token cap for this call (repairs ask for little). The worker never goes above its own limit. */
+  maxTokens: z.number().int().min(500).max(8000).optional(),
   turnstileToken: short(2100).optional(),
 })
 export type ReviseRequest = z.infer<typeof ReviseRequestSchema>
@@ -310,6 +331,8 @@ export interface ApiErr {
   ok: false
   error: string
   message: string
+  /** Seconds the provider asked us to wait before retrying, when it said. */
+  retryAfterSeconds?: number
   failed?: ProviderMeta['failed']
 }
 export type ApiResult<T> = ApiOk<T> | ApiErr

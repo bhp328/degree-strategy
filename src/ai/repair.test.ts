@@ -25,7 +25,7 @@ test('prescribes the exact terms, credits and campus to append', () => {
   expect(rr.issues).toContain('[A] ACTION append exactly these terms after Spring 2028: Fall 2028 (Songdo, study, 12 cr); Spring 2029 (Songdo, study, 12 cr); Fall 2029 (Fairfax, study, 12 cr); Spring 2030 (Fairfax, study, 12 cr).')
   expect(rr.issues.join('\n')).toMatch(/\+48 cr total/)
   expect(rr.issues.join('\n')).toMatch(/Unplanned requirement courses to use first: ECON 399, ECON 322/)
-  expect(rr.request).toMatch(/Return ONLY: A /)
+  expect(rr.request).toMatch(/Return ONLY strategy A, with ONLY the semesters you changed or added/)
   expect(rr.request).toMatch(/leave .*Fall 2027/)
   for (const line of rr.issues) expect(line.length).toBeLessThanOrEqual(240)
 })

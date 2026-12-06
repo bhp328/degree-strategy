@@ -82,7 +82,7 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   try {
     return await postOnce(path, body, signal)
   } catch (error) {
-    if (!(error instanceof ApiError) || error.message !== 'provider_rate_limit' || !error.retryAfterSeconds || error.retryAfterSeconds > 60) throw error
+    if (!(error instanceof ApiError) || error.message !== 'provider_rate_limit' || !error.retryAfterSeconds || error.retryAfterSeconds > 30) throw error
     await new Promise<void>((resolve, reject) => {
       const cancel = () => {
         clearTimeout(timer)

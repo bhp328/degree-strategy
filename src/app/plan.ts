@@ -124,6 +124,13 @@ export function isPlaceholder(code: string): boolean {
   return PLACEHOLDER_RE.test(code)
 }
 
+/** Display name of a plan course: real code, a generic placeholder, or a slot the code filled. */
+export function courseLabel(c: Pick<PCourse, 'code' | 'credits' | 'source'>, t: (key: 'ws.placeholder' | 'ws.placeholderUp' | 'ws.codeFill' | 'ws.codeFillUp' | 'ws.credits', vars?: Record<string, string | number>) => string, withCredits = true): string {
+  if (c.source === 'code-fill') return t(c.code.startsWith('FREE 3') ? 'ws.codeFillUp' : 'ws.codeFill', { n: c.credits })
+  if (!isPlaceholder(c.code)) return c.code
+  return `${t(c.code.startsWith('FREE 3') ? 'ws.placeholderUp' : 'ws.placeholder')}${withCredits && c.credits ? ` ${c.credits}${t('ws.credits')}` : ''}`
+}
+
 interface Need {
   code: string
   credits: number

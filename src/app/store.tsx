@@ -20,6 +20,7 @@ import { makeT } from './i18n'
 import type { TFn } from './i18n'
 import { readResponse, toCompact } from './model'
 import type { Analysis, Finding, Strategy } from './model'
+import { baselineForGoal } from './baselineGoal'
 import { baselinePlan, cloneStrategy, evaluate, toPlan } from './plan'
 import type { Evaluated } from './plan'
 
@@ -141,7 +142,7 @@ function apiTransport(signal: AbortSignal): Transport {
       return { ok: true, data, meta: { provider: res.provider ?? '', model: res.model ?? '', latencyMs: 0 } }
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
-      return { ok: false, error: err.kind, message: err.message }
+      return { ok: false, error: err.kind, message: err.message, ...(err.retryAfterSeconds ? { retryAfterSeconds: err.retryAfterSeconds } : {}) }
     }
   }
   return {
@@ -303,8 +304,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const finishWithBaseline = useCallback(
     (g: string, err: AppError | null) => {
       setGoalState(g)
-      setStrategies(baseline ? [baseline] : [])
-      setSelectedId(baseline?.id ?? null)
+      const draft = profile && baseline ? baselineForGoal(profile, baseline, g, lang, prereqs) : baseline
+      setStrategies(draft ? [draft] : [])
+      setSelectedId(draft?.id ?? null)
       setAnalysis(null)
       setProvider(null)
       setLastChange(null)
@@ -313,7 +315,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setError(err)
       setStage('workspace')
     },
-    [baseline],
+    [baseline, profile, lang, prereqs],
   )
 
   const showBaseline = useCallback((g: string) => finishWithBaseline(g, null), [finishWithBaseline])

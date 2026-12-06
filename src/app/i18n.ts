@@ -171,6 +171,9 @@ const ko = {
   'ws.noStrategies': '표시할 전략이 없어요.',
   'ws.placeholder': '자유 선택 과목',
   'ws.placeholderUp': '상급 선택 과목',
+  'ws.codeFill': '남은 요건 {n}학점 (과목 미정)',
+  'ws.codeFillUp': '남은 요건 {n}학점 · 상급 300+ (과목 미정)',
+  'ws.codeFillNote': '추정 · 코드가 채운 자리예요. 과목은 직접 고르세요.',
 
   'kind.study': '수강',
   'kind.leave': '휴학',
@@ -388,6 +391,9 @@ const en: Record<Key, string> = {
   'ws.noStrategies': 'No strategies to show.',
   'ws.placeholder': 'Free elective',
   'ws.placeholderUp': 'Upper-level elective',
+  'ws.codeFill': 'Remaining requirement, {n} cr (course not chosen)',
+  'ws.codeFillUp': 'Remaining requirement, {n} cr · upper 300+ (course not chosen)',
+  'ws.codeFillNote': 'Estimate: a slot filled by code. Pick the course yourself.',
 
   'kind.study': 'Study',
   'kind.leave': 'Leave',

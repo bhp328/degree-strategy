@@ -28,6 +28,24 @@ export function strategyScore(v: ValidatedStrategy): number {
 
 const hasErrors = (v: ValidatedStrategy): boolean => v.issues.some((i) => i.severity === 'error')
 
+/** Ids to repair, worst first; a missing second strategy comes last as a new id. One id per model call. */
+export function repairTargets(report: ValidationReport): string[] {
+  const ids = [...report.strategies].filter(hasErrors).sort((a, b) => strategyScore(b) - strategyScore(a)).map((v) => v.strategy.id)
+  if (report.strategies.length < 2) {
+    const used = new Set(report.strategies.map((v) => v.strategy.id))
+    ids.push(['B', 'C', 'D', 'A'].find((x) => !used.has(x)) ?? 'B')
+  }
+  return ids
+}
+
+/** Terms the repair of one strategy touches: terms named by its errors plus the last two (where terms get appended). */
+export function affectedTerms(v: ValidatedStrategy): Set<string> {
+  const out = new Set<string>()
+  for (const i of v.issues) if (i.severity === 'error' && i.term) out.add(i.term)
+  for (const m of [...v.strategy.semesters].sort((a, b) => compareTerms(a.term, b.term)).slice(-2)) out.add(m.term)
+  return out
+}
+
 /** Regular terms strictly after `from`, skipping Summer, at most `n`. */
 function regularAfter(from: Term, n: number): Term[] {
   const out: Term[] = []
@@ -85,7 +103,7 @@ export function buildRepairRequest(
   profile: AcademicProfile,
   report: ValidationReport,
   constraints: GoalConstraints,
-  opts: { studentCampus?: RuleCampus | null; maxIssues?: number } = {},
+  opts: { studentCampus?: RuleCampus | null; maxIssues?: number; /** Repair only this strategy id (one model call per strategy). */ only?: string } = {},
 ): RepairRequest | null {
   const lines: string[] = []
   const targets: string[] = []
@@ -97,6 +115,7 @@ export function buildRepairRequest(
 
   for (const v of report.strategies) {
     if (!hasErrors(v)) continue
+    if (opts.only && v.strategy.id !== opts.only) continue
     const s = v.strategy
     const id = s.id
     targets.push(id)
@@ -203,9 +222,8 @@ export function buildRepairRequest(
     }
   }
 
-  if (report.strategies.length < 2) {
-    const used = new Set(report.strategies.map((v) => v.strategy.id))
-    const newId = ['B', 'C', 'D', 'A'].find((x) => !used.has(x)) ?? 'B'
+  const newId = report.strategies.length < 2 ? repairTargets(report).at(-1) ?? 'B' : null
+  if (newId && (!opts.only || opts.only === newId)) {
     targets.push(newId)
     const sum = creditSummary(profile.attempts)
     const base = report.strategies[0]?.strategy
@@ -214,7 +232,11 @@ export function buildRepairRequest(
 
   if (lines.length === 0) return null
   const cons = describeConstraints(constraints)
-  const request = `Apply every ACTION line literally (exact terms, campus, credits). Return ONLY: ${targets.join(', ')} (complete strategy objects, same ids).${cons ? ` Student constraints (authoritative): ${cons}.` : ''}${candidateText ? ` ${candidateText}` : ''}`.slice(0, 1400)
+  const partial = targets.length === 1 && !(newId && targets[0] === newId)
+  const returnRule = partial
+    ? `Return ONLY strategy ${targets[0]}, with ONLY the semesters you changed or added (complete semester objects; every other term stays as it is; keep name and thesis short).`
+    : `Return ONLY: ${targets.join(', ')} (complete strategy objects, same ids).`
+  const request = `Apply every ACTION line literally (exact terms, campus, credits). ${returnRule}${cons ? ` Student constraints (authoritative): ${cons}.` : ''}${candidateText ? ` ${candidateText}` : ''}`.slice(0, 1400)
   const max = opts.maxIssues ?? 28
   return { issues: lines.slice(0, max).map((l) => l.slice(0, 240)), request, targetIds: targets }
 }

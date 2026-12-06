@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { parseGoalConstraints } from './constraints'
-import { parseStrategyResponse } from './schema'
+import { jsonSchemaFor, parseStrategyResponse } from './schema'
 import { completePlan, freeCodes, sem, strat, syntheticProfile } from './testkit'
 import { buildRepairRequest, strategyScore } from './repair'
 import { validateStrategies } from './validate'
@@ -185,4 +185,12 @@ test('upper-level shortfall is prioritised: it weighs double in the score and ge
   expect(strategyScore(v)).toBeGreaterThanOrEqual(v.computed.creditsShortfall + v.computed.upperShortfall * 2)
   const rr = buildRepairRequest(profile, validateStrategies(profile, [plan], { minStrategies: 1 }), parseGoalConstraints('plain goal'))!
   expect(rr.issues.join('\n')).toMatch(/PRIORITY upper-level: \d+ cr numbered 300\+ are still missing/)
+})
+
+test('a model cannot mark its own courses as code-filled, and the schema it sees has no such field', () => {
+  const raw = JSON.stringify({ understanding: 'u', findings: [], strategies: [{ id: 'A', name: 'a', thesis: 't', semesters: [{ term: 'Spring 2027', campus: 'Songdo', kind: 'study', courses: [{ code: 'ECON 306', credits: 3, why: '', satisfies: [], source: 'code-fill' }] }], pros: [], cons: [], risks: [], graduationTermClaim: '' }], recommendation: { strategyId: 'A', why: '' }, nextActions: [], advisorQuestions: [] })
+  const r = parseStrategyResponse(raw)
+  expect(r.ok && r.data.strategies[0]?.semesters[0]?.courses[0]).not.toHaveProperty('source')
+  expect(JSON.stringify(jsonSchemaFor('strategy'))).not.toContain('code-fill')
+  expect(JSON.stringify(jsonSchemaFor('revise'))).not.toContain('code-fill')
 })

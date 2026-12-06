@@ -57,7 +57,7 @@ function withRetryAfter(inner: Transport, log: { calls: number; providers: strin
       const wait = Math.max(0, ...(r.failed ?? []).map((a) => (a as { retryAfterSeconds?: number }).retryAfterSeconds ?? 0))
       if (r.error === 'provider_rate_limit' || (r.failed?.length && r.failed.every((a) => a.reason === 'http_429'))) {
         log.throttled++
-        if (attempt === 0 && wait > 0 && wait <= 60) {
+        if (attempt === 0 && wait > 0 && wait <= 30) {
           await sleep(wait * 1000 + 250)
           continue
         }
@@ -114,6 +114,8 @@ for (const [n, c] of cases.entries()) {
       courses: all.length,
       terms: s.semesters.length,
       lastBig,
+      filled: s.semesters.flatMap((m) => m.courses).filter((x) => (x as { source?: string }).source === 'code-fill').reduce((n, x) => n + x.credits, 0),
+      maxTerm: Math.max(0, ...s.semesters.map((m) => m.courses.reduce((n, x) => n + x.credits, 0))),
       nextTermStudy: c.expect.nextTermStudy ? Number(s.semesters.some((m) => normalizeTerm(m.term) === res.state.context.standing.nextTerm && m.kind === 'study' && m.courses.length > 0)) : null,
       summerOver: s.semesters.filter((m) => /^summer/i.test(m.term) && m.courses.reduce((n, x) => n + x.credits, 0) > 12).length,
       koName: korean && !/[가-힯]/.test(s.name) ? 1 : 0,
@@ -151,7 +153,7 @@ for (const [n, c] of cases.entries()) {
     verification: (res.state as { verification?: unknown }).verification ?? null,
   }
   rows.push(row)
-  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq} lastBig${p.lastBig} koName${p.koName} koProse${p.koProse} nextTermStudy${p.nextTermStudy} summerOver${p.summerOver}`).join(' | ')
+  const fmt = per.map((p) => `${p.id}: short ${p.short}/${p.upperShort}u dup${p.dup} err${p.errors} campusV${p.campusViol} leaveV${p.leaveViol} other${p.otherCampus} free${p.placeholders}/${p.courses} freeReq${p.phReq} lastBig${p.lastBig} koName${p.koName} koProse${p.koProse} filled${p.filled} maxTerm${p.maxTerm} nextTermStudy${p.nextTermStudy} summerOver${p.summerOver}`).join(' | ')
   const trust = `falsePrereq ${falsePrereq} officialNoCite ${officialNoCite} koFindings ${koFindings} militaryAssumptionShown ${assumedMilitary}`
   console.log(`${c.id.padEnd(22)} strat ${strategies.length} sev ${row.pipelineSevere} calls ${log.calls} (429 x${log.throttled}) ${(latencyMs / 1000).toFixed(0)}s ${row.providers} ${row.repaired ? `repaired(${row.repairRounds})` : 'no-repair'}\n   ${fmt}\n   ${trust}`)
   if (flag('plans')) for (const p of per) console.log(`   plan ${p.id}: ${p.plan}`)

@@ -6,7 +6,7 @@ import { completePlan, freeCodes, sem, strat, syntheticProfile } from './testkit
 const profile = syntheticProfile()
 const meta = (provider = 'fake') => ({ provider, model: 'm', latencyMs: 1 })
 const GOAL = 'Fall 2027 인턴십 때문에 한 학기 쉬고 싶어. 졸업은 최대한 안 늦추고, 마지막 두 학기는 Fairfax에서 보내고 싶어.'
-const OPTS = { asOf: '2026-12-06', lang: 'ko' as const }
+const OPTS = { asOf: '2026-12-06', lang: 'ko' as const, sleep: async () => undefined }
 
 const analysisOf = (strategies: Strategy[], extra: Partial<StrategyResponse> = {}): ApiResult<StrategyResponse> => ({
   ok: true,
@@ -48,10 +48,37 @@ test('one short strategy: the repair request is prescriptive and the result has 
   expect(calls).toHaveLength(1)
   expect(calls[0]?.mode).toBe('repair')
   expect(calls[0]?.issues?.join('\n')).toMatch(/ACTION append exactly these terms after Fall 2027: Spring 2028 \(Songdo, study, 15 cr\); Fall 2028 \(Songdo, study, 12 cr\)/)
-  expect(calls[0]?.issues?.join('\n')).toMatch(/ACTION add ONE new strategy, id "B"/)
+  expect(calls[0]?.issues?.join('\n')).not.toMatch(/ACTION add ONE new strategy/) // one strategy per call
+  expect(calls[0]?.maxTokens).toBeLessThanOrEqual(4500)
   expect(res.ok && res.state.response.strategies.map((s) => s.id)).toEqual(['A', 'B'])
   expect(res.ok && res.state.validation.severe).toEqual([])
   expect(res.ok && res.state.repairRounds).toBe(1)
+})
+
+test('repairs go one strategy per call: A is fixed first, then a new strategy B is requested', async () => {
+  const short = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'Other', 'leave', [])])
+  const { transport, calls } = fake(analysisOf([short]), [reviseOf([fairfaxTail('A')]), reviseOf([fairfaxTail('B')])])
+  const res = await runAnalysis(profile, GOAL, transport, OPTS)
+  expect(calls).toHaveLength(2)
+  expect(calls[0]?.current.map((c) => c.id)).toEqual(['A'])
+  expect(calls[0]?.request).toMatch(/Return ONLY strategy A, with ONLY the semesters you changed or added/)
+  expect(calls[1]?.issues?.join('\n')).toMatch(/ACTION add ONE new strategy, id "B"/)
+  expect(res.ok && res.state.response.strategies.map((s) => s.id)).toEqual(['A', 'B'])
+  expect(res.ok && res.state.validation.severe).toEqual([])
+})
+
+test('a repair may return only the changed terms; the rest of the strategy stays', async () => {
+  const bad = completePlan('A', () => 'Songdo', 'Fall 2027')
+  bad.semesters.find((m) => m.term === 'Fall 2029')!.campus = 'Songdo'
+  bad.semesters.find((m) => m.term === 'Spring 2030')!.campus = 'Songdo'
+  const onlyTail = strat('A', [sem('Fall 2029', 'Fairfax', 'study', bad.semesters.find((m) => m.term === 'Fall 2029')!.courses.map((c) => c.code)), sem('Spring 2030', 'Fairfax', 'study', bad.semesters.find((m) => m.term === 'Spring 2030')!.courses.map((c) => c.code))])
+  const { transport, calls } = fake(analysisOf([bad, { ...bad, id: 'B' }]), [reviseOf([onlyTail])])
+  const res = await runAnalysis(profile, GOAL, transport, OPTS)
+  if (!res.ok) throw new Error('expected ok')
+  expect(calls[0]?.current[0]?.semesters.length).toBeLessThan(bad.semesters.length) // only the affected terms are sent
+  const a = res.state.response.strategies.find((s) => s.id === 'A')!
+  expect(a.semesters).toHaveLength(bad.semesters.length)
+  expect(a.semesters.filter((m) => m.campus === 'Fairfax').map((m) => m.term)).toEqual(['Fall 2029', 'Spring 2030'])
 })
 
 test('up to two repair rounds; the second recomputes what is still missing', async () => {
@@ -71,17 +98,32 @@ test('a repair that makes a strategy worse is not kept', async () => {
   const worse = strat('A', [sem('Spring 2027', 'Songdo', 'study', ['FREE 300'])])
   const { transport } = fake(analysisOf([short, fairfaxTail('B')]), [reviseOf([worse])])
   const res = await runAnalysis(profile, GOAL, transport, OPTS)
-  expect(res.ok && res.state.response.strategies[0]?.semesters).toHaveLength(2)
   expect(res.ok && res.state.repaired).toBe(false)
+  // the worse answer is dropped; code completes the original plan instead
+  expect(res.ok && res.state.response.strategies[0]?.semesters.find((m) => m.term === 'Spring 2027')?.courses).toHaveLength(5)
+  expect(res.ok && res.state.validation.severe).toEqual([])
 })
 
 test('a provider throttle stops the repair loop at once', async () => {
   const short = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'None', 'leave', [])])
-  const { transport, calls } = fake(analysisOf([short, fairfaxTail('B')]), [{ ok: false, error: 'quota', message: 'http_429' }])
+  const { transport, calls } = fake(analysisOf([short, fairfaxTail('B')]), [{ ok: false, error: 'quota', message: 'http_429', retryAfterSeconds: 90 }])
   const res = await runAnalysis(profile, GOAL, transport, OPTS)
-  expect(calls).toHaveLength(1)
-  expect(res.ok && res.state.validation.severe.join('\n')).toMatch(/does not reach graduation/)
-  expect(res.ok && res.state.response.strategies).toHaveLength(2) // the incomplete strategy is kept, flagged as short
+  expect(calls).toHaveLength(1) // a wait over 30 s: no more repair calls
+  // no repair succeeded, yet the plan is complete: code filled what the AI left out and said so
+  expect(res.ok && res.state.validation.severe).toEqual([])
+  expect(res.ok && res.state.response.strategies).toHaveLength(2)
+  expect(res.ok && res.state.response.strategies[0]?.risks.at(-1)?.text).toMatch(/^코드가 \d+학점을 채웠어요/)
+  expect(res.ok && res.state.verification.completion[0]?.addedCredits).toBeGreaterThan(0)
+})
+
+test('a throttle without Retry-After gets one short pause and one retry, then repair stops', async () => {
+  const short = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'None', 'leave', [])])
+  const pauses: number[] = []
+  const { transport, calls } = fake(analysisOf([short, fairfaxTail('B')]), [{ ok: false, error: 'quota', message: 'http_429' }])
+  const res = await runAnalysis(profile, GOAL, transport, { ...OPTS, sleep: async (ms) => void pauses.push(ms) })
+  expect(calls).toHaveLength(2)
+  expect(pauses).toEqual([2500])
+  expect(res.ok && res.state.validation.severe).toEqual([]) // the plan is completed by code anyway
 })
 
 test('no new repair round starts after the time budget', async () => {
@@ -116,7 +158,7 @@ test('constraints echoed by the model are enforced even when the goal text is un
   const echoed = analysisOf([fairfaxTail('A'), fairfaxTail('B')], { constraints: { fairfaxTerms: ['Fall 2028'] } })
   const { transport, calls } = fake(echoed, [reviseOf([fairfaxTail('A'), fairfaxTail('B')])])
   const res = await runAnalysis(profile, 'Please plan my degree', transport, OPTS)
-  expect(calls[0]?.issues).toEqual(['[A] ACTION set campus "Fairfax" on: Fall 2028.', '[B] ACTION set campus "Fairfax" on: Fall 2028.'])
+  expect(calls[0]?.issues).toEqual(['[A] ACTION set campus "Fairfax" on: Fall 2028.'])
   expect(res.ok && res.state.constraints.fairfaxTerms).toEqual(['Fall 2028'])
 })
 
@@ -211,7 +253,7 @@ test('no translation call when the goal is English or the text is already Korean
 
 test('a provider throttle during repair skips the translation call and still relabels', async () => {
   const short = strat('A', [sem('Spring 2027', 'Songdo', 'study', freeCodes(5)), sem('Fall 2027', 'None', 'leave', [])], { name: 'Slow And Safe' })
-  const { transport, calls } = fake(analysisOf([short, english('B')]), [{ ok: false, error: 'quota', message: 'http_429' }])
+  const { transport, calls } = fake(analysisOf([short, english('B')]), [{ ok: false, error: 'quota', message: 'http_429', retryAfterSeconds: 90 }])
   const res = await runAnalysis(profile, GOAL, transport, OPTS)
   expect(calls).toHaveLength(1)
   expect(res.ok && res.state.response.strategies.map((s) => s.name)).toEqual(['전략 A', '전략 B'])
@@ -240,12 +282,12 @@ test('AI findings that contradict the transcript are dropped before they reach t
 test('a pile-up in the last term is a non-severe risk note', async () => {
   const heavy = fairfaxTail('A')
   const last = heavy.semesters.at(-1)!
-  last.courses = [...last.courses, ...freeCodes(3, false).map((c) => ({ code: c, credits: 3, why: '', satisfies: [] }))]
+  last.courses = [...freeCodes(7, false).map((c) => ({ code: c, credits: 2, why: '', satisfies: [] }))]
   const { transport } = fake(analysisOf([heavy, fairfaxTail('B')]), [])
   const res = await runAnalysis(profile, GOAL, transport, OPTS)
   if (!res.ok) throw new Error('expected ok')
   expect(res.state.validation.severe).toEqual([])
-  expect(res.state.response.strategies[0]?.risks.at(-1)?.text).toMatch(/Spring 2030은 마지막 두 학기 중 하나인데 8과목/)
+  expect(res.state.response.strategies[0]?.risks.at(-1)?.text).toMatch(/Spring 2030은 마지막 두 학기 중 하나인데 7과목/)
   expect(res.state.response.strategies[1]?.risks).toEqual([])
 })
 

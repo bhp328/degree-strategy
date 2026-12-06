@@ -5,11 +5,12 @@ import { prereqMapFor, resolveProgram } from './knowledge.ts'
 import type { AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
 import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
-import { buildRepairRequest, strategyScore } from './repair.ts'
-import { compareTerms } from '../lib/terms.ts'
+import { affectedTerms, buildRepairRequest, repairTargets, strategyScore } from './repair.ts'
+import { compareTerms, normalizeTerm } from '../lib/terms.ts'
 import { addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote } from './annotate.ts'
 import { foreignParts, isForeignText, koreanFallback, wantsKorean } from './language.ts'
 import { verifyAiText, type DroppedItem } from './verify.ts'
+import { completeStrategies, type CompletionReport } from './complete.ts'
 
 /**
  * End-to-end flow shared by the browser and scripts/eval-ai.mts:
@@ -77,9 +78,11 @@ export interface Verification {
   translated: boolean
   /** AI findings that are still not in the student's language (not translated). */
   foreignFindings: number
+  /** What the deterministic completion changed per strategy (moved courses, slots and terms added by code). */
+  completion: CompletionReport[]
 }
 
-export const emptyVerification = (): Verification => ({ dropped: [], downgraded: 0, languageFallback: [], translated: false, foreignFindings: 0 })
+export const emptyVerification = (): Verification => ({ dropped: [], downgraded: 0, languageFallback: [], translated: false, foreignFindings: 0, completion: [] })
 
 export type AnalysisResult =
   | { ok: true; state: AnalysisState }
@@ -96,6 +99,8 @@ export interface RunOptions extends ContextOptions {
   /** Called right before each model call ("analyze" first, then "repair"). */
   onCall?: (kind: 'analyze' | 'repair') => void
   now?: () => number
+  /** Pause used when a provider throttles without saying how long to wait (default: real timers). */
+  sleep?: (ms: number) => Promise<void>
 }
 
 function codeFindings(profile: AcademicProfile, lang: 'ko' | 'en' | undefined): Finding[] {
@@ -123,6 +128,7 @@ export interface RepairInput {
   budgetMs: number
   startedAt: number
   now: () => number
+  sleep?: (ms: number) => Promise<void>
   onCall?: (kind: 'analyze' | 'repair') => void
 }
 export interface RepairOutcome {
@@ -153,44 +159,66 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
   let advisorQuestions: string[] | undefined
   let stalls = 0
   let throttled = false
+  let retriedUnknownWait = false
+  const tried = new Set<string>()
+  const sleep = inp.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   for (let round = 1; round <= inp.maxRounds && validation.severe.length > 0; round++) {
     if (round > 1 && inp.now() - inp.startedAt > inp.budgetMs) break
-    const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus })
+    // one strategy per call keeps the prompt and the answer small (free providers throttle by tokens)
+    const id = repairTargets(validation).find((x) => !tried.has(x))
+    if (!id) break
+    const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus, only: id })
     if (!rr) break
-    const target = new Set(rr.targetIds)
-    const current = validation.strategies.filter((v) => target.has(v.strategy.id)).map(toCompact)
+    const existing = validation.strategies.find((v) => v.strategy.id === id)
+    const keep = existing ? affectedTerms(existing) : null
+    const compact = existing ? toCompact(existing) : validation.strategies.slice(0, 1).map(toCompact)[0]
+    if (!compact) break
+    const current = keep ? [{ ...compact, semesters: compact.semesters.filter((m) => keep.has(m.term)) }] : [compact]
     inp.onCall?.('repair')
     rounds++
     const fix = await inp.transport.revise({
       goal: inp.goal,
       lang: inp.lang,
       context: inp.context,
-      current: current.length > 0 ? current : validation.strategies.slice(0, 1).map(toCompact),
+      current,
       request: rr.request,
       mode: 'repair',
       issues: rr.issues,
+      maxTokens: existing ? 3000 : 4500,
       turnstileToken: inp.turnstileToken,
     })
     if (!fix.ok) {
       if (STOP_ERRORS.test(fix.error) || STOP_ERRORS.test(fix.message)) {
-        throttled = true
-        break
+        const wait = retryAfterOf(fix)
+        if (wait > 30 || retriedUnknownWait || wait > 0) {
+          throttled = true // a long (or already retried) wait: finish with the deterministic completion instead
+          break
+        }
+        retriedUnknownWait = true // Retry-After unknown: one short pause, then the same call again
+        await sleep(2500)
+        rounds--
+        round--
+        continue
       }
       if (++stalls >= 2) break
       continue
     }
-    const changed = new Map(fix.data.strategies.map((s) => [s.id, s]))
     const old = new Map(validation.strategies.map((v) => [v.strategy.id, v]))
-    const trial = validateStrategies(inp.profile, mergeRevision(validation.strategies.map((v) => v.strategy), fix.data), inp.validateCtx)
+    const returned = fix.data.strategies.map((s) => {
+      const o = old.get(s.id)
+      return o ? mergePartial(o.strategy, s) : s
+    })
+    const changed = new Map(returned.map((s) => [s.id, s]))
+    const trial = validateStrategies(inp.profile, mergeRevision(validation.strategies.map((v) => v.strategy), { strategies: returned }), inp.validateCtx)
     const next: Strategy[] = []
     let improved = false
     for (const nv of trial.strategies) {
-      const id = nv.strategy.id
-      const ov = old.get(id)
+      const sid = nv.strategy.id
+      const ov = old.get(sid)
       if (!ov) {
         next.push(nv.strategy) // a brand-new strategy (add-one repair)
         improved = true
-      } else if (changed.has(id) && strategyScore(nv) < strategyScore(ov)) {
+      } else if (changed.has(sid) && strategyScore(nv) < strategyScore(ov)) {
         next.push(nv.strategy)
         improved = true
       } else next.push(ov.strategy)
@@ -203,9 +231,35 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
       rec = fix.data.recommendation
       if (fix.data.nextActions.length) nextActions = fix.data.nextActions
       if (fix.data.advisorQuestions.length) advisorQuestions = fix.data.advisorQuestions
-    } else if (++stalls >= 2) break
+    } else {
+      tried.add(id)
+      if (++stalls >= 2) break
+    }
   }
   return { validation, rounds, accepted, meta, throttled, recommendation: rec, nextActions, advisorQuestions }
+}
+
+/** Seconds the provider asked us to wait (0 = unknown). */
+function retryAfterOf(r: { retryAfterSeconds?: number; failed?: ProviderMeta['failed'] }): number {
+  const fromFailed = (r.failed ?? []).map((a) => (a as { retryAfterSeconds?: number }).retryAfterSeconds ?? 0)
+  return Math.max(r.retryAfterSeconds ?? 0, ...fromFailed)
+}
+
+/** A repair may return only the semesters it changed: they replace the same terms, everything else stays. */
+export function mergePartial(old: Strategy, ns: Strategy): Strategy {
+  const key = (t: string): string => normalizeTerm(t) || t
+  const byTerm = new Map(old.semesters.map((m) => [key(m.term), m]))
+  for (const m of ns.semesters) byTerm.set(key(m.term), m)
+  return {
+    ...old,
+    ...ns,
+    name: ns.name || old.name,
+    thesis: ns.thesis || old.thesis,
+    pros: ns.pros.length ? ns.pros : old.pros,
+    cons: ns.cons.length ? ns.cons : old.cons,
+    risks: ns.risks.length ? ns.risks : old.risks,
+    semesters: [...byTerm.values()].sort((a, b) => compareTerms(a.term, b.term)),
+  }
 }
 
 const FORCED_NOTE = {
@@ -262,6 +316,7 @@ export async function languagePass(inp: LanguagePassInput): Promise<{ strategies
       current: targets.map((s) => toCompact(byId.get(s.id)!)),
       request: `Rewrite ONLY the text of ${targets.map((s) => s.id).join(', ')} in Korean. Keep ids, semesters and courses exactly as they are.`,
       mode: 'repair',
+      maxTokens: 2500,
       issues: targets.map((s) => `[${s.id}] ACTION write name, thesis, every pros/cons/risks text in Korean (course codes and term names stay as they are). Do not change semesters or courses.`),
       turnstileToken: inp.turnstileToken,
     })
@@ -322,7 +377,7 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   if (validation.severe.length > 0 && opts.repair !== false) {
     const out = await repairLoop({
       profile, goal: req.goal, lang: req.lang, context: req.context, constraints, validation, validateCtx, transport,
-      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, onCall: opts.onCall,
+      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, sleep: opts.sleep, onCall: opts.onCall,
     })
     validation = out.validation
     repairRounds = out.rounds
@@ -344,6 +399,12 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
     response = applyValidation(response, validation)
   }
   const verification = emptyVerification()
+  // the plan reaches 120/45 whether or not a repair call worked: code moves overloads and fills what is missing
+  const prereqMap = validateCtx.prereqs ?? prereqMapFor(req.context.student.programId).map
+  const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints, prereqs: prereqMap, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
+  verification.completion = done.reports
+  validation = validateStrategies(profile, done.strategies, validateCtx)
+  response = applyValidation(response, validation)
   // Korean goal, English text: translate once (or relabel by code)
   if (ko) {
     const lp = await languagePass({ validation, goal: req.goal, lang: req.lang, context: req.context, transport, mayCall: !throttled && opts.repair !== false, turnstileToken: opts.turnstileToken, onCall: opts.onCall })
@@ -408,7 +469,7 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   if (validation.severe.length > 0 && opts.repair !== false) {
     const out = await repairLoop({
       profile, goal: prev.goal, lang: prev.lang, context: prev.context, constraints: prev.constraints, validation, validateCtx, transport,
-      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, onCall: opts.onCall,
+      turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, sleep: opts.sleep, onCall: opts.onCall,
     })
     if (out.accepted) {
       validation = out.validation
@@ -419,6 +480,11 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   }
   // same trust and language checks as the first answer (no extra model call)
   const verification: Verification = { ...(prev.verification ?? emptyVerification()) }
+  {
+    const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints: prev.constraints, prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
+    verification.completion = done.reports
+    validation = validateStrategies(profile, done.strategies, validateCtx)
+  }
   if (ko) {
     const lp = await languagePass({ validation, goal: prev.goal, lang: prev.lang, context: prev.context, transport, mayCall: false })
     if (lp.fallbackIds.length > 0) {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { issueText } from '../issues'
 import type { Semester, Strategy } from '../model'
-import { addCourse, isPlaceholder, moveCourse, removeCourse, setKind } from '../plan'
+import { addCourse, courseLabel, moveCourse, removeCourse, setKind } from '../plan'
 import { useStore } from '../store'
 import { isFairfax, sqKind } from './Compare'
 import { IconChev, Sq } from './Glyphs'
@@ -13,7 +13,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
   const s = useStore()
   const { t } = s
   const evaluation = s.evals.get(strategy.id)
-  const courseName = (code: string, credits?: number) => isPlaceholder(code) ? `${t(code.startsWith('FREE 3') ? 'ws.placeholderUp' : 'ws.placeholder')}${credits ? ` ${credits}${t('ws.credits')}` : ''}` : code
+  const courseName = (c: Semester['courses'][number]) => courseLabel(c, t)
 
   return <ol className="tl">
     {strategy.semesters.map((term) => (
@@ -23,7 +23,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
             <span className="t-term num">{term.term}<small>{term.campus || t(`kind.${term.kind}`)}</small></span>
             <span className="mk"><Sq kind={sqKind(term)} fx={isFairfax(term)} grad={evaluation?.gradTerm === term.term} /></span>
             <span className="codes">
-              {term.kind === 'leave' ? t('kind.leave') : term.courses.slice(0, 3).map((c) => courseName(c.code, c.credits)).join(' · ') || t('ws.emptyTerm')}
+              {term.kind === 'leave' ? t('kind.leave') : term.courses.slice(0, 3).map(courseName).join(' · ') || t('ws.emptyTerm')}
               {term.kind !== 'leave' && term.courses.length > 3 ? <em> {t('ws.codesMore', { n: term.courses.length - 3 })}</em> : null}
             </span>
             <span className="cr num">{term.kind === 'leave' ? 0 : term.courses.reduce((n, c) => n + c.credits, 0)} <small>{t('ws.credits')}</small></span>
@@ -62,9 +62,9 @@ function TermEditor({ strategy, term }: { strategy: Strategy; term: Semester }) 
     {term.kind === 'leave' && term.courses.length > 0 ? <p className="muted">{t('ws.pausedCourses')}</p> : null}
     {term.kind !== 'leave' ? <>
       <ul className="edit-courses">{term.courses.map((course, i) => {
-        const name = isPlaceholder(course.code) ? t(course.code.startsWith('FREE 3') ? 'ws.placeholderUp' : 'ws.placeholder') : course.code
+        const name = courseLabel(course, t, false)
         return <li key={i}>
-          <span><b>{name}</b> · {course.credits} {t('ws.credits')}{course.why ? <small>{course.why}</small> : null}</span>
+          <span><b>{name}</b> · {course.credits} {t('ws.credits')}{course.source === 'code-fill' ? <small>{t('ws.codeFillNote')}</small> : course.why ? <small>{course.why}</small> : null}</span>
           <select value="" aria-label={`${name} · ${t('ws.moveTo')}`} onChange={(e) => {
             const target = e.target.value
             edit(strategy.id, (plan) => moveCourse(plan, term.term, i, target), `${name} · ${term.term} → ${target}`)
