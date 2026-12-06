@@ -274,6 +274,8 @@ export const AnalyzeRequestSchema = z.object({
   lang,
   context: ContextPayloadSchema,
   turnstileToken: short(2100).optional(),
+  /** The student agreed to "free mode" (providers whose terms allow training/human review). Worker skips those providers without it. */
+  consent: z.boolean().optional(),
 })
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>
 
@@ -308,6 +310,7 @@ export const ReviseRequestSchema = z.object({
   /** Output-token cap for this call (repairs ask for little). The worker never goes above its own limit. */
   maxTokens: z.number().int().min(500).max(8000).optional(),
   turnstileToken: short(2100).optional(),
+  consent: z.boolean().optional(),
 })
 export type ReviseRequest = z.infer<typeof ReviseRequestSchema>
 
@@ -334,6 +337,8 @@ export interface ApiErr {
   /** Seconds the provider asked us to wait before retrying, when it said. */
   retryAfterSeconds?: number
   failed?: ProviderMeta['failed']
+  /** True when a consent-gated (free-tier) provider could still be tried if the student agrees. */
+  consentAvailable?: boolean
 }
 export type ApiResult<T> = ApiOk<T> | ApiErr
 

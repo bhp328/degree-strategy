@@ -34,6 +34,8 @@ export interface Env {
   /* plain vars (wrangler.jsonc "vars") */
   /** Comma list from: gemini, workers-ai, groq. Unconfigured providers are skipped. */
   PROVIDER_ORDER?: string
+  /** 'paid' when GEMINI_API_KEY belongs to a billed project (no training). Anything else = free tier: Gemini then needs the student's consent. */
+  GEMINI_TIER?: string
   /** Comma list of Gemini models tried in order (same key, separate quotas). */
   GEMINI_MODEL?: string
   GEMINI_THINKING_LEVEL?: string
@@ -44,8 +46,10 @@ export interface Env {
   PROVIDER_TIMEOUT_MS?: string
   /** Max AI calls per UTC day across all users (default 400). */
   DAILY_CALL_CAP?: string
-  /** Per-IP calls per minute for the in-memory fallback limiter (default 6). */
+  /** Per-IP calls per minute and per endpoint for the in-memory limiter (default 10). */
   RATE_LIMIT_PER_MIN?: string
+  /** Per-IP AI budget per UTC day in units (analyze 4, revise 2, repair 1; default 32 = 8 analyses). */
+  USER_DAILY_UNITS?: string
   /** Test hook: override the Gemini REST base URL. */
   GEMINI_API_BASE?: string
 }

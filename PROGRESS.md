@@ -1,3 +1,11 @@
+# 2026-12-06 개인정보 공백 보완 (Worker·클라이언트)
+
+- 동의 모드: Gemini 무료 키(GEMINI_TIER 기본 free)는 요청에 consent:true가 있을 때만 호출. Workers AI·Groq·유료 Gemini는 무동의 허용. 공개 기본 PROVIDER_ORDER는 workers-ai,groq,gemini. 무동의로 쓸 수 있는 공급자가 없으면 403 consent_required, 전부 실패하면 503 ai_unavailable(consentAvailable). /api/health에 consentGated·openChain 표시.
+- 한도: IP별 분당 10회(엔드포인트별), IP별 일일 32단위(분석 4·수정 2·자동 보정 1 = 분석 8회), 전체 일일 400회. IP는 날짜와 섞은 해시로만 저장. 운영에서 Durable Object가 없거나 오류면 fail-closed(cap_unavailable), 메모리 대체는 로컬 호스트에서만. IP 없는 요청은 분당 3회·일 8단위 공용 버킷. 동의 거절·자격 없음은 한도를 쓰지 않음.
+- 클라이언트: consent.ts(localStorage, 철회 가능), turnstile.ts(VITE_TURNSTILE_SITEKEY 있을 때만 스크립트 로드, 요청마다 새 토큰), api.ts가 consent·토큰을 자동 첨부. PrivacyNotice.tsx: 실제 요청 객체로 만든 "AI에 보내는 내용" 목록(테스트가 새 필드 누락을 잡음)·개인정보 안내·동의 체크박스. GoalStep에 연결.
+- public/_headers: CSP·Referrer-Policy 등. Chrome에서 PDF.js 워커·합성 PDF 업로드와 CSP 위반 0건 확인(wrangler dev --local). Turnstile 도메인은 CSP에 허용해 두었으나 사이트키가 없으면 요청하지 않음.
+- 미완: store.tsx가 `stripPii`(src/lib/stripPii.ts)로 저장하도록 연결 필요, Workspace 오류 배너에 ConsentPrompt 연결, 내 데이터 지우기에 clearConsent 호출. 실제 Turnstile·Durable Object는 배포 전이라 미검증. 배포·푸시·유료 활성화 없음.
+
 # 2026-12-05 Groq 제한 처리 수정
 
 - 429 공급자 응답의 retry-after를 보존해 Worker→브라우저로 전달한다. 기존에는 상태 코드만 남겨 대기 시간을 잃었다.

@@ -4,15 +4,22 @@ import type { Env } from './env.ts'
 /** Request body ceiling for /api/analyze and /api/revise. */
 export const MAX_BODY_BYTES = 24 * 1024
 export const DEFAULT_DAILY_CAP = 400
-export const DEFAULT_RATE_PER_MIN = 6
+export const DEFAULT_RATE_PER_MIN = 10
+/** Requests with no client IP share one bucket with this stricter limit. */
+export const UNKNOWN_RATE_PER_MIN = 3
+export const DEFAULT_USER_DAILY_UNITS = 32
+export const UNKNOWN_DAILY_UNITS = 8
 
 export class HttpError extends Error {
   readonly status: number
   readonly code: string
-  constructor(status: number, code: string, message: string) {
+  /** Extra JSON fields for the error body (never request content). */
+  readonly extra: Record<string, unknown>
+  constructor(status: number, code: string, message: string, extra: Record<string, unknown> = {}) {
     super(message)
     this.status = status
     this.code = code
+    this.extra = extra
   }
 }
 
@@ -57,33 +64,50 @@ export function deepSanitize<T>(value: T): T {
   return value
 }
 
-/* ---------- per-IP rate limit ---------- */
+/* ---------- client identity ---------- */
+
+export type Endpoint = 'analyze' | 'revise'
+
+/**
+ * Key of the caller. Cloudflare always sets cf-connecting-ip in production. A request without it on a local
+ * host is the developer ("local"); anywhere else it is "unknown" and shares one strict bucket.
+ */
+export function clientKey(request: Request): string {
+  const ip = request.headers.get('cf-connecting-ip')?.trim()
+  if (ip) return ip.slice(0, 64)
+  return isLocalHost(new URL(request.url).hostname) ? 'local' : 'unknown'
+}
+
+/* ---------- per-IP rate limit (per minute, separate counter per endpoint) ---------- */
 
 const memHits = new Map<string, { n: number; reset: number }>()
 
 /** True when the call is allowed. Uses the Rate Limiting binding when present, else per-isolate memory. */
-export async function rateLimitOk(env: Env, ip: string, now = Date.now()): Promise<boolean> {
-  if (env.RATE_LIMITER) {
+export async function rateLimitOk(env: Env, ip: string, endpoint: Endpoint = 'analyze', now = Date.now()): Promise<boolean> {
+  const key = `${endpoint}:${ip}`
+  const unknown = ip === 'unknown'
+  if (env.RATE_LIMITER && !unknown) {
     try {
-      return (await env.RATE_LIMITER.limit({ key: ip })).success
+      return (await env.RATE_LIMITER.limit({ key })).success
     } catch {
       // fall through to memory
     }
   }
-  const limit = Math.max(1, Number(env.RATE_LIMIT_PER_MIN) || DEFAULT_RATE_PER_MIN)
-  const cur = memHits.get(ip)
+  const configuredLimit = Math.max(1, Math.floor(Number(env.RATE_LIMIT_PER_MIN)) || DEFAULT_RATE_PER_MIN)
+  const limit = unknown ? Math.min(configuredLimit, UNKNOWN_RATE_PER_MIN) : configuredLimit
+  const cur = memHits.get(key)
   if (!cur || cur.reset <= now) {
     if (memHits.size > 5000) memHits.clear()
-    memHits.set(ip, { n: 1, reset: now + 60_000 })
+    memHits.set(key, { n: 1, reset: now + 60_000 })
     return true
   }
   cur.n++
   return cur.n <= limit
 }
 
-/* ---------- global daily cap ---------- */
+/* ---------- daily budgets: global calls + per-IP units ---------- */
 
-const memDay = { day: '', n: 0 }
+const memDay = { day: '', global: 0, users: new Map<string, number>() }
 
 export function utcDay(now = Date.now()): string {
   return new Date(now).toISOString().slice(0, 10).replace(/-/g, '')
@@ -94,37 +118,78 @@ export function dailyLimit(env: Env): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_DAILY_CAP
 }
 
+/** Per-IP daily AI budget in units. */
+export function userDailyUnits(env: Env): number {
+  const n = Number(env.USER_DAILY_UNITS)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_USER_DAILY_UNITS
+}
+
+/** Cost of one call in units: a first analysis is 4, a user revision 2, an automatic repair 1. */
+export function callUnits(endpoint: Endpoint, mode?: 'user' | 'repair'): number {
+  return endpoint === 'analyze' ? 4 : mode === 'repair' ? 1 : 2
+}
+
+/** Daily bucket key. The IP is hashed with the day, so nothing stored identifies a person or links days. */
+async function bucketKey(ip: string, day: string): Promise<string> {
+  if (ip === 'unknown' || ip === 'local') return ip
+  const bytes = new TextEncoder().encode(`${day}:${ip}`)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return Array.from(digest.slice(0, 10), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export type BudgetResult = { ok: true } | { ok: false; status: number; code: 'daily_cap' | 'daily_user_limit' | 'cap_unavailable'; message: string }
+
+const DENY: Record<'daily_cap' | 'daily_user_limit' | 'cap_unavailable', BudgetResult & { ok: false }> = {
+  daily_cap: { ok: false, status: 429, code: 'daily_cap', message: 'The free daily AI budget is used up. Findings that do not need AI still work; try again tomorrow (UTC).' },
+  daily_user_limit: { ok: false, status: 429, code: 'daily_user_limit', message: 'You have used your AI analyses for today. The basic plan and manual editing still work; try again tomorrow (UTC).' },
+  cap_unavailable: { ok: false, status: 503, code: 'cap_unavailable', message: 'The usage limiter is unavailable, so AI is paused. The basic plan still works.' },
+}
+
 /**
- * Takes one unit of today's global budget. Durable Object when bound (strict, global);
- * otherwise a per-isolate counter (best effort only: resets on isolate restart and is not shared).
+ * Takes one call from today's global budget and `units` from this IP's budget, atomically (neither is spent when
+ * either is exhausted). Durable Object when bound. Without it, or if it errors, production FAILS CLOSED
+ * (cap_unavailable); a per-isolate memory counter is allowed only on local hosts for development.
  */
-export async function takeDailyCall(env: Env, now = Date.now()): Promise<boolean> {
-  const day = utcDay(now)
-  const limit = dailyLimit(env)
+export async function takeBudget(env: Env, opts: { ip: string; units: number; local: boolean; now?: number }): Promise<BudgetResult> {
+  const day = utcDay(opts.now)
+  const global = dailyLimit(env)
+  const perUser = opts.ip === 'unknown' ? Math.min(userDailyUnits(env), UNKNOWN_DAILY_UNITS) : userDailyUnits(env)
+  const key = await bucketKey(opts.ip, day)
   if (env.DAILY_CAP) {
     try {
       const stub = env.DAILY_CAP.get(env.DAILY_CAP.idFromName('global'))
-      const res = await stub.fetch(`https://cap.internal/take?day=${day}&limit=${limit}`, { method: 'POST' })
-      const j = (await res.json()) as { ok?: boolean }
-      return j.ok === true
+      const q = new URLSearchParams({ day, globalLimit: String(global), key, keyLimit: String(perUser), units: String(opts.units) })
+      const res = await stub.fetch(`https://cap.internal/take?${q}`, { method: 'POST' })
+      const j = (await res.json()) as { ok?: boolean; reason?: string }
+      if (j.ok === true) return { ok: true }
+      if (j.reason === 'user') return DENY.daily_user_limit
+      if (j.reason === 'global') return DENY.daily_cap
     } catch {
-      // fall through to memory (fail closed on the cap value, not open)
+      // handled below
     }
+    if (!opts.local) return DENY.cap_unavailable
+  } else if (!opts.local) {
+    return DENY.cap_unavailable
   }
   if (memDay.day !== day) {
     memDay.day = day
-    memDay.n = 0
+    memDay.global = 0
+    memDay.users.clear()
   }
-  if (memDay.n >= limit) return false
-  memDay.n++
-  return true
+  if (memDay.global >= global) return DENY.daily_cap
+  const used = memDay.users.get(key) ?? 0
+  if (used + opts.units > perUser) return DENY.daily_user_limit
+  memDay.global++
+  memDay.users.set(key, used + opts.units)
+  return { ok: true }
 }
 
 /** Test helper. */
 export function resetGuards(): void {
   memHits.clear()
   memDay.day = ''
-  memDay.n = 0
+  memDay.global = 0
+  memDay.users.clear()
 }
 
 /* ---------- Turnstile ---------- */

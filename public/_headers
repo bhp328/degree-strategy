@@ -1,0 +1,19 @@
+# Security headers for the static assets (Cloudflare Workers Assets / Pages format).
+# /api/* responses are produced by the Worker and set their own headers.
+#
+# CSP notes:
+#  - script-src 'wasm-unsafe-eval': PDF.js decodes some images with WebAssembly. No inline or eval scripts are allowed.
+#  - worker-src 'self' blob:: PDF.js runs its worker from a same-origin hashed asset; blob: is a fallback.
+#  - style-src 'unsafe-inline': React sets style attributes. Remove if the UI stops using them.
+#  - challenges.cloudflare.com: Turnstile. It is only contacted when the build has VITE_TURNSTILE_SITEKEY
+#    (the app makes zero third-party requests otherwise); the origin is allowed here so a production build works.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

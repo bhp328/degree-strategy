@@ -17,24 +17,33 @@
   // Non-secret settings. Secrets (GEMINI_API_KEY, GROQ_API_KEY, TURNSTILE_SECRET) are NOT here:
   //   production:  npx wrangler secret put GEMINI_API_KEY   (etc.)
   //   local dev:   put them in .dev.vars (git-ignored); wrangler dev loads it.
+  //
+  // PROVIDER_ORDER is the PUBLIC default and must stay privacy-safe: providers whose terms keep inputs out of
+  // training come first. Gemini is last and, while GEMINI_TIER is "free", runs only for students who ticked the
+  // consent box (worker/providers.ts). Set GEMINI_TIER to "paid" only after the key belongs to a billed project.
+  // Local dev may override order at launch (e.g. `--var PROVIDER_ORDER:gemini,groq`); the owner then ticks consent.
   "vars": {
-    "PROVIDER_ORDER": "gemini,workers-ai,groq",
+    "PROVIDER_ORDER": "workers-ai,groq,gemini",
+    "GEMINI_TIER": "free",
     "GEMINI_MODEL": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     "GEMINI_THINKING_LEVEL": "low",
     "GROQ_MODEL": "openai/gpt-oss-120b",
     "WORKERS_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
     "MAX_OUTPUT_TOKENS": "7000",
     "DAILY_CALL_CAP": "400",
-    "RATE_LIMIT_PER_MIN": "6"
+    "RATE_LIMIT_PER_MIN": "10",
+    "USER_DAILY_UNITS": "32"
   },
 
-  // Per-IP limit. Counted per Cloudflare location and approximate (not a strict quota).
+  // Per-IP, per-endpoint per-minute limit (the worker keys it as "<endpoint>:<ip>"). Counted per Cloudflare
+  // location and approximate. The strict per-IP DAILY budget lives in the Durable Object below.
   // Needs wrangler >= 4.36. The namespace_id is an arbitrary integer unique within your account.
   "ratelimits": [
-    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } }
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
 
-  // Strict global daily cap: one SQLite-backed Durable Object (included in the Workers Free plan).
+  // Strict daily caps (global calls + per-IP units, IPs stored only as day-salted hashes): one SQLite-backed
+  // Durable Object (included in the Workers Free plan). Production fails closed if it is unavailable.
   "durable_objects": { "bindings": [{ "name": "DAILY_CAP", "class_name": "DailyCap" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCap"] }],
 

@@ -9,6 +9,14 @@ import type { Env } from './env.ts'
 
 export type ProviderId = 'gemini' | 'workers-ai' | 'groq'
 
+/**
+ * What the provider may do with the request (docs/research/ai-providers.md):
+ *  - 'no-train'   terms exclude training on API inputs: Workers AI, Groq (keep its zero-retention toggle on), Gemini with a PAID key.
+ *  - 'free-train' inputs may be used to improve products and read by human reviewers: Gemini with a FREE-tier key.
+ * 'free-train' providers run only when the request carries consent:true.
+ */
+export type DataClass = 'no-train' | 'free-train'
+
 export interface LlmRequest {
   system: string
   user: string
@@ -38,7 +46,7 @@ export interface FailedAttempt {
   retryAfterSeconds?: number
 }
 
-export const DEFAULT_ORDER: ProviderId[] = ['gemini', 'workers-ai', 'groq']
+export const DEFAULT_ORDER: ProviderId[] = ['workers-ai', 'groq', 'gemini']
 export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
 export const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'
@@ -79,17 +87,33 @@ export function configured(env: Env): Record<ProviderId, boolean> {
   return { gemini: usableKey(env.GEMINI_API_KEY), groq: usableKey(env.GROQ_API_KEY), 'workers-ai': Boolean(env.AI) }
 }
 
-/** Ordered attempts that can actually run with this environment. */
-export function providerChain(env: Env): Slot[] {
+/** Ordered attempts that can actually run with this environment. Consent-gated providers are left out unless `consent` is true. */
+export function providerChain(env: Env, consent = false): Slot[] {
   const ok = configured(env)
   const slots: Slot[] = []
   for (const id of parseOrder(env.PROVIDER_ORDER)) {
     if (!ok[id]) continue
+    if (!consent && dataClassOf(env, id) === 'free-train') continue
     if (id === 'gemini') for (const m of models(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS)) slots.push({ provider: id, model: m })
     else if (id === 'groq') slots.push({ provider: id, model: env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL })
     else slots.push({ provider: id, model: env.WORKERS_AI_MODEL?.trim() || DEFAULT_WORKERS_AI_MODEL })
   }
   return slots
+}
+
+/** GEMINI_TIER=paid declares the key is on a billed project. Anything else (or unset) is treated as free, the safe default. */
+export function geminiTier(env: Env): 'free' | 'paid' {
+  return env.GEMINI_TIER?.trim().toLowerCase() === 'paid' ? 'paid' : 'free'
+}
+
+export function dataClassOf(env: Env, id: ProviderId): DataClass {
+  return id === 'gemini' && geminiTier(env) !== 'paid' ? 'free-train' : 'no-train'
+}
+
+/** Configured providers that need the student's consent before they may receive a request. */
+export function consentGated(env: Env): ProviderId[] {
+  const ok = configured(env)
+  return parseOrder(env.PROVIDER_ORDER).filter((id) => ok[id] && dataClassOf(env, id) === 'free-train')
 }
 
 const timeoutOf = (env: Env): number => {
@@ -260,6 +284,8 @@ export type ChainResult<T> =
 export interface ChainDeps {
   fetchFn?: typeof fetch
   now?: () => number
+  /** The student agreed to free mode; enables consent-gated providers. */
+  consent?: boolean
 }
 
 /**
@@ -271,7 +297,7 @@ export async function callChain<T>(env: Env, req: LlmRequest, accept: Accept<T>,
   const now = deps.now ?? Date.now
   const started = now()
   const failed: FailedAttempt[] = []
-  for (const slot of providerChain(env)) {
+  for (const slot of providerChain(env, deps.consent === true)) {
     if (now() - started > CHAIN_DEADLINE_MS - timeoutOf(env) / 2 && failed.length > 0) {
       failed.push({ provider: slot.provider, model: slot.model, reason: 'skipped_deadline' })
       continue

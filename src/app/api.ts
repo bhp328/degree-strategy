@@ -1,4 +1,6 @@
 import type { AnalyzeRequest, ReviseRequest } from './apiTypes'
+import { hasConsent, markConsentNeeded } from './consent'
+import { getTurnstileToken } from './turnstile'
 
 export type ApiErrorKind = 'quota' | 'unavailable' | 'network' | 'timeout' | 'invalid' | 'input' | 'aborted'
 
@@ -6,6 +8,10 @@ export class ApiError extends Error {
   kind: ApiErrorKind
   status?: number
   retryAfterSeconds?: number
+  /** Server error code, e.g. consent_required, daily_user_limit, daily_cap, ai_unavailable. */
+  code?: string
+  /** A free-mode provider could still answer if the student agrees to the consent line. */
+  consentAvailable?: boolean
   constructor(kind: ApiErrorKind, message: string, status?: number) {
     super(message)
     this.name = 'ApiError'
@@ -29,7 +35,19 @@ function classify(status: number, code: string): ApiErrorKind {
   return 'unavailable'
 }
 
-async function postOnce(path: string, body: unknown, signal?: AbortSignal): Promise<ApiData> {
+/** Adds what the worker expects beside the request: the stored consent flag and a fresh Turnstile token (only when configured). */
+async function withGuards(body: unknown): Promise<unknown> {
+  if (!body || typeof body !== 'object') return body
+  const extra: Record<string, unknown> = {}
+  if (hasConsent()) extra.consent = true
+  const token = await getTurnstileToken()
+  if (token) extra.turnstileToken = token
+  return Object.keys(extra).length > 0 ? { ...body, ...extra } : body
+}
+
+async function postOnce(path: string, rawBody: unknown, signal?: AbortSignal): Promise<ApiData> {
+  const body = await withGuards(rawBody)
+  if (signal?.aborted) throw new ApiError('aborted', 'aborted')
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(new DOMException('timeout', 'TimeoutError')), TIMEOUT_MS)
   const onAbort = (): void => ctl.abort(signal?.reason)
@@ -61,6 +79,11 @@ async function postOnce(path: string, body: unknown, signal?: AbortSignal): Prom
     if (!res.ok || j.ok === false) {
       const code = typeof j.error === 'string' ? j.error : typeof j.message === 'string' ? j.message : ''
       const error = new ApiError(classify(res.status, code), code || `HTTP ${res.status}`, res.status)
+      if (typeof j.error === 'string') error.code = j.error
+      if (j.consentAvailable === true || j.error === 'consent_required') {
+        error.consentAvailable = true
+        markConsentNeeded()
+      }
       const retry = Number(res.headers.get('retry-after'))
       if (Number.isFinite(retry) && retry > 0) error.retryAfterSeconds = retry
       throw error

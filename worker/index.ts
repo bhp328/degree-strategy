@@ -6,8 +6,12 @@
  *   POST /api/revise   ReviseRequest  -> ApiResult<ReviseResponse>   (user change or automatic repair)
  *
  * Protections, in order: method/path, body size cap (24 KB), JSON + schema validation (zod, with max
- * lengths), control-character stripping, Turnstile (only when TURNSTILE_SECRET is set and the host is
- * not local), per-IP rate limit, global daily cap, then the provider chain.
+ * lengths), control-character stripping, per-IP rate limit (per endpoint), provider eligibility (consent
+ * mode), Turnstile (only when TURNSTILE_SECRET is set and the host is not local), per-IP and global daily
+ * budgets, then the provider chain.
+ *
+ * Consent mode: providers whose terms allow training or human review of inputs (Gemini on a free key) are
+ * skipped unless the request carries consent:true. See providers.ts (DataClass).
  *
  * Privacy: request bodies and model outputs are never logged or stored. The only per-request state is
  * an IP-keyed rate-limit counter (binding or memory) and a daily integer counter.
@@ -24,8 +28,8 @@ import {
   type ProviderMeta,
 } from '../src/ai/schema.ts'
 import type { Env } from './env.ts'
-import { HttpError, MAX_BODY_BYTES, dailyLimit, deepSanitize, rateLimitOk, readLimitedText, takeDailyCall, verifyTurnstile } from './guard.ts'
-import { callChain, configured, providerChain, type Accept, type ChainResult, type LlmRequest } from './providers.ts'
+import { HttpError, MAX_BODY_BYTES, callUnits, clientKey, dailyLimit, deepSanitize, isLocalHost, rateLimitOk, readLimitedText, takeBudget, userDailyUnits, verifyTurnstile, type Endpoint } from './guard.ts'
+import { callChain, configured, consentGated, dataClassOf, geminiTier, providerChain, type Accept, type ChainResult, type LlmRequest } from './providers.ts'
 
 export { DailyCap } from './dailyCap.ts'
 
@@ -55,10 +59,14 @@ function health(env: Env): Response {
   return json({
     ok: true,
     providers: ok,
-    chain: providerChain(env).map((s) => ({ provider: s.provider, model: s.model })),
+    chain: providerChain(env, true).map((s) => ({ provider: s.provider, model: s.model, dataClass: dataClassOf(env, s.provider), needsConsent: dataClassOf(env, s.provider) === 'free-train' })),
+    consentGated: consentGated(env),
+    geminiTier: geminiTier(env),
+    /** Providers that can run without consent. Empty means every AI call needs consent (or AI is off). */
+    openChain: providerChain(env).map((s) => s.provider),
     turnstile: Boolean(env.TURNSTILE_SECRET),
     rateLimit: env.RATE_LIMITER ? 'binding' : 'memory',
-    dailyCap: { limit: dailyLimit(env), backend: env.DAILY_CAP ? 'durable-object' : 'memory' },
+    dailyCap: { limit: dailyLimit(env), userUnits: userDailyUnits(env), backend: env.DAILY_CAP ? 'durable-object' : 'memory (local only; production fails closed)' },
     maxBodyBytes: MAX_BODY_BYTES,
   })
 }
@@ -74,12 +82,23 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-async function guarded(request: Request, env: Env, token: string | undefined, deps: Deps): Promise<void> {
+interface GuardInput {
+  endpoint: Endpoint
+  token: string | undefined
+  consent: boolean
+  mode?: 'user' | 'repair'
+}
+
+async function guarded(request: Request, env: Env, g: GuardInput, deps: Deps): Promise<void> {
   const url = new URL(request.url)
-  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
-  if (!(await verifyTurnstile(env, token, ip, url.hostname, deps.fetchFn))) throw new HttpError(403, 'turnstile_failed', 'Human verification failed. Reload the page and try again.')
-  if (!(await rateLimitOk(env, ip, deps.now?.()))) throw new HttpError(429, 'rate_limited', 'Too many requests. Wait a minute and try again.')
-  if (!(await takeDailyCall(env, deps.now?.()))) throw new HttpError(429, 'daily_cap', 'The free daily AI budget is used up. Findings that do not need AI still work; try again tomorrow (UTC).')
+  const ip = clientKey(request)
+  if (!(await rateLimitOk(env, ip, g.endpoint, deps.now?.()))) throw new HttpError(429, 'rate_limited', 'Too many requests. Wait a minute and try again.')
+  // Eligibility before Turnstile and budgets: a refused call spends neither a token nor budget.
+  if (providerChain(env, true).length === 0) throw new HttpError(503, 'no_provider', 'No AI provider is configured on the server.')
+  if (providerChain(env, g.consent).length === 0) throw new HttpError(403, 'consent_required', 'Free mode needs your consent before your credit information is sent to Google.', { consentAvailable: true })
+  if (!(await verifyTurnstile(env, g.token, ip, url.hostname, deps.fetchFn))) throw new HttpError(403, 'turnstile_failed', 'Human verification failed. Reload the page and try again.')
+  const budget = await takeBudget(env, { ip, units: callUnits(g.endpoint, g.mode), local: isLocalHost(url.hostname), now: deps.now?.() })
+  if (!budget.ok) throw new HttpError(budget.status, budget.code, budget.message)
 }
 
 function toMeta<T>(r: Extract<ChainResult<T>, { ok: true }>): ProviderMeta {
@@ -93,15 +112,17 @@ function toMeta<T>(r: Extract<ChainResult<T>, { ok: true }>): ProviderMeta {
   }
 }
 
-async function runModel<T>(env: Env, deps: Deps, req: LlmRequest, accept: Accept<T>): Promise<Response> {
-  if (providerChain(env).length === 0) return fail(503, 'no_provider', 'No AI provider is configured on the server.')
+async function runModel<T>(env: Env, deps: Deps, req: LlmRequest, accept: Accept<T>, consent: boolean): Promise<Response> {
+  if (providerChain(env, consent).length === 0) return fail(503, 'no_provider', 'No AI provider is configured on the server.')
   const run = deps.callChain ?? callChain
-  const result = await run(env, req, accept, { fetchFn: deps.fetchFn, now: deps.now })
+  const result = await run(env, req, accept, { fetchFn: deps.fetchFn, now: deps.now, consent })
   if (!result.ok) {
+    // Free-mode providers were not tried: tell the UI it may offer "consent and continue with free mode".
+    const consentAvailable = !consent && consentGated(env).length > 0
     if (result.failed.length && result.failed.every((attempt) => attempt.reason === 'http_429')) {
-      return Response.json({ ok: false, error: 'provider_rate_limit', message: 'The AI provider is throttling requests.', failed: result.failed }, { status: 429, headers: { ...HEADERS, 'retry-after': String(Math.max(1, ...result.failed.map((attempt) => attempt.retryAfterSeconds ?? 60))) } })
+      return Response.json({ ok: false, error: 'provider_rate_limit', message: 'The AI provider is throttling requests.', failed: result.failed, ...(consentAvailable ? { consentAvailable } : {}) }, { status: 429, headers: { ...HEADERS, 'retry-after': String(Math.max(1, ...result.failed.map((attempt) => attempt.retryAfterSeconds ?? 60))) } })
     }
-    return fail(503, 'ai_unavailable', 'All AI providers failed or are busy. Showing findings that do not need AI.', { failed: result.failed })
+    return fail(503, 'ai_unavailable', 'All AI providers failed or are busy. Showing findings that do not need AI.', { failed: result.failed, ...(consentAvailable ? { consentAvailable } : {}) })
   }
   const body: ApiOk<T> = { ok: true, data: result.data, meta: toMeta(result) }
   return json(body)
@@ -128,21 +149,23 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
     if (path === '/api/analyze') {
       const parsed = AnalyzeRequestSchema.safeParse(raw)
       if (!parsed.success) throw new HttpError(400, 'invalid_request', `Invalid request: ${parsed.error.issues[0]?.path.join('.') ?? ''} ${parsed.error.issues[0]?.message ?? ''}`.trim())
-      await guarded(request, env, parsed.data.turnstileToken, deps)
+      const consent = parsed.data.consent === true
+      await guarded(request, env, { endpoint: 'analyze', token: parsed.data.turnstileToken, consent }, deps)
       const m = buildAnalyzeMessages(parsed.data)
       return await runModel(env, deps, { ...m, schema: jsonSchemaFor('strategy'), schemaName: 'strategy_response', maxOutputTokens: maxOutputTokens(env) }, (t) => {
         const r = parseStrategyResponse(t)
         return r.ok && r.data.strategies.length === 0 ? { ok: false, error: 'no strategies' } : r
-      })
+      }, consent)
     }
 
     const parsed = ReviseRequestSchema.safeParse(raw)
     if (!parsed.success) throw new HttpError(400, 'invalid_request', `Invalid request: ${parsed.error.issues[0]?.path.join('.') ?? ''} ${parsed.error.issues[0]?.message ?? ''}`.trim())
-    await guarded(request, env, parsed.data.turnstileToken, deps)
+    const consent = parsed.data.consent === true
+    await guarded(request, env, { endpoint: 'revise', token: parsed.data.turnstileToken, consent, mode: parsed.data.mode }, deps)
     const m = buildReviseMessages(parsed.data)
-    return await runModel(env, deps, { ...m, schema: jsonSchemaFor('revise'), schemaName: 'revise_response', maxOutputTokens: Math.min(maxOutputTokens(env), parsed.data.maxTokens ?? Infinity) }, parseReviseResponse)
+    return await runModel(env, deps, { ...m, schema: jsonSchemaFor('revise'), schemaName: 'revise_response', maxOutputTokens: Math.min(maxOutputTokens(env), parsed.data.maxTokens ?? Infinity) }, parseReviseResponse, consent)
   } catch (e) {
-    if (e instanceof HttpError) return fail(e.status, e.code, e.message)
+    if (e instanceof HttpError) return fail(e.status, e.code, e.message, e.extra as Partial<ApiErr>)
     // Never include the error text: it could echo request content.
     return fail(500, 'internal_error', 'Unexpected server error.')
   }
