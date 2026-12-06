@@ -5,7 +5,8 @@ import { prereqMapFor, resolveProgram } from './knowledge.ts'
 import type { AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
 import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
-import { affectedTerms, buildRepairRequest, repairTargets, strategyScore } from './repair.ts'
+import { affectedTerms, buildDifferentiateRequest, buildRepairRequest, repairTargets, strategyScore } from './repair.ts'
+import { nearDuplicate } from './compare.ts'
 import { compareTerms, normalizeTerm } from '../lib/terms.ts'
 import { addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote } from './annotate.ts'
 import { foreignParts, isForeignText, koreanFallback, wantsKorean } from './language.ts'
@@ -125,6 +126,8 @@ export interface RepairInput {
   transport: Transport
   turnstileToken?: string
   maxRounds: number
+  /** Default true. False for a revision of a single strategy, which must not grow a second one. */
+  allowNew?: boolean
   budgetMs: number
   startedAt: number
   now: () => number
@@ -165,9 +168,9 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
   for (let round = 1; round <= inp.maxRounds && validation.severe.length > 0; round++) {
     if (round > 1 && inp.now() - inp.startedAt > inp.budgetMs) break
     // one strategy per call keeps the prompt and the answer small (free providers throttle by tokens)
-    const id = repairTargets(validation).find((x) => !tried.has(x))
+    const id = repairTargets(validation, inp.allowNew !== false).find((x) => !tried.has(x))
     if (!id) break
-    const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus, only: id })
+    const rr = buildRepairRequest(inp.profile, validation, inp.constraints, { studentCampus: inp.validateCtx.studentCampus, only: id, allowNew: inp.allowNew })
     if (!rr) break
     const existing = validation.strategies.find((v) => v.strategy.id === id)
     const keep = existing ? affectedTerms(existing) : null
@@ -343,6 +346,56 @@ export async function languagePass(inp: LanguagePassInput): Promise<{ strategies
   return { strategies, fallbackIds, translated }
 }
 
+export interface DifferentiateInput {
+  profile: AcademicProfile
+  goal: string
+  lang: string | undefined
+  context: ContextPayload
+  constraints: GoalConstraints
+  validation: ValidationReport
+  validateCtx: ValidateContext
+  transport: Transport
+  /** Re-runs the deterministic completion on a candidate set, so a new plan is judged in its finished form. */
+  finish: (strategies: Strategy[]) => Strategy[]
+  turnstileToken?: string
+  onCall?: (kind: 'analyze' | 'repair') => void
+}
+
+/**
+ * One repair attempt when two strategies have the same term structure: the later one is rebuilt as a different
+ * trade-off (fast with summers, or light without). It is only taken when it is no worse and no longer a twin.
+ */
+export async function differentiate(inp: DifferentiateInput): Promise<{ validation: ValidationReport; changed: boolean; meta?: ProviderMeta; throttled: boolean }> {
+  const v = inp.validation
+  const dup = v.strategies.find((x) => x.issues.some((i) => i.kind === 'near_duplicate_strategy'))
+  const twin = dup ? v.strategies.find((x) => x !== dup && v.strategies.indexOf(x) < v.strategies.indexOf(dup) && nearDuplicate(x.strategy, dup.strategy, x.computed.graduationTerm, dup.computed.graduationTerm)) : undefined
+  if (!dup || !twin) return { validation: v, changed: false, throttled: false }
+  const rr = buildDifferentiateRequest(v, inp.constraints, dup.strategy.id, twin.strategy.id)
+  if (!rr) return { validation: v, changed: false, throttled: false }
+  inp.onCall?.('repair')
+  const fix = await inp.transport.revise({
+    goal: inp.goal,
+    lang: inp.lang,
+    context: inp.context,
+    current: [toCompact(dup)],
+    request: rr.request,
+    mode: 'repair',
+    issues: rr.issues,
+    maxTokens: 4500,
+    turnstileToken: inp.turnstileToken,
+  })
+  if (!fix.ok) return { validation: v, changed: false, throttled: STOP_ERRORS.test(fix.error) || STOP_ERRORS.test(fix.message) }
+  const id = dup.strategy.id
+  const only = fix.data.strategies.length === 1 ? fix.data.strategies[0] : undefined
+  const cand = fix.data.strategies.find((x) => x.id === id) ?? (only ? { ...only, id } : undefined)
+  if (!cand) return { validation: v, changed: false, throttled: false }
+  const finished = inp.finish(v.strategies.map((x) => (x.strategy.id === id ? cand : x.strategy)))
+  const trial = validateStrategies(inp.profile, finished, inp.validateCtx)
+  const nv = trial.strategies.find((x) => x.strategy.id === id)
+  const better = !!nv && !nv.issues.some((i) => i.kind === 'near_duplicate_strategy') && strategyScore(nv) <= strategyScore(dup) && trial.severe.length <= v.severe.length
+  return better ? { validation: trial, changed: true, meta: fix.meta, throttled: false } : { validation: v, changed: false, meta: fix.meta, throttled: false }
+}
+
 function bestId(report: ValidationReport): string | undefined {
   const hasErr = (v: ValidatedStrategy) => Number(v.issues.some((i) => i.severity === 'error'))
   return [...report.strategies].sort((a, b) => hasErr(a) - hasErr(b) || strategyScore(a) - strategyScore(b))[0]?.strategy.id
@@ -359,7 +412,7 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   if (!first.ok) return { ok: false, error: first.error, message: first.message, findings }
 
   const ko = wantsKorean(req.goal, req.lang)
-  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined }), cleanModelConstraints(first.data.constraints))
+  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }), cleanModelConstraints(first.data.constraints))
   const validateCtx: ValidateContext = {
     programId: req.context.student.programId,
     earliestTerm: req.context.standing.nextTerm,
@@ -401,9 +454,21 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   const verification = emptyVerification()
   // the plan reaches 120/45 whether or not a repair call worked: code moves overloads and fills what is missing
   const prereqMap = validateCtx.prereqs ?? prereqMapFor(req.context.student.programId).map
+  const finish = (list: Strategy[]): Strategy[] => completeStrategies(list, { profile, constraints, prereqs: prereqMap, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' }).strategies
   const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints, prereqs: prereqMap, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
   verification.completion = done.reports
   validation = validateStrategies(profile, done.strategies, validateCtx)
+  // two strategies that share a term structure: one attempt to turn the later one into a different trade-off
+  if (opts.repair !== false && !throttled && now() - startedAt <= (opts.repairBudgetMs ?? 90_000)) {
+    const diff = await differentiate({ profile, goal: req.goal, lang: req.lang, context: req.context, constraints, validation, validateCtx, transport, finish, turnstileToken: opts.turnstileToken, onCall: opts.onCall })
+    validation = diff.validation
+    throttled = throttled || diff.throttled
+    if (diff.changed) {
+      repaired = true
+      repairRounds++
+      repairMeta = diff.meta ?? repairMeta
+    }
+  }
   response = applyValidation(response, validation)
   // Korean goal, English text: translate once (or relabel by code)
   if (ko) {
@@ -440,37 +505,93 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
   return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: first.meta, repaired, repairRounds, repairMeta, verification } }
 }
 
+/** Words that turn a leave/campus mention into its opposite ("휴학 말고", "cancel the leave"): no constraint is read from such a request. */
+const NEGATION = /말고|취소|하지\s*않|안\s*(?:쉬|쉴|할|갈)|없이|instead of|cancel|don'?t|do not|no leave|skip/i
+const STATES_CREDITS = /\d{1,2}\s*(?:학점|credits?\b|cr\b)/i
+
+/**
+ * Constraints for a revision: what the goal already enforced plus leave/campus/military terms the chat request
+ * names. A stated credit count in the request ("Fall 2027에 18학점") overrides the goal's per-term preference.
+ */
+export function constraintsForRequest(prev: GoalConstraints, request: string, hints: { asOf?: string; nextTerm?: string; currentTerm?: string } = {}): GoalConstraints {
+  const fromReq = parseGoalConstraints(request, hints)
+  const neg = NEGATION.test(request)
+  const merged = neg
+    ? { ...prev }
+    : mergeConstraints(prev, { leaveTerms: fromReq.leaveTerms, fairfaxTerms: fromReq.fairfaxTerms, ...(prev.military ? {} : fromReq.military ? { military: fromReq.military } : {}) })
+  if (!neg && fromReq.lastN) merged.lastN = fromReq.lastN
+  if (STATES_CREDITS.test(request)) delete merged.perTermCredits
+  return merged
+}
+
+export interface RestoreOptions extends ContextOptions {
+  /** Constraints enforced earlier (the model's echo and the goal parse); merged with a fresh parse of the goal. */
+  constraints?: GoalConstraints
+}
+
+/**
+ * Rebuilds the state of an analysis from the strategies on screen (which the student may have edited), so a chat
+ * revision runs through the same validation as the first answer. Nothing here calls a model.
+ */
+export function restoreState(profile: AcademicProfile, goal: string, strategies: Strategy[], opts: RestoreOptions = {}): AnalysisState {
+  const req = buildAnalyzeRequest(profile, goal, opts)
+  const ko = wantsKorean(req.goal, req.lang)
+  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }), opts.constraints)
+  const validateCtx: ValidateContext = { programId: req.context.student.programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
+  const validation = validateStrategies(profile, strategies, validateCtx)
+  const kept = validation.strategies.map((v) => v.strategy)
+  const response: StrategyResponse = {
+    understanding: '',
+    findings: [],
+    strategies: kept,
+    recommendation: { strategyId: kept[0]?.id ?? 'A', why: '' },
+    nextActions: [],
+    advisorQuestions: [],
+  }
+  return { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings: codeFindings(profile, opts.lang), meta: { provider: '', model: '', latencyMs: 0 }, repaired: false, repairRounds: 0, verification: emptyVerification() }
+}
+
 export type RevisionResult =
   | { ok: true; state: AnalysisState; changes: Change[]; diffs: StrategyDiff[]; understanding: string }
   | { ok: false; error: string; message: string }
 
 /** Applies a user change request (chat message or an edited plan description) to the current strategies. */
-export async function runRevision(profile: AcademicProfile, prev: AnalysisState, request: string, transport: Transport, opts: RunOptions = {}): Promise<RevisionResult> {
+export async function runRevision(profile: AcademicProfile, prev: AnalysisState, request: string, transport: Transport, opts: RunOptions & { /** Only this strategy is sent to the model and only its answer is taken. */ targetId?: string } = {}): Promise<RevisionResult> {
+  const target = opts.targetId
   const res = await transport.revise({
     goal: prev.goal,
     lang: prev.lang,
     context: prev.context,
-    current: prev.validation.strategies.map(toCompact),
+    current: prev.validation.strategies.filter((v) => !target || v.strategy.id === target).map(toCompact),
     request: request.slice(0, 1500),
     mode: 'user',
     turnstileToken: opts.turnstileToken,
   })
   if (!res.ok) return { ok: false, error: res.error, message: res.message }
+  if (target) {
+    // one strategy was sent, so one comes back (under whatever id the model chose); anything else is ignored
+    const own = res.data.strategies.find((s) => s.id === target) ?? (res.data.strategies.length === 1 ? { ...res.data.strategies[0]!, id: target } : undefined)
+    if (!own) return { ok: false, error: 'invalid', message: 'the revised strategy is missing from the answer' }
+    res.data = { ...res.data, strategies: [own], changes: res.data.changes.map((c) => ({ ...c, strategyId: target })) }
+  }
   const now = opts.now ?? Date.now
   const startedAt = now()
   const merged: Strategy[] = mergeRevision(prev.response.strategies, res.data)
   // a user edit does not have to restore the number of strategies
   const ko = wantsKorean(prev.goal, prev.lang)
-  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints: prev.constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
+  const constraints = constraintsForRequest(prev.constraints, request, { asOf: prev.context.asOf, nextTerm: prev.context.standing.nextTerm, currentTerm: prev.context.standing.currentTerm ?? undefined })
+  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
   let validation = validateStrategies(profile, merged, validateCtx)
   let meta = res.meta
   let repaired = false
+  let repairRoundsUsed = 0
   let data = res.data
   if (validation.severe.length > 0 && opts.repair !== false) {
     const out = await repairLoop({
-      profile, goal: prev.goal, lang: prev.lang, context: prev.context, constraints: prev.constraints, validation, validateCtx, transport,
+      profile, goal: prev.goal, lang: prev.lang, context: prev.context, constraints, validation, validateCtx, transport, allowNew: validation.strategies.length >= 2,
       turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, sleep: opts.sleep, onCall: opts.onCall,
     })
+    repairRoundsUsed = out.rounds
     if (out.accepted) {
       validation = out.validation
       repaired = true
@@ -481,7 +602,7 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   // same trust and language checks as the first answer (no extra model call)
   const verification: Verification = { ...(prev.verification ?? emptyVerification()) }
   {
-    const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints: prev.constraints, prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
+    const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints, prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
     verification.completion = done.reports
     validation = validateStrategies(profile, done.strategies, validateCtx)
   }
@@ -518,6 +639,6 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
     changes: data.changes,
     diffs,
     understanding: data.understanding,
-    state: { ...prev, response, validation, meta, repaired: prev.repaired || repaired, verification },
+    state: { ...prev, response, validation, constraints, meta, repaired: prev.repaired || repaired, repairRounds: repairRoundsUsed, verification },
   }
 }

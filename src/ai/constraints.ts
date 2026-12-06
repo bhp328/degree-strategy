@@ -46,7 +46,7 @@ const FAIRFAX = /fairfax|페어팩스|페어펙스|훼어팩스/i
 const SONGDO = /songdo|송도|korea campus|한국\s*캠퍼스/i
 const LEAVE_WORDS = /휴학|쉬|쉴|쉬고|인턴|군\s*(?:대|복무|휴학)|입대|군휴학|leave of absence|\bleave\b|intern|military|\bbreak\b|gap (?:term|semester)|take (?:a )?(?:term|semester) off|time off/i
 const RETURN_WORDS = /복학|return|resume|re-?enrol/i
-const MILITARY_WORDS = /입대|군대|군\s*복무|군복무|군\s*휴학|군휴학|병역|입영|military|conscription|army\b/i
+export const MILITARY_WORDS = /입대|군대|군\s*복무|군복무|군\s*휴학|군휴학|병역|입영|military|conscription|army\b/i
 /** Words right after a term that mean "once it is over": "1학기를 마치고", "1학기 후에", "Spring 2027 이후". */
 const AFTER_TERM = /^\s*(?:을|를|이|가|은|는|도|까지)?\s*(?:후에?|이후|뒤에?|끝나고|끝내고|끝난\s*(?:후|뒤)|마치고|마친\s*(?:후|뒤)|마무리하고|이수하고|종료\s*후|지나고|다음|after|following)/i
 /** English "after (finishing) Spring 2027" puts the word before the term. */
@@ -159,7 +159,7 @@ export function militaryTermsFrom(sent: string): number | null {
 const sentences = (goal: string): string[] => goal.split(/[.!?。\n;]+/).map((s) => s.trim()).filter(Boolean)
 
 /** Minimal, conservative parse of the goal text. Unknown phrasing yields no constraint, never a guess. */
-export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTerm?: string; currentTerm?: string } = {}): GoalConstraints {
+export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTerm?: string; currentTerm?: string; /** Service length the student entered in the form (semesters); the goal text wins when it states one. */ militaryTerms?: number } = {}): GoalConstraints {
   const c = emptyConstraints()
   const baseYear = opts.asOf && /^\d{4}/.test(opts.asOf) ? Number(opts.asOf.slice(0, 4)) : undefined
   for (const sent of sentences(goal)) {
@@ -185,7 +185,7 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
     }
     const found = termsIn(sent, { baseYear, nextTerm: opts.nextTerm, currentTerm: opts.currentTerm })
     if (MILITARY_WORDS.test(sent) && !c.military) {
-      const stated = militaryTermsFrom(sent)
+      const stated = militaryTermsFrom(sent) ?? (opts.militaryTerms && opts.militaryTerms >= 1 && opts.militaryTerms <= 6 ? Math.round(opts.militaryTerms) : null)
       const range = found.length >= 2 && /부터|까지|from|through|until|~|–/i.test(sent.slice(found[0]!.end, found[1]!.start))
       if (range) {
         const terms = regularRange(found[0]!.term, found[1]!.term)

@@ -18,6 +18,7 @@ export function FindingList({ items, t, max = 8 }: { items: Finding[]; t: TFn; m
               <span className="ft">
                 <span className="sr">{f.kind === 'risk' ? '!' : '+'} </span>
                 {f.title}
+                {f.generic ? <span className="gen">{t('find.generic')}</span> : null}
               </span>
               <IconChev />
             </button>

@@ -142,3 +142,12 @@ test('a model echo that starts the leave earlier than the goal says is ignored',
   const merged = mergeConstraints(g, { leaveTerms: ['Spring 2027', 'Fall 2027'] })
   expect(merged.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
 })
+
+test('the service length entered in the form is used when the goal states none, and the goal text wins otherwise', () => {
+  const goal = '내년 1학기를 마치고 군대에 가요'
+  const a = parseGoalConstraints(goal, { asOf: '2026-12-06', militaryTerms: 2 })
+  expect(a.military).toMatchObject({ terms: 2, assumed: false })
+  expect(a.leaveTerms).toHaveLength(2)
+  expect(parseGoalConstraints(goal, { asOf: '2026-12-06' }).military).toMatchObject({ terms: 3, assumed: true })
+  expect(parseGoalConstraints('2027년 가을에 입대해서 두 학기 동안 휴학', { asOf: '2026-12-06', militaryTerms: 4 }).military).toMatchObject({ terms: 2, assumed: false })
+})

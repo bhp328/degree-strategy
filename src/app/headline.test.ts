@@ -15,7 +15,7 @@ test('issue counts do not hide the shortfall', () => {
 })
 
 test('a plan that reaches graduation keeps the old headline', () => {
-  expect(headlineFor({ errors: 0, gradTerm: 'Spring 2030', shortfall: 0, upperShortfall: 0 }, t)).toBe('Spring 2030에 기준 학점 도달 예상')
+  expect(headlineFor({ errors: 0, gradTerm: 'Spring 2030', shortfall: 0, upperShortfall: 0 }, t)).toBe('Spring 2030 졸업 가능해요 — 학점 기준')
   expect(headlineFor({ errors: 2, gradTerm: 'Spring 2030', shortfall: 0, upperShortfall: 0 }, t)).toBe('계획에서 2곳을 먼저 확인하세요')
   expect(headlineFor(undefined, t)).toBe('기준 학점 도달 학기 미정')
 })

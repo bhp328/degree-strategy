@@ -85,6 +85,8 @@ export interface ContextOptions {
   asOf?: string
   budgetTokens?: number
   lang?: 'ko' | 'en'
+  /** Military service length (semesters) from the goal form, used when the goal text states none. */
+  militaryTerms?: number
 }
 
 const clean = (s: string | undefined | null, profile: AcademicProfile, n: number): string => cleanForAi(s, profile.pii, n)
@@ -123,7 +125,7 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
   })()
 
   const notes = profile.warnings.slice(0, 6).map((w) => clean(w.message, profile, 140))
-  const military = parseGoalConstraints(goal, { asOf, nextTerm: terms.next, currentTerm: terms.current ?? undefined }).military
+  const military = parseGoalConstraints(goal, { asOf, nextTerm: terms.next, currentTerm: terms.current ?? undefined, militaryTerms: opts.militaryTerms }).military
   if (military) {
     const terms = military.start ? regularTermsFrom(military.start, military.terms) : []
     notes.unshift(

@@ -2,6 +2,7 @@ import { creditSummary } from '../lib/engine.ts'
 import { openNeedCodes } from '../lib/findings.ts'
 import { compareTerms, formatTerm, nextTerm, parseTerm, type Term } from '../lib/terms.ts'
 import type { AcademicProfile } from '../lib/types.ts'
+import { shapeOf } from './compare.ts'
 import { describeConstraints, type GoalConstraints, type RuleCampus } from './constraints.ts'
 import type { Strategy } from './schema.ts'
 import { normalizeCode, type StrategyIssue, type ValidatedStrategy, type ValidationReport } from './validate.ts'
@@ -29,9 +30,9 @@ export function strategyScore(v: ValidatedStrategy): number {
 const hasErrors = (v: ValidatedStrategy): boolean => v.issues.some((i) => i.severity === 'error')
 
 /** Ids to repair, worst first; a missing second strategy comes last as a new id. One id per model call. */
-export function repairTargets(report: ValidationReport): string[] {
+export function repairTargets(report: ValidationReport, allowNew = true): string[] {
   const ids = [...report.strategies].filter(hasErrors).sort((a, b) => strategyScore(b) - strategyScore(a)).map((v) => v.strategy.id)
-  if (report.strategies.length < 2) {
+  if (allowNew && report.strategies.length < 2) {
     const used = new Set(report.strategies.map((v) => v.strategy.id))
     ids.push(['B', 'C', 'D', 'A'].find((x) => !used.has(x)) ?? 'B')
   }
@@ -103,7 +104,7 @@ export function buildRepairRequest(
   profile: AcademicProfile,
   report: ValidationReport,
   constraints: GoalConstraints,
-  opts: { studentCampus?: RuleCampus | null; maxIssues?: number; /** Repair only this strategy id (one model call per strategy). */ only?: string } = {},
+  opts: { studentCampus?: RuleCampus | null; maxIssues?: number; /** Repair only this strategy id (one model call per strategy). */ only?: string; /** False when fewer than two strategies is fine (a revision of one strategy): no new one is requested. */ allowNew?: boolean } = {},
 ): RepairRequest | null {
   const lines: string[] = []
   const targets: string[] = []
@@ -222,7 +223,7 @@ export function buildRepairRequest(
     }
   }
 
-  const newId = report.strategies.length < 2 ? repairTargets(report).at(-1) ?? 'B' : null
+  const newId = opts.allowNew !== false && report.strategies.length < 2 ? repairTargets(report).at(-1) ?? 'B' : null
   if (newId && (!opts.only || opts.only === newId)) {
     targets.push(newId)
     const sum = creditSummary(profile.attempts)
@@ -239,4 +240,22 @@ export function buildRepairRequest(
   const request = `Apply every ACTION line literally (exact terms, campus, credits). ${returnRule}${cons ? ` Student constraints (authoritative): ${cons}.` : ''}${candidateText ? ` ${candidateText}` : ''}`.slice(0, 1400)
   const max = opts.maxIssues ?? 28
   return { issues: lines.slice(0, max).map((l) => l.slice(0, 240)), request, targetIds: targets }
+}
+
+/**
+ * One repair call that makes `id` a different trade-off from `otherId` (they share a term structure).
+ * The direction is computed from the other plan: no summers there -> this one uses summers; otherwise this one is the light plan.
+ */
+export function buildDifferentiateRequest(report: ValidationReport, constraints: GoalConstraints, id: string, otherId: string): RepairRequest | null {
+  const mine = report.strategies.find((v) => v.strategy.id === id)
+  const other = report.strategies.find((v) => v.strategy.id === otherId)
+  if (!mine || !other) return null
+  const o = shapeOf(other.strategy, other.computed.graduationTerm)
+  const fast = o.summers === 0
+  const line = fast
+    ? `[${id}] ACTION strategy ${otherId} has no summer terms and peaks at ${o.peak} credits. Rebuild ${id} as the FAST option: use one or two summer terms (kind "summer", at most 12 credits each) and up to 18 credits in regular terms, so that it reaches 120 / 45 credits in an earlier term or ends with a lighter last term.`
+    : `[${id}] ACTION strategy ${otherId} uses ${o.summers} summer term(s) and peaks at ${o.peak} credits. Rebuild ${id} as the LIGHT option: no summer terms, at most 15 credits in any regular term; it may graduate one term later.`
+  const cons = describeConstraints(constraints)
+  const request = `Strategy ${id} must be a genuinely different trade-off from ${otherId}, not the same plan. Apply the ACTION line. Return the COMPLETE strategy ${id} (every semester, same id), keep 120 total / 45 upper-level credits and every campus and leave requirement.${cons ? ` Student constraints (authoritative): ${cons}.` : ''}`.slice(0, 1400)
+  return { issues: [line.slice(0, 400)], request, targetIds: [id] }
 }

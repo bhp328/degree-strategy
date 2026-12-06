@@ -13,7 +13,7 @@ export interface HeadlineInput {
  */
 export function headlineFor(e: HeadlineInput | undefined, t: TFn): string {
   if (!e) return t('ws.creditUnknown')
-  if (e.gradTerm) return e.errors ? t('ws.draftIssues', { n: e.errors }) : t('ws.creditTerm', { term: e.gradTerm })
+  if (e.gradTerm) return e.errors ? t('ws.draftIssues', { n: e.errors }) : t('ws.creditTermOk', { term: e.gradTerm })
   const short =
     e.shortfall > 0 && e.upperShortfall > 0
       ? t('ws.shortBoth', { c: e.shortfall, u: e.upperShortfall })

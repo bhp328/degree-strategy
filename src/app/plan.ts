@@ -124,6 +124,13 @@ export function isPlaceholder(code: string): boolean {
   return PLACEHOLDER_RE.test(code)
 }
 
+/** Credits of the plan that have no course chosen yet: slots the code filled and generic FREE placeholders. */
+export function undecidedCredits(s: Strategy): number {
+  let n = 0
+  for (const m of s.semesters) if (m.kind !== 'leave') for (const c of m.courses) if (c.source === 'code-fill' || isPlaceholder(c.code)) n += c.credits
+  return n
+}
+
 /** Display name of a plan course: real code, a generic placeholder, or a slot the code filled. */
 export function courseLabel(c: Pick<PCourse, 'code' | 'credits' | 'source'>, t: (key: 'ws.placeholder' | 'ws.placeholderUp' | 'ws.codeFill' | 'ws.codeFillUp' | 'ws.credits', vars?: Record<string, string | number>) => string, withCredits = true): string {
   if (c.source === 'code-fill') return t(c.code.startsWith('FREE 3') ? 'ws.codeFillUp' : 'ws.codeFill', { n: c.credits })

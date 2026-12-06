@@ -48,3 +48,9 @@ test('the system prompt covers military length, trust rules, citations and Korea
   expect(SYSTEM_PROMPT).toMatch(/strategy "name".*Korean/)
   expect(REVISE_SYSTEM_PROMPT).toMatch(/strategy "name".*Korean/)
 })
+
+test('the system prompt requires strategies that differ in term structure, and the differentiation request is computed from the other plan', () => {
+  expect(SYSTEM_PROMPT).toMatch(/differ in term structure/)
+  expect(SYSTEM_PROMPT).toMatch(/Same terms, summers and credits per term is one strategy/)
+  expect(estimateTokens(SYSTEM_PROMPT)).toBeLessThanOrEqual(2500)
+})

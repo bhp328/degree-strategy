@@ -1,6 +1,7 @@
 import { compareTerms } from '../lib/terms.ts'
 import { courseNumber, MAX_CREDITS_SUMMER } from '../lib/engine.ts'
 import { foreignParts } from './language.ts'
+import { nearDuplicate } from './compare.ts'
 import { emptyConstraints, type GoalConstraints, type RuleCampus } from './constraints.ts'
 import {
   formatTerm,
@@ -365,6 +366,12 @@ export function validateStrategies(profile: AcademicProfile, strategies: readonl
   const dropped = strategies.filter((s) => s.semesters.every((m) => m.courses.length === 0)).map((s) => s.id)
   const kept = strategies.filter((s) => !dropped.includes(s.id))
   const validated = kept.map((s) => validateStrategy(profile, s, shared))
+  // two strategies with the same term structure are one strategy shown twice: warn on the later one
+  for (let j = 1; j < validated.length; j++) {
+    const vj = validated[j]
+    const twin = validated.slice(0, j).find((vi) => nearDuplicate(vi.strategy, vj!.strategy, vi.computed.graduationTerm, vj!.computed.graduationTerm))
+    if (vj && twin) vj.issues.push({ severity: 'warning', kind: 'near_duplicate_strategy', message: `Strategy ${vj.strategy.id} has nearly the same term structure as strategy ${twin.strategy.id} (same graduation term, same leave/summer terms, within two courses of the same credits per term). Make it a different trade-off.` })
+  }
   const severe: string[] = []
   let warnings = 0
   const min = ctx.minStrategies ?? 2

@@ -1,4 +1,5 @@
 import type { CompactStrategy } from './apiTypes'
+import type { Strategy as AiStrategy } from '../ai/schema'
 import { compareTerms, normalizeTerm } from '../lib/terms'
 
 export type Basis = 'official' | 'audit' | 'assumption' | 'estimate' | 'confirm'
@@ -43,6 +44,8 @@ export interface Finding {
   basis: Basis
   severity: Severity
   local?: boolean
+  /** A notice that is the same for every student (policy reminder), not about this student's records. */
+  generic?: boolean
 }
 export interface Analysis {
   understanding: string
@@ -194,5 +197,26 @@ export function toCompact(s: Strategy, graduationTerm: string | null): CompactSt
       kind: m.kind,
       courses: m.courses.slice(0, 10).map((c) => (c.credits === 3 ? c.code : `${c.code} ${c.credits}cr`).slice(0, 24)),
     })),
+  }
+}
+
+/** The strategy as the validation pipeline (src/ai) reads it, e.g. to revise it after the student edited it. */
+export function toAiStrategy(s: Strategy): AiStrategy {
+  const campusOf = (m: Semester): AiStrategy['semesters'][number]['campus'] =>
+    m.kind === 'leave' || m.kind === 'intern' ? 'None' : /fairfax/i.test(m.campus ?? '') ? 'Fairfax' : /songdo/i.test(m.campus ?? '') ? 'Songdo' : 'Other'
+  return {
+    id: s.id,
+    name: s.name,
+    thesis: s.thesis ?? '',
+    semesters: s.semesters.map((m) => ({
+      term: m.term,
+      kind: m.kind,
+      campus: campusOf(m),
+      courses: m.courses.map((c) => ({ code: c.code, credits: c.credits, why: c.why ?? '', satisfies: c.satisfies ?? [], ...(c.source ? { source: c.source } : {}) })),
+    })),
+    pros: s.pros.map((c) => ({ text: c.text, basis: c.basis })),
+    cons: s.cons.map((c) => ({ text: c.text, basis: c.basis })),
+    risks: s.risks.map((c) => ({ text: c.text, basis: c.basis })),
+    graduationTermClaim: s.graduationTermClaim ?? '',
   }
 }

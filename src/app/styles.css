@@ -316,3 +316,55 @@ details > .rowbtn::-webkit-details-marker { display: none; }
 .understanding { padding: 12px 0; margin-bottom: 12px; color: var(--text-2); max-width: 760px; }
 .edit-guide { color: var(--text-2); font-size: 13px; margin: 8px 0; }
 @media(max-width:760px) { .rowbtn { grid-template-columns: 82px 16px minmax(0,1fr) 60px; } .edit-hint { flex-wrap: wrap; } }
+
+/* ---------- review fixes: neutral text buttons, pinned bar spacing, card facts ---------- */
+.link, .tbtn { min-height: 32px; padding: 4px 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-size: 13.5px; font-weight: 500; }
+.link:hover:enabled, .tbtn:hover:enabled { background: var(--gray-2); color: var(--text); }
+.link.strong { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--gray-6); text-underline-offset: 4px; }
+.link.danger, .link.danger:hover:enabled { color: var(--text-2); }
+.tbtn.danger { color: #fff; background: var(--danger); font-weight: 600; }
+.tbtn.danger:hover:enabled { background: #b3262a; color: #fff; }
+.side-actions .tbtn { margin-left: -10px; }
+.util .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--text-2); }
+.confirm-q { max-width: 340px; }
+.ai-src { position: relative; }
+.ai-src summary { list-style: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--gray-6); color: var(--text-3); display: grid; place-items: center; font-size: 11px; font-style: italic; font-weight: 600; cursor: pointer; }
+.ai-src summary::-webkit-details-marker { display: none; }
+.ai-src[open] .ai-status { position: absolute; right: 0; top: 26px; z-index: 5; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; white-space: nowrap; box-shadow: 0 2px 8px rgba(28,32,36,.08); }
+.diff .undo { margin-left: auto; text-decoration: none; }
+
+/* header */
+.top { margin-bottom: 22px; }
+.undecided { margin-top: 6px; font-size: 13.5px; color: var(--text); font-weight: 600; }
+.understood { margin-top: 8px; font-size: 14px; color: var(--text-2); max-width: 760px; }
+.understood p { margin-top: 6px; }
+
+/* comparison cards: what actually differs */
+.tradeoff { font-size: 13.5px; color: var(--text); font-weight: 600; margin: 0 0 10px; }
+.facts { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-3); }
+.facts .d { color: var(--text); font-weight: 600; }
+.twin { font-size: 12.5px; color: var(--text); border: 1px solid var(--text); border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
+.risk > span { display: flex; flex-direction: column; gap: 4px; }
+.risk .issues { font-weight: 600; }
+.risk .own { color: var(--text-2); }
+.gen { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--text-3); border: 1px solid var(--gray-5); border-radius: 100px; padding: 0 7px; vertical-align: 1px; }
+
+/* pinned chat never covers content: the bar reports its height */
+.app { --dock-h: 190px; }
+.main { padding-bottom: calc(var(--dock-h) + 32px + env(safe-area-inset-bottom, 0px)); }
+.dock { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 60vh; overflow-y: auto; }
+.course-diff { flex-basis: 100%; font-size: 13px; }
+.course-diff ul { list-style: none; padding: 4px 0 0; max-height: 22vh; overflow-y: auto; display: grid; gap: 2px; }
+.course-diff li b { display: inline-block; min-width: 38px; font-weight: 600; color: var(--text); }
+.diff small { color: var(--text-3); font-weight: 400; }
+@media (max-width: 1200px) { .main { padding-bottom: calc(var(--dock-h) + 32px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 760px) { .main { padding-bottom: calc(var(--dock-h) + 24px + env(safe-area-inset-bottom, 0px)); } .facts { font-size: 11.5px; } .twin { font-size: 11.5px; } }
+
+/* military length on the goal screen */
+.mil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border: 1px solid var(--gray-4); border-radius: 10px; padding: 8px 14px; margin: 12px 0; }
+.mil legend { font-size: 12.5px; color: var(--text-3); padding: 0 6px; }
+.mil .stepper { display: inline-flex; align-items: center; gap: 6px; }
+.mil .stepper .tbtn { border: 1px solid var(--border-strong); min-width: 32px; justify-content: center; }
+.mil output { min-width: 56px; text-align: center; font-weight: 600; }
+.mil .unk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+@media (max-width: 760px) { .dock .diff .tag, .dock .diff .diff-label { display: none; } .dock .diff { gap: 2px 10px; } }

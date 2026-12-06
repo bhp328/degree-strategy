@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react'
 import { parseTerm } from '../../lib/terms'
 import type { TFn } from '../i18n'
 import type { Strategy, Semester } from '../model'
+import { buildCards, tradeoffLine } from '../compare'
 import { semestersBetween, shortYear, slotRange } from '../plan'
 import type { Evaluated } from '../plan'
 import { IconCheck, IconWarn, Source, Sq } from './Glyphs'
@@ -47,6 +48,8 @@ export function Compare({
     else years.push({ label, n: 1 })
   }
   const n = Math.max(1, slots.length)
+  const cards = buildCards(strategies, evals, t)
+  const trade = tradeoffLine(strategies, evals, t)
 
   const moveSelection = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -59,6 +62,8 @@ export function Compare({
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
   return (
+    <>
+    {trade ? <p className="tradeoff">{trade}</p> : null}
     <div className="cmp" role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: strategies.length }}>
       {strategies.map((s, idx) => {
         const ev = evals.get(s.id)
@@ -69,7 +74,9 @@ export function Compare({
         const delay = grad && baselineGrad ? semestersBetween(baselineGrad, grad) : null
         const dl = delayLabel(delay, t)
         const [season, year] = (grad ?? '').split(' ')
-        const risk = s.risks[0] ?? s.cons[0]
+        const card = cards[idx]
+        const risk = card?.ownRisk
+        const twin = card?.twinOf !== undefined ? strategies[card.twinOf] : undefined
         const issueCount = (ev?.errors ?? 0) + (ev?.warnings ?? 0)
         const claimDiffers = !!(s.graduationTermClaim && grad && s.origin === 'ai' && parseTerm(s.graduationTermClaim) && s.graduationTermClaim !== grad)
         const label = `${letter} ${nameOf(s)}, ${grad ? `${t('ws.creditTarget')} ${grad}` : t('ws.noGrad')}, ${dl.text}`
@@ -125,14 +132,29 @@ export function Compare({
                 ))}
               </span>
             </span>
+            {card ? (
+              <span className="facts">
+                {card.facts.map((f) => (
+                  <span key={f.key} className={f.differs ? 'd' : ''}>{f.text}</span>
+                ))}
+              </span>
+            ) : null}
+            {twin ? <span className="twin">{t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })}</span> : null}
             <span className="risk">
               <IconWarn />
               <span>
-                {issueCount ? t('ws.issues', { n: issueCount }) : risk ? risk.text : t('ws.noRisk')}
-                {!issueCount && risk ? (
-                  <span className="s">
-                    <Source basis={risk.basis} t={t} />
+                {issueCount ? <span className="issues">{t('ws.issues', { n: issueCount })}</span> : null}
+                {risk ? (
+                  <span className="own">
+                    {risk.text}
+                    <span className="s">
+                      <Source basis={risk.basis} t={t} />
+                    </span>
                   </span>
+                ) : card?.firstDifference ? (
+                  <span className="own">{t('cmp.diffHere')}: {card.firstDifference}</span>
+                ) : !issueCount ? (
+                  t('ws.noRisk')
                 ) : null}
               </span>
             </span>
@@ -140,5 +162,6 @@ export function Compare({
         )
       })}
     </div>
+    </>
   )
 }

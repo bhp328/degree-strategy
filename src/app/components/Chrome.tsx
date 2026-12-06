@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useStore } from '../store'
 import { IconClose } from './Glyphs'
 
@@ -12,27 +13,41 @@ export function Brand({ onClick }: { onClick?: () => void }) {
   )
 }
 
-/** Language toggle, AI status and the always-visible "delete my data" control. */
+/** Language toggle, AI source (behind a small "i") and the always-visible "delete my data" control (red only on its confirm step). */
 export function Utility() {
   const s = useStore()
   const { t } = s
-  const clear = (): void => {
-    if (window.confirm(t('nav.clearConfirm'))) s.clearAll()
-  }
+  const [confirming, setConfirming] = useState(false)
   return (
     <div className="util">
       {s.provider ? (
-        <span className="ai-status num" title={t('nav.ai')}>
-          {t('status.ai', { p: s.provider })}
-        </span>
+        <details className="ai-src">
+          <summary aria-label={t('ws.aiSource')} title={t('ws.aiSource')}>
+            i
+          </summary>
+          <span className="ai-status num" role="note">
+            {t('ws.aiSource')} · {s.provider}
+          </span>
+        </details>
       ) : null}
-      <button type="button" className="link" lang={s.lang === 'ko' ? 'en' : 'ko'} aria-label={t('nav.langLabel')} onClick={() => s.setLang(s.lang === 'ko' ? 'en' : 'ko')}>
+      <button type="button" className="tbtn" lang={s.lang === 'ko' ? 'en' : 'ko'} aria-label={t('nav.langLabel')} onClick={() => s.setLang(s.lang === 'ko' ? 'en' : 'ko')}>
         {t('nav.lang')}
       </button>
-      {s.hasSaved ? (
-        <button type="button" className="link danger" disabled={s.busy?.kind === 'ingest'} onClick={clear}>
+      {s.hasSaved && !confirming ? (
+        <button type="button" className="tbtn" disabled={s.busy?.kind === 'ingest'} onClick={() => setConfirming(true)}>
           {t('nav.clear')}
         </button>
+      ) : null}
+      {s.hasSaved && confirming ? (
+        <span className="confirm" role="alertdialog" aria-label={t('nav.clearAsk')}>
+          <span className="confirm-q">{t('nav.clearConfirm')}</span>
+          <button type="button" className="tbtn danger" onClick={() => s.clearAll()}>
+            {t('nav.clearYes')}
+          </button>
+          <button type="button" className="tbtn" autoFocus onClick={() => setConfirming(false)}>
+            {t('nav.clearNo')}
+          </button>
+        </span>
       ) : null}
     </div>
   )

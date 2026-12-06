@@ -20,7 +20,12 @@ const reviseOf = (strategies: Strategy[]): ApiResult<ReviseResponse> => ({
 })
 /** A plan that satisfies the Fall 2027 leave and the Fairfax-last-two rules. */
 const goodPlan = (id: string) => completePlan(id, (t) => (t >= 'Fall 2029' || t === 'Spring 2030' ? 'Fairfax' : 'Songdo'), 'Fall 2027')
-const fairfaxTail = (id: string) => completePlan(id, (t) => (t === 'Spring 2030' || t === 'Fall 2029' ? 'Fairfax' : 'Songdo'), 'Fall 2027')
+const fairfaxTail = (id: string) => {
+  const plan = completePlan(id, (t) => (t === 'Spring 2030' || t === 'Fall 2029' ? 'Fairfax' : 'Songdo'), 'Fall 2027')
+  // every strategy but A has a lighter last term, so the fixtures are different trade-offs (identical plans are flagged as twins)
+  if (id !== 'A') plan.semesters.at(-1)!.courses.splice(2)
+  return plan
+}
 
 function fake(analyze: ApiResult<StrategyResponse>, revisions: ApiResult<ReviseResponse>[]) {
   const calls: ReviseRequest[] = []
@@ -295,7 +300,9 @@ test('military "after next spring": next term keeps its courses and nothing abou
   const goal = '다음 학기에 어떤 과목을 듣는 게 좋을까? 내년 1학기를 마치고 군대에 가려고 해요.'
   const three = ['Fall 2027', 'Spring 2028', 'Fall 2028']
   // the model echoes a misreading of the goal (leave already in Spring 2027); code does not adopt it
-  const echoed = analysisOf([militaryPlan('A', three), militaryPlan('B', three)], { constraints: { leaveTerms: ['Spring 2027', 'Fall 2027'] } })
+  const lighter = militaryPlan('B', three) // a lighter last term makes B a different trade-off (identical plans are flagged as twins)
+  lighter.semesters.at(-1)!.courses.splice(2)
+  const echoed = analysisOf([militaryPlan('A', three), lighter], { constraints: { leaveTerms: ['Spring 2027', 'Fall 2027'] } })
   const { transport, calls } = fake(echoed, [])
   const res = await runAnalysis(profile, goal, transport, OPTS)
   if (!res.ok) throw new Error('expected ok')

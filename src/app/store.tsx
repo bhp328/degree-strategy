@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { buildAnalyzeRequest } from '../ai/context'
-import { runAnalysis } from '../ai/pipeline'
+import { MILITARY_WORDS, militaryTermsFrom } from '../ai/constraints'
+import type { GoalConstraints } from '../ai/constraints'
+import { courseDiff, courseDiffCount } from '../ai/diff'
+import type { CourseDiff } from '../ai/diff'
+import { restoreState, runAnalysis, runRevision } from '../ai/pipeline'
 import type { Transport } from '../ai/pipeline'
 import { ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
 import type { ApiResult } from '../ai/schema'
@@ -18,9 +21,12 @@ import { ingestFiles, sampleProfile } from './ingest'
 import type { DocResult } from './ingest'
 import { makeT } from './i18n'
 import type { TFn } from './i18n'
-import { readResponse, toCompact } from './model'
+import { readResponse, toAiStrategy } from './model'
 import type { Analysis, Finding, Strategy } from './model'
 import { baselineForGoal } from './baselineGoal'
+import { clearConsent } from './consent'
+import { stripPii } from '../lib/stripPii'
+import { orderFindings } from './findingOrder'
 import { baselinePlan, cloneStrategy, evaluate, toPlan } from './plan'
 import type { Evaluated } from './plan'
 
@@ -37,6 +43,10 @@ export interface Change {
   label: string
   before: { grad: string | null; credits: number }
   after: { grad: string | null; credits: number }
+  /** Course-level view of an AI revision: what moved between terms, what was added or removed. */
+  courses?: CourseDiff
+  /** Remaining validation errors after the change (AI revisions). */
+  errors?: number
 }
 export interface Busy {
   kind: 'ingest' | 'analyze' | 'revise'
@@ -61,6 +71,10 @@ interface Saved {
   provider: string | null
   history: ChatMsg[]
   lastChange: Change | null
+  /** Constraints code enforced on the last analysis/revision (goal parse + model echo + chat requests). */
+  constraints?: GoalConstraints | null
+  /** Military service length in semesters the student entered; null = not sure. */
+  militaryTerms?: number | null
 }
 
 const KEY = 'degree-strategy:v1'
@@ -99,6 +113,7 @@ export interface Store {
   docs: DocResult[]
   canUndo: boolean
   hasSaved: boolean
+  militaryTerms: number | null
   /* derived */
   prereqs: PrereqMap
   baseline: Strategy | null
@@ -113,6 +128,7 @@ export interface Store {
   manualProfile(): void
   setProfile(p: AcademicProfile): void
   setGoal(g: string): void
+  setMilitaryTerms(n: number | null): void
   runAnalyze(goal: string): Promise<void>
   showBaseline(goal: string): void
   cancel(): void
@@ -170,6 +186,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<string | null>(saved?.provider ?? null)
   const [history, setHistory] = useState<ChatMsg[]>(saved?.history ?? [])
   const [lastChange, setLastChange] = useState<Change | null>(saved?.lastChange ?? null)
+  const [constraints, setConstraints] = useState<GoalConstraints | null>(saved?.constraints ?? null)
+  const [militaryTerms, setMilitaryTermsState] = useState<number | null>(saved?.militaryTerms ?? null)
   const [busy, setBusy] = useState<Busy | null>(null)
   const [error, setError] = useState<AppError | null>(null)
   const [docs, setDocs] = useState<DocResult[]>([])
@@ -188,14 +206,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const id = setTimeout(() => {
       try {
-        const data: Saved = { v: 1, lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange }
+        const data: Saved = { v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms }
         localStorage.setItem(KEY, JSON.stringify(data))
       } catch {
         /* storage full or blocked: the app keeps working in memory */
       }
     }, 250)
     return () => clearTimeout(id)
-  }, [lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history, lastChange])
+  }, [lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history, lastChange, constraints, militaryTerms])
 
   /* ---------- derived ---------- */
   const prereqs = useMemo<PrereqMap>(() => (profile ? prereqMapFor(resolveProgram(profile.student)?.id).map : {}), [profile])
@@ -210,7 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const localFindings = useMemo<Finding[]>(() => {
     if (!profile) return []
     try {
-      return computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined }).map((f) => ({
+      return orderFindings(computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined }).map((f) => ({
         id: `local:${f.id}`,
         kind: f.kind,
         title: f.title,
@@ -218,7 +236,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         basis: f.basis,
         severity: f.severity,
         local: true,
-      }))
+      })))
     } catch {
       return []
     }
@@ -243,6 +261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setProvider(null)
     setHistory([])
     setLastChange(null)
+    setConstraints(null)
     setError(null)
   }, [])
 
@@ -296,6 +315,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reset])
 
   const setGoal = useCallback((g: string) => setGoalState(g), [])
+  const setMilitaryTerms = useCallback((n: number | null) => setMilitaryTermsState(n === null ? null : Math.max(1, Math.min(6, Math.round(n)))), [])
 
   const cancel = useCallback(() => {
     abort.current?.abort()
@@ -310,6 +330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAnalysis(null)
       setProvider(null)
       setLastChange(null)
+      setConstraints(null)
       undoStack.current = []
       setUndoCount(0)
       setError(err)
@@ -330,8 +351,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setBusy({ kind: 'analyze', phase: 'prepare', startedAt: Date.now() })
       try {
         await new Promise((r) => setTimeout(r, 120))
-        const result = await runAnalysis(profile, g, apiTransport(ctl.signal), {
+        // the service length from the goal form (only when the goal mentions the military and states no length itself)
+        const military = MILITARY_WORDS.test(g) && militaryTermsFrom(g) === null && militaryTerms ? militaryTerms : undefined
+        const result = await runAnalysis(profile, military ? `${g}\n${t('mil.line', { n: military })}` : g, apiTransport(ctl.signal), {
           lang,
+          militaryTerms: military,
           onCall: () => setBusy((b) => (b ? { ...b, phase: 'wait' } : b)),
         })
         if (ctl.signal.aborted) return
@@ -352,6 +376,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setStrategies(parsed.strategies)
         setSelectedId(parsed.analysis.recommendedId ?? valid[0]?.strategy.id ?? parsed.strategies[0]?.id ?? null)
         setAnalysis(parsed.analysis)
+        setConstraints(state.constraints)
         setProvider(provider ?? null)
         setHistory([])
         setLastChange(null)
@@ -368,7 +393,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         abort.current = null
       }
     },
-    [profile, lang, finishWithBaseline],
+    [profile, lang, t, militaryTerms, finishWithBaseline],
   )
 
   const select = useCallback((id: string) => setSelectedId(id), [])
@@ -405,33 +430,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setBusy({ kind: 'revise', phase: 'wait', startedAt: Date.now() })
       setHistory((h) => [...h, { role: 'user', text: message.trim(), at: Date.now() }])
       try {
-        const context = buildAnalyzeRequest(profile, goal || message, { lang })
-        const res = await api.revise(
-          {
-            ...context,
-            current: [toCompact(target, evals.get(target.id)?.gradTerm ?? null)],
-            request: cleanForAi(message, profile.pii, 1500),
-            mode: 'user',
-          },
-          ctl.signal,
-        )
-        const parsed = readResponse(res.data)
+        // same pipeline as the first analysis: restore the state from what is on screen, then revise, validate, repair, complete, verify
+        const request = cleanForAi(message, profile.pii, 1500)
+        const military = militaryTerms ?? undefined
+        const prev = restoreState(profile, goal || message, [toAiStrategy(target)], { lang, constraints: constraints ?? undefined, militaryTerms: military })
+        const res = await runRevision(profile, prev, request, apiTransport(ctl.signal), { targetId: target.id, militaryTerms: military })
+        if (ctl.signal.aborted) return
+        if (!res.ok) {
+          if (res.error === 'aborted') return
+          const kinds: api.ApiErrorKind[] = ['quota', 'unavailable', 'network', 'timeout', 'invalid', 'input']
+          const kind = kinds.find((k) => k === res.error) ?? (/rate|quota|429/i.test(res.error) ? 'quota' : 'unavailable')
+          setError({ scope: 'revise', kind })
+          return
+        }
+        const parsed = readResponse(res.state.response)
         const revised = parsed.strategies.find((plan) => plan.id === target.id)
         if (!revised) throw new ApiError('invalid', 'selected strategy missing')
         const before = evals.get(target.id) ?? evaluate(profile, target, prereqs)
         const after = evaluate(profile, revised, prereqs)
-        pushUndo(strategies, selectedId, lastChange)
-        setStrategies(strategies.map((plan) => plan.id === target.id ? revised : plan))
-        setProvider((p) => res.provider ?? p)
-        setLastChange({
-          by: 'ai',
-          strategyId: target.id,
-          label: parsed.changes.find((change) => change.strategyId === target.id)?.after ?? '',
-          before: { grad: before.gradTerm, credits: before.credits },
-          after: { grad: after.gradTerm, credits: after.credits },
-        })
-        const reply = parsed.analysis.understanding || parsed.changes.map((c) => c.after).filter(Boolean).join(' / ')
-        setHistory((h) => [...h, { role: 'ai', text: reply || '✓', at: Date.now() }])
+        const diff = res.diffs.find((d) => d.strategyId === target.id)
+        const courses = diff ? courseDiff(diff) : undefined
+        const unchanged = !!courses && courseDiffCount(courses) === 0 && before.gradTerm === after.gradTerm && before.credits === after.credits
+        const checked = [t('rev.validated', { n: after.errors }), res.state.repairRounds > 0 ? t('rev.repaired', { n: res.state.repairRounds }) : ''].filter(Boolean).join(' · ')
+        const asked = [...new Set(message.match(/\b(?:Spring|Summer|Fall) \d{4}\b/gi) ?? [])].map((x) => x.replace(/^./, (c) => c.toUpperCase()))
+        const keptLeave = asked.filter((term) => res.state.constraints.leaveTerms.includes(term) && revised.semesters.find((m) => m.term === term)?.kind === 'leave')
+        const kept = keptLeave.map((term) => t('rev.leaveKept', { term })).join(' ')
+        const said = parsed.analysis.understanding || parsed.changes.map((c) => c.after).filter(Boolean).join(' / ')
+        if (!unchanged) {
+          pushUndo(strategies, selectedId, lastChange)
+          setStrategies(strategies.map((plan) => (plan.id === target.id ? revised : plan)))
+          setLastChange({
+            by: 'ai',
+            strategyId: target.id,
+            label: parsed.changes.find((change) => change.strategyId === target.id)?.after ?? '',
+            before: { grad: before.gradTerm, credits: before.credits },
+            after: { grad: after.gradTerm, credits: after.credits },
+            ...(courses ? { courses } : {}),
+            errors: after.errors,
+          })
+          setConstraints(res.state.constraints)
+          if (parsed.analysis.nextActions.length || parsed.analysis.advisorQuestions.length) {
+            setAnalysis((a) => (a ? { ...a, nextActions: parsed.analysis.nextActions.length ? parsed.analysis.nextActions : a.nextActions, advisorQuestions: parsed.analysis.advisorQuestions.length ? parsed.analysis.advisorQuestions : a.advisorQuestions } : a))
+          }
+        }
+        setProvider((p) => res.state.meta.provider || p)
+        setHistory((h) => [...h, { role: 'ai', text: [said, kept, unchanged ? t('rev.noChange') : '', checked].filter(Boolean).join(' · '), at: Date.now() }])
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
         if (err.kind !== 'aborted') setError({ scope: 'revise', kind: err.kind })
@@ -440,7 +483,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         abort.current = null
       }
     },
-    [profile, strategies, goal, lang, evals, prereqs, selectedId, lastChange, pushUndo],
+    [profile, strategies, goal, lang, t, evals, prereqs, selectedId, lastChange, constraints, militaryTerms, pushUndo],
   )
 
   const undo = useCallback(() => {
@@ -461,6 +504,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+    clearConsent()
     reset()
     setProfileState(null)
     setIsSample(false)
@@ -488,6 +532,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     docs,
     canUndo: undoCount > 0,
     hasSaved,
+    militaryTerms,
     prereqs,
     baseline,
     baselineEval,
@@ -500,6 +545,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     manualProfile,
     setProfile,
     setGoal,
+    setMilitaryTerms,
     runAnalyze,
     showBaseline,
     cancel,

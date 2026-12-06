@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
-import { addNextSemester, startTermFor } from '../plan'
+import { courseDiffCount } from '../../ai/diff'
+import { orderFindings } from '../findingOrder'
+import { addNextSemester, startTermFor, undecidedCredits } from '../plan'
 import { useStore } from '../store'
 import { Brand, ErrorBanner, Utility } from './Chrome'
 import { Compare } from './Compare'
 import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
 import { headlineFor } from '../headline'
+import { ConsentPrompt } from './PrivacyNotice'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 
@@ -20,9 +23,9 @@ export function Workspace() {
   const evaluation = strategy ? s.evals.get(strategy.id) : undefined
   const name = resolveProgram(profile.student)?.name ?? profile.student.majors[0] ?? profile.student.program[0] ?? t('prof.major')
   const gpa = computeStanding(profile.attempts).gpa
-  const findings = [...s.localFindings, ...(s.analysis?.findings ?? [])]
-    .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.severity) - ['high', 'medium', 'low'].indexOf(b.severity))
+  const findings = orderFindings([...s.localFindings, ...(s.analysis?.findings ?? [])])
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
+  const undecided = strategy ? undecidedCredits(strategy) : 0
   const headline = headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
 
   return <div className="app">
@@ -35,8 +38,8 @@ export function Workspace() {
       {s.isSample ? <span className="sample-tag">{t('prof.sample')}</span> : null}
       {s.goal ? <details className="ask-note"><summary>{t('ws.goalNote')}</summary><p>{s.goal}</p></details> : null}
       <div className="side-actions">
-        <button className="link" disabled={!!s.busy} onClick={() => s.go('profile')}>{t('goal.profile')}</button>
-        <button className="link" disabled={!!s.busy} onClick={() => s.go('goal')}>{t('ws.editGoal')}</button>
+        <button className="tbtn" disabled={!!s.busy} onClick={() => s.go('profile')}>{t('goal.profile')}</button>
+        <button className="tbtn" disabled={!!s.busy} onClick={() => s.go('goal')}>{t('ws.editGoal')}</button>
       </div>
     </aside>
 
@@ -45,11 +48,13 @@ export function Workspace() {
       {s.error ? <ErrorBanner text={t(s.error.scope === 'revise' && s.error.kind !== 'quota' ? 'err.revise' : `err.${s.error.kind === 'aborted' ? 'unavailable' : s.error.kind}`)}
         onRetry={s.error.scope === 'analyze' && s.goal && !s.busy ? () => void s.runAnalyze(s.goal) : undefined}
         retryLabel={t('err.retry')} onClose={s.dismissError} closeLabel={t('err.dismiss')} /> : null}
+      {s.error ? <ConsentPrompt lang={s.lang} disabled={!!s.busy} onContinue={() => { const last = [...s.history].reverse().find((m) => m.role === 'user'); s.dismissError(); if (s.error?.scope === 'revise' && last) void s.sendRevise(last.text); else void s.runAnalyze(s.goal) }} /> : null}
       <header className="top">
-        {s.analysis?.understanding ? <p className="understanding">{s.analysis.understanding}</p> : null}
         <h1 className="h1" aria-live="polite">{headline}</h1>
         {rec && s.analysis?.recommendWhy ? <details className="recommend"><summary>{t('ws.recommended')} · {rec.name}</summary><p>{s.analysis.recommendWhy}</p></details> : null}
         <p className="validation-note">{t('ws.validated')}</p>
+        {undecided > 0 ? <p className="undecided">{t('ws.codeFillLine', { n: undecided })}</p> : null}
+        {s.analysis?.understanding ? <details className="understood"><summary>{t('ws.understood')}</summary><p>{s.analysis.understanding}</p></details> : null}
       </header>
 
       {strategy ? <>
@@ -94,6 +99,19 @@ export function Workspace() {
 
 function RevisionDock() {
   const s = useStore()
+  const ref = useRef<HTMLDivElement>(null)
+  // the page keeps a bottom margin as tall as the pinned bar, so the bar never covers content
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = el.closest('.app') as HTMLElement | null
+    const set = (): void => root?.style.setProperty('--dock-h', `${el.offsetHeight}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const { t, lastChange: change } = s
   const [message, setMessage] = useState('')
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -102,7 +120,7 @@ function RevisionDock() {
     void s.sendRevise(message)
     setMessage('')
   }
-  return <div className="dock">
+  return <div className="dock" ref={ref}>
     <div className="dock-in">
       {s.history.length > 0 ? <details className="chat-history">
         <summary>{t('chat.history')}</summary>
@@ -111,9 +129,17 @@ function RevisionDock() {
       {change ? <div className="diff" role="status">
         <span className="tag">{t(change.by === 'ai' ? 'diff.ai' : 'diff.me')} · {s.strategies.find((plan) => plan.id === change.strategyId)?.name}</span>
         <span className="diff-label">{change.label}</span>
-        <span>{t('ws.creditTarget')} {change.before.grad ?? '—'} → <b>{change.after.grad ?? '—'}</b></span>
+        <span>{t('ws.creditTarget')} {change.before.grad ?? '—'} → <b>{change.after.grad ?? '—'}</b>{change.before.grad === change.after.grad ? <small> ({t('diff.noGradChange')})</small> : null}</span>
         <span>{t('diff.credits')} {change.before.credits} → <b>{change.after.credits}</b></span>
-        {s.canUndo ? <button className="undo" disabled={!!s.busy} onClick={s.undo}>{t('diff.undo')}</button> : null}
+        {s.canUndo ? <button className="tbtn undo" disabled={!!s.busy} onClick={s.undo}>{t('diff.undo')}</button> : null}
+        {change.courses && courseDiffCount(change.courses) > 0 ? <details className="course-diff">
+          <summary>{t('diff.courses', { n: courseDiffCount(change.courses) })}</summary>
+          <ul>
+            {change.courses.moved.map((c, i) => <li key={`m${i}`}><b>{t('diff.moved')}</b> {c.code} <span className="num">{c.from} → {c.to}</span></li>)}
+            {change.courses.added.map((c, i) => <li key={`a${i}`}><b>{t('diff.added')}</b> {c.code} <span className="num">{c.term}</span></li>)}
+            {change.courses.removed.map((c, i) => <li key={`r${i}`}><b>{t('diff.removed')}</b> {c.code} <span className="num">{c.term}</span></li>)}
+          </ul>
+        </details> : null}
       </div> : null}
       <form className="ask" onSubmit={submit}>
         <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1500} aria-label={t('chat.placeholder')} placeholder={t('chat.placeholder')} disabled={!!s.busy} />

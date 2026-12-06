@@ -1,4 +1,5 @@
 import type { Lang } from './apiTypes'
+import { enExtra, koExtra } from './i18n.extra'
 
 const ko = {
   brand: 'Degree Strategy',
@@ -218,9 +219,9 @@ const ko = {
   'status.ai': 'AI: {p}',
 } as const
 
-export type Key = keyof typeof ko
+export type Key = keyof typeof ko | keyof typeof koExtra
 
-const en: Record<Key, string> = {
+const en: Record<keyof typeof ko, string> = {
   brand: 'Degree Strategy',
   'nav.clear': 'Delete my data',
   'nav.clearConfirm': 'Delete the profile, plans and chat saved in this browser? This cannot be undone.',
@@ -438,7 +439,7 @@ const en: Record<Key, string> = {
   'status.ai': 'AI: {p}',
 }
 
-const DICT: Record<Lang, Record<Key, string>> = { ko, en }
+const DICT: Record<Lang, Record<Key, string>> = { ko: { ...ko, ...koExtra }, en: { ...en, ...enExtra } }
 
 export type TFn = (key: Key, vars?: Record<string, string | number>) => string
 
