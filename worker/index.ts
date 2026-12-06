@@ -140,7 +140,7 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
     if (!parsed.success) throw new HttpError(400, 'invalid_request', `Invalid request: ${parsed.error.issues[0]?.path.join('.') ?? ''} ${parsed.error.issues[0]?.message ?? ''}`.trim())
     await guarded(request, env, parsed.data.turnstileToken, deps)
     const m = buildReviseMessages(parsed.data)
-    return await runModel(env, deps, { ...m, schema: jsonSchemaFor('revise'), schemaName: 'revise_response', maxOutputTokens: maxOutputTokens(env) }, parseReviseResponse)
+    return await runModel(env, deps, { ...m, schema: jsonSchemaFor('revise'), schemaName: 'revise_response', maxOutputTokens: Math.min(maxOutputTokens(env), parsed.data.maxTokens ?? Infinity) }, parseReviseResponse)
   } catch (e) {
     if (e instanceof HttpError) return fail(e.status, e.code, e.message)
     // Never include the error text: it could echo request content.
