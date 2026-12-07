@@ -97,6 +97,14 @@ const cases = readdirSync(dir)
 
 const rows: Record<string, unknown>[] = []
 for (const c of cases) {
+  try {
+    await runCase(c)
+  } catch (e) {
+    console.log(`${c.id.padEnd(22)} ERROR ${(e as Error).message}`)
+  }
+}
+
+async function runCase(c: Case): Promise<void> {
   const profile = syntheticProfile()
   const lang = /[가-힯]/.test(c.goal) ? 'ko' : 'en'
   const req = buildAnalyzeRequest(profile, c.goal, { asOf: c.asOf, lang })
@@ -105,7 +113,7 @@ for (const c of cases) {
   const ours = await runAnalysisV2(profile, c.goal, httpTransport(url, undefined, 180_000), { asOf: c.asOf, lang })
   if (!ours.ok) {
     console.log(`${c.id.padEnd(22)} ours FAILED ${ours.error}`)
-    continue
+    return
   }
   const r = ours.state.response
   const mine = render(r.strategies, r.recommendation, { findings: r.findings, nextActions: r.nextActions, advisorQuestions: r.advisorQuestions, understanding: r.understanding })
