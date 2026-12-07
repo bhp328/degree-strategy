@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { awayLength, upcomingTerms, type Aim, type FairfaxPlan, type NextPlan, type QuickAnswers } from '../quick'
+import { awayLength, conditionsLine, upcomingTerms, type Aim, type FairfaxPlan, type NextPlan, type QuickAnswers } from '../quick'
 import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
 import { cellKind, changeLine, fastest, lossLine, ordinalLabel, ordinals, regularTermsDone, shortTerm, stripColumns } from '../planStrip'
@@ -58,7 +58,7 @@ const L = {
     open: (n: number) => `과목 미정 ${n}학점 포함`,
     plan: '계획',
     grad: '졸업',
-    terms: (n: number, s: number, m: number) => `${n}학기${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
+    terms: (n: number, s: number, m: number) => `${n}학기째 졸업${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
     legend: { study: '송도 학기', fx: 'Fairfax 학기', summer: '여름', leave: '휴학·인턴' },
     live: '행 클릭 시 학기별 학점',
     changed: '조건 변경',
@@ -91,7 +91,6 @@ const L = {
     more: '추가 메모',
     morePh: '예: Spring 2027 등록: MATH 203, CDS 302 / 수학 부담 적게',
     advise: 'AI 상담 받기',
-    plansOnly: '계획만 보기',
     profile: '프로필 확인',
     credits: '취득',
     inprog: '수강 중',
@@ -99,6 +98,12 @@ const L = {
     phases: ['기록과 조건을 정리하고 있어요', '계획들을 비교하고 있어요', '위험과 다음 할 일을 찾고 있어요', '거의 다 됐어요 · 보통 30초 안팎'],
     cancel: '취소',
     needConsent: '필수 동의 2개 체크 ↓',
+    results: '결과 보기',
+    cond: '조건',
+    sampleCond: '예시 학생 조건',
+    change: '바꾸기',
+    adv: '조건·메모 바꾸기',
+    aiFold: 'AI 상담 (선택)',
   },
   en: {
     answer: 'Projected graduation',
@@ -108,7 +113,7 @@ const L = {
     open: (n: number) => `${n} cr open slots`,
     plan: 'Plan',
     grad: 'Graduate',
-    terms: (n: number, s: number, m: number) => `${n} terms${s ? ` · ${s} summer` : ''} · max ${m} cr`,
+    terms: (n: number, s: number, m: number) => `semester ${n}${s ? ` · ${s} summer` : ''} · max ${m} cr`,
     legend: { study: 'Songdo', fx: 'Fairfax', summer: 'Summer', leave: 'Leave/intern' },
     live: 'Click a row for term credits',
     changed: 'Updated',
@@ -141,7 +146,6 @@ const L = {
     more: 'Extra notes',
     morePh: 'e.g. Registered Spring 2027: MATH 203, CDS 302 / keep math load light',
     advise: 'Get AI advice',
-    plansOnly: 'Just show plans',
     profile: 'Check profile',
     credits: 'Earned',
     inprog: 'In progress',
@@ -149,6 +153,12 @@ const L = {
     phases: ['Organizing your record and answers', 'Comparing the plans', 'Finding risks and next steps', 'Almost done · usually about 30s'],
     cancel: 'Cancel',
     needConsent: 'Check 2 required consents ↓',
+    results: 'See results',
+    cond: 'Conditions',
+    sampleCond: 'Sample student',
+    change: 'Change',
+    adv: 'Change conditions & notes',
+    aiFold: 'AI advice (optional)',
   },
 }
 
@@ -185,6 +195,9 @@ export function GoalStep() {
   const phase = l.phases[elapsed < 6 ? 0 : elapsed < 15 ? 1 : elapsed < 30 ? 2 : 3]
   const done = useMemo(() => (profile ? regularTermsDone(profile.attempts) : 0), [profile])
   const [pick, setPick] = useState<string | null>(null)
+  const [advOpen, setAdvOpen] = useState(false)
+  const advRef = useRef<HTMLDetailsElement>(null)
+  const cond = conditionsLine(q, s.nextTerm, ko ? 'ko' : 'en')
   const shown = s.preview.find((p) => p.id === pick)
   const lastOrd = (p: typeof best): number | null => (p ? (ordinals(p.strip, done).filter((x) => x !== null).at(-1) ?? null) : null)
   const bestOrd = lastOrd(best)
@@ -245,6 +258,19 @@ export function GoalStep() {
                       .join(' · ')}
                   </p>
                 ) : null}
+                <p className="cond-line">
+                  <b>{s.isSample ? l.sampleCond : l.cond}</b> · {cond}{' '}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setAdvOpen(true)
+                      requestAnimationFrame(() => advRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+                    }}
+                  >
+                    {l.change}
+                  </button>
+                </p>
                 {loss ? <p className="loss">{loss}</p> : null}
                 {change ? (
                   <p className="change" key={change}>
@@ -277,7 +303,7 @@ export function GoalStep() {
                         <b>
                           {p.name} <span className="chev" aria-hidden="true" />
                         </b>
-                        <small className="muted">{l.terms(p.terms, p.summers, p.maxLoad)}</small>
+                        <small className="muted">{l.terms(lastOrd(p) ?? p.terms, p.summers, p.maxLoad)}</small>
                       </div>
                       <span className="g2-strip" role="img" aria-label={p.strip.map((m) => `${m.term} ${l.legend[cellKind(m) as keyof typeof l.legend] ?? ''}`).join(', ')}>
                         {cols.map((c) => (
@@ -329,6 +355,8 @@ export function GoalStep() {
               </section>
             ) : null}
 
+            <details className="g2-adv" ref={advRef} open={advOpen} onToggle={(e) => setAdvOpen(e.currentTarget.open)}>
+            <summary>{l.adv}</summary>
             <div className="g2-inputs">
               <section className="g2-card" aria-label={l.ask}>
                 <h2 className="h2">{l.ask}</h2>
@@ -366,6 +394,7 @@ export function GoalStep() {
                 </div>
               </section>
             </div>
+            </details>
 
             <section className="g2-sec" aria-label={l.findings}>
               <h2 className="h2">{l.findings}</h2>
@@ -374,18 +403,24 @@ export function GoalStep() {
 
             <HelpLinks />
 
+            <details className="g2-ai">
+            <summary>{l.aiFold}</summary>
             <PrivacyNotice profile={s.profile} goal={s.goalFor(extra)} lang={s.lang} />
             <ConsentPrompt lang={s.lang} disabled={running} onContinue={() => void s.runAdvise(extra)} />
 
             <div id="ai-consent">
               <SendConsent lang={s.lang} disabled={running} />
             </div>
-            <div className="g2-act">
-              {!running && !sendOk ? (
-                <button type="button" className="link need" onClick={() => document.getElementById('ai-consent')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>
-                  {l.needConsent}
+            {!running ? (
+              <div className="row-actions">
+                {!sendOk ? <span className="muted small">{l.needConsent.replace(' ↓', '')}</span> : null}
+                <button type="button" className="btn lg" disabled={!sendOk} onClick={() => void s.runAdvise(extra)}>
+                  {l.advise}
                 </button>
-              ) : null}
+              </div>
+            ) : null}
+            </details>
+            <div className="g2-act">
               {running ? (
                 <div className="progress" role="status" aria-live="polite">
                   <span className="phase">
@@ -398,11 +433,8 @@ export function GoalStep() {
                 </div>
               ) : (
                 <div className="row-actions">
-                  <button type="button" className="btn lg" onClick={() => s.showPlans(extra)}>
-                    {l.plansOnly}
-                  </button>
-                  <button type="button" className="btn primary lg" disabled={!sendOk} onClick={() => void s.runAdvise(extra)}>
-                    {l.advise}
+                  <button type="button" className="btn primary lg" onClick={() => s.showPlans(extra)}>
+                    {l.results}
                   </button>
                 </div>
               )}

@@ -3174,3 +3174,79 @@ dialog.policy::backdrop {
     padding: var(--sp-2) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ---------- blind-test fixes: conditions line, folds, next-term summary ---------- */
+.cond-line {
+  margin-top: var(--sp-2);
+  font-size: var(--t-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+}
+.cond-line b {
+  color: var(--text);
+  font-weight: 650;
+}
+.cond-line .link {
+  margin-left: var(--sp-1);
+}
+.delay-base {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--t-xs);
+  line-height: var(--lh-xs);
+}
+.g2-adv,
+.g2-ai {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--bg);
+}
+.g2-adv > summary,
+.g2-ai > summary {
+  cursor: pointer;
+  font-size: var(--t-base);
+  font-weight: 650;
+  color: var(--text);
+}
+.g2-adv[open] > summary,
+.g2-ai[open] > summary {
+  margin-bottom: var(--sp-3);
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.top-row .restart {
+  flex: none;
+}
+.next-sum {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--accent-subtle);
+}
+.next-sum .h2 small {
+  margin-left: var(--sp-2);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.next-courses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+}
+.next-courses li {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}

@@ -3,8 +3,12 @@ import type { Lang } from './apiTypes'
 
 /** Engine messages are English. For the Korean UI these short sentences say the same thing. */
 export function issueText(i: ValidationIssue, lang: Lang): string {
-  if (lang === 'en') return i.message
   const c = i.code ?? ''
+  if (i.kind === 'prereq_assumes_in_progress') {
+    const need = /in-progress (.+) being passed/.exec(i.message)?.[1] ?? (lang === 'en' ? 'your current course' : '지금 듣는 선수과목')
+    return lang === 'en' ? `${c}: OK to take once you pass ${need}.` : `${c}: ${need}을(를) 먼저 통과하면 수강 가능해요.`
+  }
+  if (lang === 'en') return i.message
   switch (i.kind) {
     case 'duplicate_passed':
       return `${c}는 이미 이수했어요. 빼거나 재수강인지 확인하세요.`
@@ -24,8 +28,6 @@ export function issueText(i: ValidationIssue, lang: Lang): string {
       const m = /requires (.+) before/.exec(i.message)
       return `${c}는 먼저 ${m?.[1] ?? '선수과목'}이(가) 필요해요.`
     }
-    case 'prereq_assumes_in_progress':
-      return `${c}는 지금 수강 중인 과목을 통과해야 들을 수 있어요.`
     case 'term_unrecognized':
       return `학기 이름을 알 수 없어요 (예: Fall 2027).`
     case 'term_order':

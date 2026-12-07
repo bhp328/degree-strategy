@@ -93,6 +93,13 @@ export function ordinals(strip: readonly StripTerm[], done: number): (number | n
   return strip.map((m) => (m.kind === 'study' && (m.credits ?? 1) > 0 ? ++n : null))
 }
 
+/** Ordinal of the graduating semester (same count as the plan board): done + regular study terms with courses. */
+export function gradOrdinal(semesters: readonly { term: string; kind: string; courses: readonly unknown[] }[], done: number): number {
+  let n = done
+  for (const m of semesters) if (m.kind === 'study' && (m.courses.length > 0 || parseTerm(m.term)?.season !== 'Summer')) n++
+  return n
+}
+
 /** 8 -> "8학기째 · 4학년 2학기" / "semester 8 · year 4". */
 export function ordinalLabel(n: number, lang: 'ko' | 'en'): string {
   const year = Math.ceil(n / 2)

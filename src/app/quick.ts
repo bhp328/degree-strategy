@@ -97,3 +97,25 @@ export function toGoalText(a: QuickAnswers, nextTerm: string, lang: 'ko' | 'en',
   const base = parts.join(ko ? ', ' : '; ')
   return extra.trim() ? `${base}.\n${extra.trim()}` : `${base}.`
 }
+
+/** The picked conditions in one short line, shown on step 2 and the results so the plan always says what it assumed. */
+export function conditionsLine(a: QuickAnswers, nextTerm: string, lang: 'ko' | 'en'): string {
+  const ko = lang === 'ko'
+  const parts: string[] = []
+  if (a.next !== 'study') {
+    const n = awayLength(a)
+    const start = a.awayStart ?? nextTerm
+    const span = upcomingTerms(start, n)
+    const range = span.length > 1 ? `${span[0]}~${span.at(-1)}` : start
+    const what = ko ? { leave: '휴학', military: '군복무', intern: '인턴' }[a.next] : { leave: 'Leave', military: 'Military service', intern: 'Internship' }[a.next]
+    parts.push(ko ? `${what} ${range} (${n}학기)` : `${what} ${range} (${n} term${n > 1 ? 's' : ''})`)
+  } else parts.push(ko ? '휴학·군복무 없음' : 'No leave or service')
+  parts.push(
+    a.fairfax === 'no'
+      ? ko ? 'Fairfax 안 감' : 'No Fairfax'
+      : a.fairfax === 'term' && a.fairfaxTerm
+        ? ko ? `Fairfax ${a.fairfaxTerm}부터` : `Fairfax from ${a.fairfaxTerm}`
+        : ko ? 'Fairfax 마지막 2학기' : 'Fairfax last 2 terms',
+  )
+  return parts.join(' · ')
+}

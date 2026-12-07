@@ -4,7 +4,7 @@ import type { TFn } from '../i18n'
 import type { Strategy, Semester } from '../model'
 import { buildCards, tradeoffLine } from '../compare'
 import { costSignalsOf } from '../../plan/costAndBackup'
-import { semestersBetween } from '../plan'
+import { fastest, gradOrdinal, ordinalLabel, regularTermsLater } from '../planStrip'
 import type { Evaluated } from '../plan'
 import { IconCheck, IconWarn } from './Glyphs'
 
@@ -23,7 +23,7 @@ export function delayLabel(delay: number | null, t: TFn): { text: string; good: 
 export function Compare({
   strategies,
   evals,
-  baselineGrad,
+  doneTerms,
   selectedId,
   recommendedId,
   onSelect,
@@ -32,7 +32,7 @@ export function Compare({
 }: {
   strategies: Strategy[]
   evals: Map<string, Evaluated>
-  baselineGrad: string | null
+  doneTerms: number
   selectedId: string | null
   recommendedId?: string
   onSelect: (id: string) => void
@@ -43,6 +43,12 @@ export function Compare({
   const trade = tradeoffLine(strategies, evals, t)
   const ko = t('nav.lang') === 'EN'
   const costLang = ko ? 'ko' : 'en'
+  // one reference for every "N학기 늦어요": the earliest-graduating plan, same rule as the headline (regularTermsLater)
+  const graded = strategies.flatMap((s, i) => {
+    const g = evals.get(s.id)?.gradTerm
+    return g ? [{ s, i, graduationTerm: g }] : []
+  })
+  const ref = fastest(graded)
 
   const moveSelection = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -60,6 +66,7 @@ export function Compare({
   return (
     <>
       {trade ? <p className="tradeoff">{trade}</p> : null}
+      {ref && graded.length > 1 ? <p className="delay-base muted">{t('ws.delayBase', { name: `${String.fromCharCode(65 + ref.i)} ${nameOf(ref.s)}`, term: ref.graduationTerm })}</p> : null}
       <div className={`cmp${colMod}`} role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: strategies.length }}>
         {strategies.map((s, idx) => {
           const ev = evals.get(s.id)
@@ -67,21 +74,22 @@ export function Compare({
           const sel = s.id === selectedId
           const rec = s.id === recommendedId
           const grad = ev?.gradTerm ?? null
-          const delay = grad && baselineGrad ? semestersBetween(baselineGrad, grad) : null
+          const delay = grad && ref ? regularTermsLater(ref.graduationTerm, grad) : null
           const dl = delayLabel(delay, t)
           const card = cards[idx]
           const risk = card?.ownRisk
           const twin = card?.twinOf !== undefined ? strategies[card.twinOf] : undefined
           const issueCount = (ev?.errors ?? 0) + (ev?.warnings ?? 0)
           const claimDiffers = !!(s.graduationTermClaim && grad && s.origin === 'ai' && parseTerm(s.graduationTermClaim) && s.graduationTermClaim !== grad)
-          const activeTerms = s.semesters.filter((m) => m.kind !== 'leave' && m.courses.length > 0).length
+          const ord = gradOrdinal(s.semesters, doneTerms)
+          const summers = s.semesters.filter((m) => m.kind === 'summer' && m.courses.length > 0).length
           const cost = costSignalsOf(s.semesters, costLang)
           const label = `${letter} ${nameOf(s)}, ${grad ? `${t('ws.creditTarget')} ${grad}` : t('ws.noGrad')}, ${dl.text}`
 
           const compactSummary = card
             ? ko
-              ? `${activeTerms}학기 · ${card.shape.summers ? `여름 ${card.shape.summers}회` : '여름 없음'} · 최대 ${card.shape.peak}학점`
-              : `${activeTerms} terms · ${card.shape.summers ? `${card.shape.summers} summer` : 'no summer'} · max ${card.shape.peak} cr`
+              ? `${ordinalLabel(ord, 'ko').split(' · ')[0]} 졸업 · ${summers ? `여름 ${summers}회` : '여름 없음'} · 최대 ${card.shape.peak}학점`
+              : `graduate in semester ${ord} · ${summers ? `${summers} summer` : 'no summer'} · max ${card.shape.peak} cr`
             : ''
 
           const footerText = twin

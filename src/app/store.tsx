@@ -269,7 +269,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const localFindings = useMemo<Finding[]>(() => {
     if (!profile) return []
     try {
-      return orderFindings(computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined, startTerm: nextTerm || undefined }).map((f) => ({
+      return orderFindings(computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined, startTerm: nextTerm || undefined })
+        // graduation terms come only from the code-built plans; the credits-only pace estimate contradicted them on screen
+        .filter((f) => f.id !== 'pace')
+        .map((f) => ({
         id: `local:${f.id}`,
         kind: f.kind,
         title: f.title,

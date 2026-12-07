@@ -18,10 +18,11 @@ import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
-import { fastest, regularTermsLater } from '../planStrip'
+import { fastest, regularTermsDone, regularTermsLater } from '../planStrip'
 import { backupPlanFor } from '../../plan/costAndBackup'
 import { MajorNotice } from './MajorNotice'
 import { LINKS } from '../help'
+import { conditionsLine } from '../quick'
 
 export function Workspace() {
   const s = useStore()
@@ -51,6 +52,9 @@ export function Workspace() {
       : ''
   const headline = headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
   const hasFairfaxTrack = strategy ? strategy.semesters.some(isFairfax) : s.quick.fairfax !== 'no'
+  const nextSem = backup?.term ? strategy?.semesters.find((m) => m.term === backup.term) : undefined
+  const nextCr = nextSem ? nextSem.courses.reduce((n, c) => n + c.credits, 0) : 0
+  const cond = conditionsLine(s.quick, s.nextTerm, ko ? 'ko' : 'en')
   const campusTrack = hasFairfaxTrack ? 'Songdo → Fairfax' : ko ? 'Songdo (송도만)' : 'Songdo only'
 
   return (
@@ -146,11 +150,22 @@ export function Workspace() {
         ) : null}
 
         <header className="top">
-          <StepBar at={3} />
+          <div className="top-row">
+            <StepBar at={3} />
+            <button type="button" className="btn sm restart" disabled={!!s.busy} onClick={() => s.go('landing')}>
+              {ko ? '처음부터' : 'Start over'}
+            </button>
+          </div>
           <h1 className="h1" aria-live="polite">
             {headline}
           </h1>
           {lost ? <p className="loss">{lost}</p> : null}
+          <p className="cond-line">
+            <b>{s.isSample ? (ko ? '예시 학생 조건' : 'Sample student') : ko ? '조건' : 'Conditions'}</b> · {cond}{' '}
+            <button type="button" className="link" disabled={!!s.busy} onClick={() => s.go('goal')}>
+              {ko ? '바꾸기' : 'Change'}
+            </button>
+          </p>
           <p className="validation-note">
             {t('ws.validated')}
             {undecided > 0 ? ` · ${t('ws.codeFillLine', { n: undecided })}` : ''}
@@ -163,13 +178,34 @@ export function Workspace() {
           ) : null}
         </header>
 
+        {strategy && nextSem && backup ? (
+          <section className="next-sum" aria-label={ko ? '다음 학기' : 'Next term'}>
+            <h2 className="h2">
+              {ko ? `다음 학기 ${nextSem.term} 추천 과목` : `Next term ${nextSem.term}: suggested courses`} <small className="num">{ko ? `${nextCr}학점 · ${strategy.name}` : `${nextCr} cr · ${strategy.name}`}</small>
+            </h2>
+            <ul className="next-courses">
+              {nextSem.courses.map((c, i) => (
+                <li key={`${c.code}-${i}`} className="num">
+                  {c.code}
+                </li>
+              ))}
+            </ul>
+            {backup.backups.length ? (
+              <p className="bp-line">
+                <b>{ko ? 'Plan B (마감·대기 시): ' : 'Plan B (if full/waitlisted): '}</b>
+                {backup.backups.map((b) => b.code).join(' · ')}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         {strategy ? (
           <>
             <section className="cmp-sec" aria-label={t('ws.compare')}>
               <Compare
                 strategies={s.strategies}
                 evals={s.evals}
-                baselineGrad={s.baselineEval?.gradTerm ?? null}
+                doneTerms={regularTermsDone(profile.attempts)}
                 selectedId={strategy.id}
                 recommendedId={rec?.id}
                 onSelect={s.select}
