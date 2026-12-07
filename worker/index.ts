@@ -18,9 +18,11 @@
  * and only what the student explicitly sends there (storage.ts). The only per-request state is
  * an IP-keyed rate-limit counter (binding or memory) and a daily integer counter.
  */
-import { buildAnalyzeMessages, buildReviseMessages } from '../src/ai/prompt.ts'
+import { buildAdviseMessages, buildAnalyzeMessages, buildReviseMessages } from '../src/ai/prompt.ts'
 import {
+  AdviseRequestSchema,
   AnalyzeRequestSchema,
+  parseAdviseResponse,
   ReviseRequestSchema,
   jsonSchemaFor,
   parseReviseResponse,
@@ -166,7 +168,7 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
       return health(env)
     }
     if (path === '/api/cases' || path === '/api/feedback') return await storageRoute(request, env, path, deps)
-    if (path !== '/api/analyze' && path !== '/api/revise') throw new HttpError(404, 'not_found', 'Unknown endpoint.')
+    if (path !== '/api/analyze' && path !== '/api/revise' && path !== '/api/advise') throw new HttpError(404, 'not_found', 'Unknown endpoint.')
     if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'POST only.')
 
     const raw = deepSanitize(await readJson(request))
@@ -180,6 +182,19 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
       return await runModel(env, deps, { ...m, schema: jsonSchemaFor('strategy'), schemaName: 'strategy_response', maxOutputTokens: maxOutputTokens(env) }, (t) => {
         const r = parseStrategyResponse(t)
         return r.ok && r.data.strategies.length === 0 ? { ok: false, error: 'no strategies' } : r
+      }, consent)
+    }
+
+    if (path === '/api/advise') {
+      // v2: code built the plans; the model only advises (short output). Costs the same budget as an analysis.
+      const parsed = AdviseRequestSchema.safeParse(raw)
+      if (!parsed.success) throw new HttpError(400, 'invalid_request', `Invalid request: ${parsed.error.issues[0]?.path.join('.') ?? ''} ${parsed.error.issues[0]?.message ?? ''}`.trim())
+      const consent = parsed.data.consent === true
+      await guarded(request, env, { endpoint: 'analyze', token: parsed.data.turnstileToken, consent }, deps)
+      const m = buildAdviseMessages(parsed.data)
+      return await runModel(env, deps, { ...m, schema: jsonSchemaFor('advise'), schemaName: 'advise_response', maxOutputTokens: Math.min(maxOutputTokens(env), 6000) }, (t) => {
+        const r = parseAdviseResponse(t)
+        return r.ok && r.data.options.length === 0 ? { ok: false, error: 'no options' } : r
       }, consent)
     }
 

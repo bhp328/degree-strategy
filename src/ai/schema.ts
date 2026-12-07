@@ -111,10 +111,10 @@ function stripKey(node: unknown, key: string): void {
 }
 
 /** JSON Schema handed to providers (draft-07 subset, no $schema key). Cached: building it costs CPU. */
-export function jsonSchemaFor(kind: 'strategy' | 'revise'): Record<string, unknown> {
+export function jsonSchemaFor(kind: 'strategy' | 'revise' | 'advise'): Record<string, unknown> {
   const hit = schemaCache.get(kind)
   if (hit) return hit
-  const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
+  const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : kind === 'advise' ? AdviseResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
   delete js['$schema']
   stripKey(js, 'source') // "source" is set by code only; the model must not see it, or it would echo it on every course
   schemaCache.set(kind, js)
@@ -313,6 +313,46 @@ export const ReviseRequestSchema = z.object({
   consent: z.boolean().optional(),
 })
 export type ReviseRequest = z.infer<typeof ReviseRequestSchema>
+
+/* ---------- v2: code plans, AI advises (docs/DESIGN-v2.md) ---------- */
+
+/** One plan built by the code scheduler, sent to the model for advice. */
+export const CandidatePlanSchema = z.object({
+  id: short(40),
+  name: short(100),
+  graduationTerm: short(20),
+  terms: z.number().int().min(0).max(30),
+  summers: z.number().int().min(0).max(12),
+  maxLoad: z.number().min(0).max(30),
+  /** Credits in slots the student still has to pick (not concrete courses). */
+  openCredits: z.number().min(0).max(150),
+  semesters: z
+    .array(z.object({ term: short(20), campus: short(10), kind: short(10), credits: z.number().min(0).max(30), courses: z.array(short(24)).max(10) }))
+    .max(24),
+})
+export type CandidatePlan = z.infer<typeof CandidatePlanSchema>
+
+export const AdviseRequestSchema = z.object({
+  goal: goalField,
+  lang,
+  context: ContextPayloadSchema,
+  candidates: z.array(CandidatePlanSchema).min(1).max(5),
+  turnstileToken: short(2100).optional(),
+  consent: z.boolean().optional(),
+})
+export type AdviseRequest = z.infer<typeof AdviseRequestSchema>
+
+export const AdviseResponseSchema = z.object({
+  understanding: z.string(),
+  constraints: ConstraintsSchema.extend({ perTermCredits: z.number().optional() }).optional(),
+  findings: z.array(FindingSchema),
+  options: z.array(z.object({ id: z.string(), thesis: z.string(), pros: z.array(ClaimSchema), cons: z.array(ClaimSchema), risks: z.array(ClaimSchema) })),
+  recommendation: z.object({ strategyId: z.string(), why: z.string() }),
+  nextActions: z.array(z.string()),
+  advisorQuestions: z.array(z.string()),
+})
+export type AdviseResponse = z.infer<typeof AdviseResponseSchema>
+export const parseAdviseResponse = (text: string): ParseResult<AdviseResponse> => parseWith(AdviseResponseSchema, text)
 
 /* ---------- response envelope ---------- */
 

@@ -3,7 +3,7 @@
  * against a locally running worker and prints one row per case. Never sends real student data.
  *
  *   npx wrangler dev --local --ip 127.0.0.1 --port 8787 --env-file api.dev.vars --var PROVIDER_ORDER:gemini,groq
- *   npm run eval -- [--url http://127.0.0.1:8787] [--cases id1,id2] [--tag label] [--spacing 8] [--no-repair] [--consent]
+ *   npm run eval -- [--url http://127.0.0.1:8787] [--cases id1,id2] [--tag label] [--spacing 8] [--no-repair] [--consent] [--pipeline v2]
  *
  * Metrics are computed here from the engine and the case's own `expect` block, independent of the
  * pipeline's validators, so numbers stay comparable across pipeline changes. Output JSON goes to eval/out/.
@@ -15,6 +15,7 @@ import { validatePlan } from '../src/lib/engine.ts'
 import { compareTerms, normalizeTerm } from '../src/lib/terms.ts'
 import { prereqMapFor, resolveProgram } from '../src/ai/knowledge.ts'
 import { httpTransport, runAnalysis, type Transport } from '../src/ai/pipeline.ts'
+import { runAnalysisV2 } from '../src/ai/pipelineV2.ts'
 import type { ApiResult } from '../src/ai/schema.ts'
 
 interface Case {
@@ -66,7 +67,7 @@ function withRetryAfter(inner: Transport, log: { calls: number; providers: strin
       return r
     }
   }
-  return { analyze: (req) => call(() => inner.analyze(req)), revise: (req) => call(() => inner.revise(req)) }
+  return { analyze: (req) => call(() => inner.analyze(req)), revise: (req) => call(() => inner.revise(req)), advise: (req) => call(() => (inner.advise as NonNullable<Transport['advise']>)(req)) }
 }
 
 const rows: Record<string, unknown>[] = []
@@ -81,7 +82,7 @@ for (const [n, c] of cases.entries()) {
     : (...a) => fetch(...a)
   const transport = withRetryAfter(httpTransport(url, fetchFn, 100_000), log)
   const t0 = Date.now()
-  const res = await runAnalysis(profile, c.goal, transport, { asOf: c.asOf, lang: /[가-힯]/.test(c.goal) ? 'ko' : 'en', repair: !flag('no-repair') })
+  const res = await (arg('pipeline') === 'v2' ? runAnalysisV2 : runAnalysis)(profile, c.goal, transport, { asOf: c.asOf, lang: /[가-힯]/.test(c.goal) ? 'ko' : 'en', repair: !flag('no-repair') })
   const latencyMs = Date.now() - t0
   if (!res.ok) {
     rows.push({ id: c.id, ok: false, error: res.error, calls: log.calls, throttled: log.throttled, latencyMs })

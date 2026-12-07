@@ -2,7 +2,7 @@ import { computeFindings, type Finding } from '../lib/findings.ts'
 import type { AcademicProfile } from '../lib/types.ts'
 import { buildAnalyzeRequest, type ContextOptions } from './context.ts'
 import { prereqMapFor, resolveProgram } from './knowledge.ts'
-import type { AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
+import type { AdviseRequest, AdviseResponse, AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
 import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
 import { affectedTerms, buildDifferentiateRequest, buildRepairRequest, repairTargets, strategyScore } from './repair.ts'
@@ -22,6 +22,8 @@ import { completeStrategies, type CompletionReport } from './complete.ts'
 export interface Transport {
   analyze(req: AnalyzeRequest): Promise<ApiResult<StrategyResponse>>
   revise(req: ReviseRequest): Promise<ApiResult<ReviseResponse>>
+  /** v2 (code plans, AI advises). Optional so older test transports still type-check. */
+  advise?(req: AdviseRequest): Promise<ApiResult<AdviseResponse>>
 }
 
 /** Transport that talks to the Cloudflare Worker (same origin by default). */
@@ -44,6 +46,7 @@ export function httpTransport(baseUrl = '', fetchFn: typeof fetch = (...a) => fe
   return {
     analyze: (req) => post<StrategyResponse>('/api/analyze', req),
     revise: (req) => post<ReviseResponse>('/api/revise', req),
+    advise: (req) => post<AdviseResponse>('/api/advise', req),
   }
 }
 
@@ -104,7 +107,7 @@ export interface RunOptions extends ContextOptions {
   sleep?: (ms: number) => Promise<void>
 }
 
-function codeFindings(profile: AcademicProfile, lang: 'ko' | 'en' | undefined): Finding[] {
+export function codeFindings(profile: AcademicProfile, lang: 'ko' | 'en' | undefined): Finding[] {
   const program = resolveProgram(profile.student)
   return computeFindings(profile, { prereqs: prereqMapFor(program?.id).map, lang })
 }
