@@ -82,7 +82,10 @@ describe('Golden Acceptance T01–T30 (anonymized synthetic composite)', () => {
       POLICIES.standard,
     )
     expect(rows[0]?.term).toBe('Spring 2027')
-    expect(rows[0]?.courses.reduce((n, x) => n + x.credits, 0)).toBe(13)
+    // all 13 registered credits stay; an elective may fill the term up to the Songdo flat band (16) so the last
+    // Fairfax term is not pushed over 15
+    expect(rows[0]?.courses.map((x) => x.code)).toEqual(expect.arrayContaining(['MATH 203', 'ENGH 201', 'CDS 302', 'CDS 151', 'STAT 250']))
+    expect(rows[0]?.courses.reduce((n, x) => n + x.credits, 0)).toBeLessThanOrEqual(16)
     expect(rows[0]?.courses.map((x) => x.code)).not.toContain('COS 301')
   })
 
@@ -301,7 +304,8 @@ describe('Golden Acceptance T01–T30 (anonymized synthetic composite)', () => {
       { profile, constraints: { ...emptyConstraints(), leaveTerms: ['Fall 2027', 'Spring 2028', 'Fall 2028'], lastN: { n: 2, campus: 'Fairfax' } }, prereqs: cdsPrereqs, startTerm: 'Spring 2027', studentCampus: 'Songdo', lang: 'ko', programCodes: cdsCodes },
       POLICIES.light,
     )
-    expect(lightRows.filter((m) => m.courses.length > 0).at(-1)?.term).toBe('Spring 2032')
+    // one term later than the standard plan (Spring 2031); the 6-credit tail is folded into earlier terms
+    expect(lightRows.filter((m) => m.courses.length > 0).at(-1)?.term).toBe('Fall 2031')
   })
 
   test('T15: 120 total credits with only 44 upper-level credits fails graduation with upperShortfall >= 1', () => {

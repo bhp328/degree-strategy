@@ -6,6 +6,7 @@ import { KNOWN_ATTRIBUTES } from '../knowledge/attributes.ts'
 import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import type { GoalConstraints, RuleCampus } from '../ai/constraints.ts'
 import type { Claim, Strategy, StrategyCourse, StrategySemester } from '../ai/schema.ts'
+import { FAIRFAX_FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MAX_CREDITS } from './tuitionBands.ts'
 
 /**
  * v2 planner (docs/DESIGN-v2.md): code builds the semester plans, the AI only advises.
@@ -541,34 +542,143 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
     const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
     semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
   }
-  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs, stated ?? 18, inp.termCaps), c)
+  return applyLastN(fitTuitionBands(semesters, { c, prereqs: inp.prereqs, have: passedOrTaking(inp.profile), stated, termCaps: inp.termCaps ?? {} }), c)
+}
+
+/** A final term at or below this many credits (two or three courses) costs a whole semester. */
+const SHORT_TAIL_CREDITS = 8
+
+const bandMax = (campus: StrategySemester['campus']): number => (campus === 'Fairfax' ? FAIRFAX_FLAT_TUITION_MAX_CREDITS : FLAT_TUITION_MAX_CREDITS)
+const creditsOf = (m: StrategySemester): number => m.courses.reduce((n, x) => n + x.credits, 0)
+
+interface FitContext {
+  c: GoalConstraints
+  prereqs: PrereqMap
+  have: ReadonlyMap<string, string | null>
+  /** The student's own per-term load: a ceiling that rebalancing never passes. */
+  stated?: number
+  termCaps: Readonly<Record<string, number>>
 }
 
 /**
- * A last term with only a course or two (<= 6 cr) costs a whole semester. For policies at 15+ credits, spread those
- * courses into earlier regular terms that still have room under 18 credits, if none of them has prerequisites.
+ * Keeps leftover credits off the end (tuition): the flat-rate band is 12-16 cr in Songdo and 12-15 cr in Fairfax.
+ *  1. A regular term above its campus band moves courses into earlier regular terms that still have band room.
+ *  2. A last term with only a course or two (<= 6 cr) is spread into earlier regular terms with band room.
+ * Moves go earlier only and only when the course's prerequisites are already met there, so later courses stay valid.
+ * Summers, leave terms, registered courses, a stated per-term load and per-term caps are never pushed past.
+ * Campuses are read after the "last N terms at Fairfax" rule, so a Fairfax term is held to 15 cr.
  */
-function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: PrereqMap, cap: number, termCaps: Readonly<Record<string, number>> = {}): StrategySemester[] {
-  if (policy.load < 15 && !(policy.id === 'goal')) return rows
-  const study = rows.map((m, i) => ({ m, i })).filter(({ m }) => m.courses.length > 0)
-  const last = study.at(-1)
-  if (!last || last.m.kind !== 'study') return rows
-  const tail = last.m.courses
-  const tailCredits = tail.reduce((n, x) => n + x.credits, 0)
-  if (tailCredits > 6 || tail.some((x) => prereqs[x.code])) return rows
-  const out = rows.map((m) => ({ ...m, courses: [...m.courses] }))
-  const room = study.slice(0, -1).filter(({ m }) => m.kind === 'study').reverse()
-  const left = [...tail]
-  for (const { i } of room) {
-    const m = out[i] as StrategySemester
-    const limit = Math.min(cap, termCaps[m.term] ?? Infinity)
-    while (left.length > 0 && m.courses.reduce((n, x) => n + x.credits, 0) + (left[0] as StrategyCourse).credits <= limit) m.courses.push(left.shift() as StrategyCourse)
+function fitTuitionBands(rows: StrategySemester[], ctx: FitContext): StrategySemester[] {
+  let out = rows.map((m) => ({ ...m, courses: [...m.courses] }))
+  const registered = new Set(ctx.c.registered ?? [])
+  const campusOf = (rs: StrategySemester[]) => applyLastN(rs, ctx.c).map((m) => m.campus)
+  const limitOf = (m: StrategySemester, campus: StrategySemester['campus']) => Math.min(bandMax(campus), ctx.stated ?? Infinity, ctx.termCaps[m.term] ?? Infinity)
+  const canTake = (rs: StrategySemester[], i: number, x: StrategyCourse): boolean => {
+    const e = ctx.prereqs[x.code]
+    if (!e) return true
+    const have = new Map(ctx.have)
+    for (const m of rs.slice(0, i)) for (const y of m.courses) have.set(y.code, 'C')
+    return satisfied(e, have, new Set((rs[i] as StrategySemester).courses.map((y) => y.code)))
   }
-  if (left.length > 0) return rows
-  out.splice(last.i, 1)
+  /** Latest earlier regular term that can take x within its band; -1 when none. */
+  const targetFor = (rs: StrategySemester[], campus: StrategySemester['campus'][], before: number, x: StrategyCourse): number => {
+    for (let t = before - 1; t >= 0; t--) {
+      const m = rs[t] as StrategySemester
+      if (m.kind !== 'study') continue
+      if (creditsOf(m) + x.credits <= limitOf(m, campus[t] ?? m.campus) && canTake(rs, t, x)) return t
+    }
+    return -1
+  }
+  /**
+   * After an elective x moved from term `from` into earlier term `at`, keep course levels in order: swap it with a
+   * lower-numbered elective of the same credits in the next term, step by step, so an early term gets the 100-level one.
+   */
+  const settle = (rs: StrategySemester[], at: number, from: number, x: StrategyCourse) => {
+    if (x.source !== 'code-fill') return
+    let a = at
+    for (let b = at + 1; b < from; b++) {
+      const mb = rs[b] as StrategySemester
+      if (mb.kind !== 'study') continue
+      const y = mb.courses
+        .filter((z) => z.source === 'code-fill' && z.credits === x.credits && courseNumber(z.code) < courseNumber(x.code) && !registered.has(z.code))
+        .sort((p, q) => courseNumber(p.code) - courseNumber(q.code))[0]
+      const ma = rs[a] as StrategySemester
+      if (!y || !canTake(rs, a, y)) break
+      ma.courses.splice(ma.courses.indexOf(x), 1, y)
+      mb.courses.splice(mb.courses.indexOf(y), 1, x)
+      a = b
+    }
+  }
+
+  // 1. terms above the campus band
+  const campus = campusOf(out)
+  for (let s = out.length - 1; s >= 0; s--) {
+    const src = out[s] as StrategySemester
+    if (src.kind !== 'study') continue
+    for (const x of [...src.courses].reverse()) {
+      if (creditsOf(src) <= bandMax(campus[s] ?? src.campus)) break
+      if (registered.has(x.code)) continue
+      const t = targetFor(out, campus, s, x)
+      if (t < 0) continue
+      src.courses.splice(src.courses.indexOf(x), 1)
+      ;(out[t] as StrategySemester).courses.push(x)
+      settle(out, t, s, x)
+    }
+  }
+
+  // 2. a short last term
+  const study = out.map((m, i) => ({ m, i })).filter(({ m }) => m.courses.length > 0)
+  const last = study.at(-1)
+  if (!last || study.length < 2 || last.m.kind !== 'study' || creditsOf(last.m) > SHORT_TAIL_CREDITS) return out
+  if (ctx.c.fairfaxTerms.includes(last.m.term) || last.m.courses.some((x) => registered.has(x.code))) return out
+  const trial = out.map((m) => ({ ...m, courses: [...m.courses] }))
+  trial.splice(last.i, 1)
   // trailing leave terms after the new last study term mean nothing
-  while (out.length > 0 && (out.at(-1) as StrategySemester).courses.length === 0) out.pop()
+  while (trial.length > 0 && (trial.at(-1) as StrategySemester).courses.length === 0) trial.pop()
+  const trialCampus = campusOf(trial)
+  for (const x of last.m.courses) {
+    const t = targetFor(trial, trialCampus, trial.length, x)
+    if (t < 0) return out
+    ;(trial[t] as StrategySemester).courses.push(x)
+    settle(trial, t, trial.length, x)
+  }
+  out = trial
   return out
+}
+
+/** One line on why a plan still pays extra tuition or keeps a short last term (both were avoided where possible). */
+export function tuitionReason(rows: readonly StrategySemester[], policy: Policy, stated: number | undefined, lang: 'ko' | 'en'): Claim | null {
+  const ko = lang === 'ko'
+  const over = rows.filter((m) => m.kind === 'study' && creditsOf(m) > bandMax(m.campus))
+  if (over.length > 0) {
+    const extra = over.reduce((n, m) => n + creditsOf(m) - bandMax(m.campus), 0)
+    const text =
+      stated !== undefined && stated > FAIRFAX_FLAT_TUITION_MAX_CREDITS
+        ? ko
+          ? `학기당 ${stated}학점으로 정해서 학비 기준(송도 16·Fairfax 15학점)을 넘어요 (+${extra}학점).`
+          : `Your ${stated}-credit load goes over the flat-tuition limit (Songdo 16, Fairfax 15): +${extra} cr.`
+        : policy.load > FLAT_TUITION_MAX_CREDITS
+          ? ko
+            ? `이 속도로 졸업하려면 학비 기준(송도 16·Fairfax 15학점)보다 많이 들어야 해요 (+${extra}학점).`
+            : `Graduating this fast needs more than the flat-tuition limit (Songdo 16, Fairfax 15): +${extra} cr.`
+          : ko
+            ? `앞 학기에 옮길 자리가 없어 학비 기준을 넘어요 (+${extra}학점).`
+            : `No earlier term has room, so this goes over the flat-tuition limit: +${extra} cr.`
+    return { text, basis: 'estimate' }
+  }
+  const study = rows.filter((m) => m.courses.length > 0)
+  const last = study.at(-1)
+  if (!last || study.length < 2 || last.kind !== 'study' || creditsOf(last) > SHORT_TAIL_CREDITS) return null
+  const cr = creditsOf(last)
+  const text =
+    stated !== undefined
+      ? ko
+        ? `학기당 ${stated}학점 조건이라 마지막 학기(${last.term})가 ${cr}학점뿐이에요.`
+        : `With your ${stated}-credit load, the last term (${last.term}) has only ${cr} cr.`
+      : ko
+        ? `선수과목 순서와 학기당 한도 때문에 마지막 학기(${last.term})가 ${cr}학점뿐이에요.`
+        : `Prerequisite order and term limits leave only ${cr} cr in the last term (${last.term}).`
+  return { text, basis: 'estimate' }
 }
 
 /**
@@ -652,7 +762,10 @@ export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
     const metrics = metricsOf(rows)
     const [name, thesis] = NAMES[id][lang]
     const heavySummer = rows.some((m) => m.kind === 'summer' && m.courses.reduce((n, x) => n + x.credits, 0) > 6)
-    const risks: Claim[] = heavySummer ? [heavySummerNote, assumption] : [assumption]
+    const c = inp.constraints
+    const stated = c.perTermCredits ? Math.max(6, Math.min(18, c.perTermCredits)) : undefined
+    const reason = tuitionReason(rows, POLICIES[id], stated, lang)
+    const risks: Claim[] = [...(reason ? [reason] : []), ...(heavySummer ? [heavySummerNote] : []), assumption]
     out.push({
       policy: id,
       metrics,

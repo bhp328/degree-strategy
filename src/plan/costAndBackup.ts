@@ -7,12 +7,8 @@ import type { Semester as AppSemester } from '../app/model.ts'
 export type Lang = 'ko' | 'en'
 type SemesterLike = Pick<AppSemester, 'term' | 'kind' | 'campus'> & { courses: readonly { code: string; credits: number; satisfies?: readonly string[]; source?: string }[] }
 
-/** Regular-semester flat-rate tuition upper bound (Mason Korea Songdo: 12–16 cr; Fairfax MK-rate: 12–15 cr). */
-export const FLAT_TUITION_MIN_CREDITS = 12
-export const FLAT_TUITION_MAX_CREDITS = 16
-export const FAIRFAX_FLAT_TUITION_MAX_CREDITS = 15
-/** Number of regular Fairfax transition semesters covered by the Mason Korea flat tuition rate. */
-export const FAIRFAX_MK_RATE_SEMESTERS = 2
+export { FAIRFAX_FLAT_TUITION_MAX_CREDITS, FAIRFAX_MK_RATE_SEMESTERS, FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MIN_CREDITS } from './tuitionBands.ts'
+import { FAIRFAX_FLAT_TUITION_MAX_CREDITS, FAIRFAX_MK_RATE_SEMESTERS, FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MIN_CREDITS } from './tuitionBands.ts'
 
 export interface CostTerm {
   term: string

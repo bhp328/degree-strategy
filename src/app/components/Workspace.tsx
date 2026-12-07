@@ -4,7 +4,7 @@ import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
 import { courseDiffCount } from '../../ai/diff'
 import { orderFindings } from '../findingOrder'
-import { addNextSemester, startTermFor, undecidedCredits } from '../plan'
+import { addNextSemester, isPlaceholder, startTermFor, undecidedCredits } from '../plan'
 import { useStore } from '../store'
 import { Brand, ErrorBanner, StepBar, Utility } from './Chrome'
 import { Compare, isFairfax } from './Compare'
@@ -16,7 +16,7 @@ import { useSendConsent, useStoreConsent } from '../consent'
 import { FeedbackForm } from './Feedback'
 import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
-import { TermPlan } from './TermPlan'
+import { openSlotText, TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
 import { gradOrdinal, ordinalLabel, regularTermsDone } from '../planStrip'
 import { backupPlanFor } from '../../plan/costAndBackup'
@@ -185,7 +185,7 @@ export function Workspace() {
             <ul className="next-courses">
               {nextSem.courses.map((c, i) => (
                 <li key={`${c.code}-${i}`} className="num">
-                  {c.code}
+                  {c.source === 'code-fill' || isPlaceholder(c.code) ? openSlotText(c, s.lang, s.t) : c.code}
                 </li>
               ))}
             </ul>

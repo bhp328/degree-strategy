@@ -61,7 +61,7 @@ export function summarizeTermCourses(term: Semester, lang: 'ko' | 'en', t: (k: '
   return { main: shown.join(' · '), extra }
 }
 
-function openSlotText(c: PCourse, lang: 'ko' | 'en', t: (k: 'ws.placeholder' | 'ws.placeholderUp' | 'ws.codeFill' | 'ws.codeFillUp' | 'ws.credits', vars?: Record<string, string | number>) => string): string {
+export function openSlotText(c: PCourse, lang: 'ko' | 'en', t: (k: 'ws.placeholder' | 'ws.placeholderUp' | 'ws.codeFill' | 'ws.codeFillUp' | 'ws.credits', vars?: Record<string, string | number>) => string): string {
   const upper = isUpperOpen(c)
   const note = c.why?.trim() ?? ''
   if (note && !/^졸업 학점 채우기$|^Credits to reach 120$/i.test(note)) {

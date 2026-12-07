@@ -60,6 +60,14 @@ export function fastest<T extends { graduationTerm: string }>(plans: readonly T[
   return plans.reduce<T | undefined>((best, p) => (!best || compareTerms(p.graduationTerm, best.graduationTerm) < 0 ? p : best), undefined)
 }
 
+/** Korean particle 로/으로 for the word before it (final consonant other than ㄹ → 으로). */
+function withRo(word: string): string {
+  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00
+  if (code < 0 || code > 11171) return '(으)로'
+  const jong = code % 28
+  return jong === 0 || jong === 8 ? '로' : '으로'
+}
+
 /**
  * The cost of the slowest plan, said as a loss ("…이면 Spring 2030, 3학기 늦어져요").
  * Empty when every plan ends in the same term.
@@ -71,9 +79,10 @@ export function lossLine(plans: readonly PreviewPlan[], lang: 'ko' | 'en'): stri
   if (!slow) return ''
   const n = regularTermsLater(fast.graduationTerm, slow.graduationTerm)
   if (n === 0) return ''
+  // name the plan, not its peak load: a light plan may still have a 15-credit term after leftovers are folded in
   return lang === 'ko'
-    ? `학기당 최대 ${slow.maxLoad}학점으로 가면 ${slow.graduationTerm}, ${n}학기 늦어져요.`
-    : `At up to ${slow.maxLoad} credits a term you finish in ${slow.graduationTerm}, ${n} semester${n > 1 ? 's' : ''} later.`
+    ? `${slow.name}${withRo(slow.name)} 가면 ${slow.graduationTerm}, ${n}학기 늦어져요.`
+    : `With ${slow.name} you finish in ${slow.graduationTerm}, ${n} semester${n > 1 ? 's' : ''} later.`
 }
 
 /** Fall/spring terms the student already finished or is taking (summers don't count as a semester). */
