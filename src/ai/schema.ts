@@ -33,7 +33,10 @@ export const PlanCourseSchema = z.object({
   why: z.string(),
   satisfies: z.array(z.string()),
   /** "code-fill": a slot code added so the plan reaches 120/45. Not a course; the student picks one. Never set by the AI. */
-  source: z.enum(['code-fill']).optional(),
+  /** "core-pick": a real Mason Core course code chose from the official catalog list for an open requirement. */
+  source: z.enum(['code-fill', 'core-pick']).optional(),
+  /** For "core-pick": other courses on the same official list. Never set by the AI. */
+  alts: z.array(z.string()).optional(),
 })
 export type StrategyCourse = z.infer<typeof PlanCourseSchema>
 
@@ -117,6 +120,7 @@ export function jsonSchemaFor(kind: 'strategy' | 'revise' | 'advise'): Record<st
   const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : kind === 'advise' ? AdviseResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
   delete js['$schema']
   stripKey(js, 'source') // "source" is set by code only; the model must not see it, or it would echo it on every course
+  stripKey(js, 'alts')
   schemaCache.set(kind, js)
   return js
 }
@@ -191,7 +195,7 @@ export function normalizeRaw(raw: unknown): unknown {
             // "source" marks slots written by code; whatever the model sends is discarded
             y['courses'] = y['courses'].map((c: unknown) => {
               if (!c || typeof c !== 'object') return c
-              const { source: _ignored, ...rest } = { why: '', satisfies: [], ...(c as Record<string, unknown>) } as Record<string, unknown>
+              const { source: _ignored, alts: _alts, ...rest } = { why: '', satisfies: [], ...(c as Record<string, unknown>) } as Record<string, unknown>
               return rest
             })
           }

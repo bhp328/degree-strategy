@@ -258,6 +258,16 @@ export function removeCourse(s: Strategy, term: string, index: number): Strategy
   return n
 }
 
+/** Swap a recommended Mason Core course for one of its alternatives (the old one becomes an alternative). */
+export function swapCorePick(s: Strategy, term: string, index: number, alt: string): Strategy {
+  const n = cloneStrategy(s)
+  const m = n.semesters.find((x) => x.term === term)
+  const c = m?.courses[index]
+  if (!m || !c || c.source !== 'core-pick' || !c.alts?.includes(alt)) return s
+  m.courses[index] = { ...c, code: alt, alts: [c.code, ...c.alts.filter((x) => x !== alt)] }
+  return n
+}
+
 export function moveCourse(s: Strategy, from: string, index: number, to: string): Strategy {
   if (from === to) return s
   const n = cloneStrategy(s)

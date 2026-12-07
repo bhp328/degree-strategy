@@ -6,6 +6,7 @@ import { KNOWN_ATTRIBUTES } from '../knowledge/attributes.ts'
 import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import type { GoalConstraints, RuleCampus } from '../ai/constraints.ts'
 import type { Claim, Strategy, StrategyCourse, StrategySemester } from '../ai/schema.ts'
+import { coreCat, MAJOR_ONLY, pickCore } from './masonCore.ts'
 import { FAIRFAX_FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MIN_CREDITS } from './tuitionBands.ts'
 
 const summerTerm = (term: string): boolean => /^Summer\b/.test(term)
@@ -33,7 +34,18 @@ export interface Slot {
   note: string
   /** For open slots: the rule they stand for (lets a planned course with the right attribute fill it). */
   rule?: StillNeededOption
+  /** Mason Core open slot filled with a real course from the official list: other courses the student can take instead. */
+  alts?: string[]
 }
+
+/** Plan course for a slot: open slots are marked "code-fill", Mason Core picks "core-pick" with their alternatives. */
+const courseOf = (s: Slot): StrategyCourse => ({
+  code: s.code,
+  credits: s.credits,
+  why: s.note,
+  satisfies: s.satisfies,
+  ...(s.alts ? { source: 'core-pick' as const, alts: s.alts } : s.kind === 'open' || s.kind === 'upper' || s.kind === 'free' ? { source: 'code-fill' as const } : {}),
+})
 
 export interface ScheduleInput {
   profile: AcademicProfile
@@ -247,6 +259,49 @@ export function courseAttributes(profile: AcademicProfile): Map<string, Set<stri
 const fits = (code: string, o: StillNeededOption, attrs: Map<string, Set<string>>): boolean =>
   matchesOption(code, o) === true || o.attributes.some((a) => attrs.get(code)?.has(bracket(a)) ?? false)
 
+const coreGroup = (s: Slot): string[] => [...new Set((s.rule?.attributes ?? []).map((a) => coreCat(bracket(a))).filter((x): x is string => !!x))]
+
+/**
+ * Open Mason Core slots get a real course from the official catalog list (knowledge/masonCore.json), never a made-up one.
+ *  1. One course for two requirements first (e.g. ENGH 270 = Arts + Global Contexts). The catalog allows at most two
+ *     such courses (six credits); the freed slot becomes a free elective when the 120 total is counted.
+ *  2. Every other slot: the best course of its category, with 2-3 alternatives.
+ * A slot whose list has no suitable course stays open and says why.
+ */
+function pickCoreCourses(slots: Slot[], o: { exclude: ReadonlySet<string>; prefer: ReadonlySet<string>; ko: boolean }): void {
+  const exclude = new Set(o.exclude)
+  const isOpen = (s: Slot) => s.kind === 'open' && /^FREE /.test(s.code) && slots.includes(s) && coreGroup(s).length > 0
+  const upper = (s: Slot) => /^FREE [34]/.test(s.code)
+  const apply = (s: Slot, p: { code: string; alts: string[] }, also: string[] = []) => {
+    exclude.add(p.code)
+    s.code = p.code
+    s.alts = p.alts
+    s.satisfies = [...new Set([...s.satisfies, ...also])]
+    const both = s.satisfies.join(' + ')
+    s.note = also.length ? (o.ko ? `${both} · 한 과목으로 두 요건 (최대 2과목 가능)` : `${both} · one course, two requirements (max two such courses)`) : both
+  }
+  let doubled = 0
+  for (const a of slots.filter(isOpen)) {
+    if (doubled >= 2) break
+    if (!isOpen(a) || upper(a) || a.major || coreGroup(a).some((x) => MAJOR_ONLY.has(x))) continue
+    for (const b of slots.filter(isOpen)) {
+      if (b === a || upper(b) || b.major || b.credits !== a.credits || b.satisfies[0] === a.satisfies[0] || coreGroup(b).some((x) => MAJOR_ONLY.has(x))) continue
+      const p = pickCore([coreGroup(a), coreGroup(b)], { upper: false, credits: a.credits, exclude, prefer: o.prefer })
+      if (!p) continue
+      apply(a, p, b.satisfies)
+      slots.splice(slots.indexOf(b), 1)
+      doubled++
+      break
+    }
+  }
+  for (const s of slots.filter(isOpen)) {
+    const p = pickCore([coreGroup(s)], { upper: upper(s), credits: s.credits, exclude, prefer: o.prefer })
+    if (p) apply(s, p)
+    // Apex / WI with no course named by the program keep their "confirm the approved course" note
+    else if (!coreGroup(s).some((x) => MAJOR_ONLY.has(x))) s.note = o.ko ? `${s.satisfies[0] ?? ''} · 공식 목록에 맞는 과목이 없어 비워 뒀어요 (Advisor 확인)` : `${s.satisfies[0] ?? ''} · no matching course on the official list (ask your advisor)`
+  }
+}
+
 export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' | 'programCodes' | 'lang'> & { constraints?: GoalConstraints }): Slot[] {
   const { profile, prereqs } = inp
   const registered = inp.constraints?.registered ?? []
@@ -313,6 +368,8 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
     used.set(o, taken.add(hit))
     slots.splice(slots.indexOf(sl), 1)
   }
+
+  pickCoreCourses(slots, { exclude: new Set([...have.keys(), ...planned]), prefer: inp.programCodes ?? new Set(), ko })
 
   // prerequisites that neither the record nor the plan covers yet
   for (let round = 0; round < 4; round++) {
@@ -507,7 +564,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
       if (credits + s.credits > cap) continue
       const e = inp.prereqs[s.code]
       if (e && !satisfied(e, have, sameTerm)) continue
-      taken.push({ code: s.code, credits: s.credits, why: s.note, satisfies: s.satisfies, ...(s.kind === 'open' || s.kind === 'upper' || s.kind === 'free' ? { source: 'code-fill' as const } : {}) })
+      taken.push(courseOf(s))
       sameTerm.add(s.code)
       credits += s.credits
       left.splice(left.indexOf(s), 1)
@@ -528,7 +585,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
             credits -= putBack.credits
             left.unshift({ code: putBack.code, credits: putBack.credits, satisfies: putBack.satisfies, kind: 'named', major: true, note: putBack.why })
           }
-          taken.push({ code: swap.code, credits: swap.credits, why: swap.note, satisfies: swap.satisfies, ...(swap.kind === 'open' || swap.kind === 'upper' || swap.kind === 'free' ? { source: 'code-fill' as const } : {}) })
+          taken.push(courseOf(swap))
           sameTerm.add(swap.code)
           credits += swap.credits
           left.splice(left.indexOf(swap), 1)
@@ -539,7 +596,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
       // every remaining slot waits on a prerequisite that cannot be met: place the next one anyway (flagged by validation)
       if (!summer && left[0]) {
         const s = left.shift() as Slot
-        taken.push({ code: s.code, credits: s.credits, why: s.note, satisfies: s.satisfies })
+        taken.push(courseOf(s))
       } else continue
     }
     for (const x of taken) have.set(x.code, 'C')
@@ -548,8 +605,34 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
   }
   const named = [...c.fairfaxTerms].filter((x) => !summerTerm(x)).sort(compareTerms)
   const fairfaxPair: [string, string] | undefined = wantsFairfaxLater && named.length >= 2 ? [named[0] as string, named[1] as string] : undefined
-  return applyLastN(fitTuitionBands(semesters, { c, prereqs: inp.prereqs, have: passedOrTaking(inp.profile), stated, termCaps: inp.termCaps ?? {}, ...(fairfaxPair ? { fairfaxPair } : {}) }), c)
+  return mixLastTwo(applyLastN(fitTuitionBands(semesters, { c, prereqs: inp.prereqs, have: passedOrTaking(inp.profile), stated, termCaps: inp.termCaps ?? {}, ...(fairfaxPair ? { fairfaxPair } : {}) }), c))
 }
+
+/**
+ * Neither of the last two terms should be lower-level electives only (a counselor reads that as filler at the end):
+ * swap a code-filled 100-level elective with an upper-level elective of the same credits from the other term.
+ */
+function mixLastTwo(rows: StrategySemester[]): StrategySemester[] {
+  const study = rows.filter((m) => m.courses.length > 0 && (m.kind === 'study' || m.kind === 'summer'))
+  const [a, b] = study.slice(-2)
+  if (!a || !b) return rows
+  const lowOnly = (m: StrategySemester) => m.courses.every((x) => courseNumber(x.code) < 200)
+  const upperFill = (m: StrategySemester) => m.courses.filter((x) => x.source === 'code-fill' && /^FREE [34]/.test(x.code))
+  for (const [low, high] of [[a, b], [b, a]] as const) {
+    if (!lowOnly(low) || upperFill(high).length < 2) continue
+    for (const u of upperFill(high)) {
+      const l = low.courses.find((x) => x.source === 'code-fill' && x.credits === u.credits)
+      if (!l) continue
+      low.courses.splice(low.courses.indexOf(l), 1, u)
+      high.courses.splice(high.courses.indexOf(u), 1, l)
+      break
+    }
+  }
+  return rows
+}
+
+/** Courses code chose (open slots and Mason Core picks): they can move between terms freely. */
+const elective = (x: StrategyCourse): boolean => x.source === 'code-fill' || x.source === 'core-pick'
 
 const mentions = (e: PrereqExpr | undefined, code: string): boolean =>
   !e ? false : typeof e === 'string' ? e === code : 'code' in e ? e.code === code : 'all' in e ? e.all.some((x) => mentions(x, code)) : e.any.some((x) => mentions(x, code))
@@ -606,13 +689,13 @@ function fitTuitionBands(rows: StrategySemester[], ctx: FitContext): StrategySem
    * lower-numbered elective of the same credits in the next term, step by step, so an early term gets the 100-level one.
    */
   const settle = (rs: StrategySemester[], at: number, from: number, x: StrategyCourse) => {
-    if (x.source !== 'code-fill') return
+    if (!elective(x)) return
     let a = at
     for (let b = at + 1; b < from; b++) {
       const mb = rs[b] as StrategySemester
       if (mb.kind !== 'study') continue
       const y = mb.courses
-        .filter((z) => z.source === 'code-fill' && z.credits === x.credits && courseNumber(z.code) < courseNumber(x.code) && !registered.has(z.code))
+        .filter((z) => elective(z) && z.credits === x.credits && courseNumber(z.code) < courseNumber(x.code) && !registered.has(z.code))
         .sort((p, q) => courseNumber(p.code) - courseNumber(q.code))[0]
       const ma = rs[a] as StrategySemester
       if (!y || !canTake(rs, a, y)) break
@@ -675,7 +758,7 @@ function fitTuitionBands(rows: StrategySemester[], ctx: FitContext): StrategySem
   const campusNow = campusOf(out)
   // an elective, or a named course no later planned course needs first, can move later
   const later = (from: number) => out.slice(from + 1).flatMap((m) => m.courses)
-  const movable = (x: StrategyCourse, from: number) => !registered.has(x.code) && (x.source === 'code-fill' || !later(from).some((y) => mentions(ctx.prereqs[y.code], x.code)))
+  const movable = (x: StrategyCourse, from: number) => !registered.has(x.code) && (elective(x) || !later(from).some((y) => mentions(ctx.prereqs[y.code], x.code)))
   const lastStudy = last.i
   const targets = out
     .map((m, i) => ({ m, i }))

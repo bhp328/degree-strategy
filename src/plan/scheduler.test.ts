@@ -6,6 +6,7 @@ import { validateStrategies } from '../ai/validate.ts'
 import { mergeConstraints } from '../ai/constraints.ts'
 import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import { auditCredits, candidates, metricsOf, requirementSlots, schedule, skippedAlternatives, POLICIES, type ScheduleInput } from './scheduler.ts'
+import { coreCourse } from './masonCore.ts'
 
 const profile = syntheticProfile()
 const programId = resolveProgram(profile.student)?.id
@@ -196,20 +197,30 @@ test('a Fairfax request makes the other terms Songdo, even if the record says Fa
 })
 
 describe('requirement-named open slots & balanced interleaving', () => {
-  test('open slots use clear requirement labels and never fabricate Apex or fake codes', () => {
+  test('Mason Core slots get real catalog courses with alternatives; Apex is never made up', () => {
     const apex = blk('Mason Apex', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Mason Apex [UAPX]'] })] } as RequirementBlock['stillNeeded'] })
     const arts = blk('Arts', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Arts [UFA]'] })] } as RequirementBlock['stillNeeded'] })
     const gc = blk('Global Context Course', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Global Contexts [UGCX]'] })] } as RequirementBlock['stillNeeded'] })
     const sci = blk('Science or Engineering', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Natural Science Overview [UNSO]'] })] } as RequirementBlock['stillNeeded'] })
     const p = withBlocks([blk('Mason Core', { children: [arts, gc, apex] }), sci])
     const slots = requirementSlots({ profile: p, prereqs: {}, lang: 'ko' })
-    const notes = slots.map((s) => s.note)
-    expect(notes).toContain('Arts')
-    expect(notes).toContain('Global Contexts')
-    expect(notes).toContain('Mason Apex · 3학점 (승인 과목 확인 필요)')
-    expect(notes).toContain('Science or Engineering (해당 과목인지 확인)')
+    // Mason Core slots get a real course from the official catalog list, never a made-up code
+    const core = slots.filter((s) => s.kind === 'open' && s.satisfies[0] !== 'Mason Apex')
+    for (const s of core) {
+      expect(coreCourse(s.code), s.code).toBeDefined()
+      expect(s.alts?.length ?? 0).toBeGreaterThanOrEqual(1)
+    }
+    // one course for Arts + Global Contexts (catalog: up to two such courses), named in the note
+    const both = core.find((s) => s.satisfies.includes('Arts'))
+    expect(both?.satisfies).toEqual(['Arts', 'Global Context Course'])
+    expect(coreCourse(both?.code ?? '')?.cats).toEqual(expect.arrayContaining(['UFA', 'UGCX']))
+    expect(both?.note).toContain('Arts + Global Context Course')
+    const sciSlot = core.find((s) => s.satisfies[0] === 'Science or Engineering')
+    expect(coreCourse(sciSlot?.code ?? '')?.cats).toContain('UNSO')
+    // Apex needs a course of the student's own program: without program knowledge it stays open with its note
     const apexSlot = slots.find((s) => s.satisfies[0] === 'Mason Apex')
     expect(apexSlot?.code).toMatch(/^FREE 3\d{2}$/)
+    expect(apexSlot?.note).toBe('Mason Apex · 3학점 (승인 과목 확인 필요)')
     expect(slots.some((s) => s.code === 'CDS 492')).toBe(false)
   })
 })

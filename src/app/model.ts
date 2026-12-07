@@ -12,8 +12,10 @@ export interface PCourse {
   title?: string
   why?: string
   satisfies?: string[]
-  /** "code-fill": a slot code added to reach 120/45 credits (no course chosen yet). */
-  source?: 'code-fill'
+  /** "code-fill": a slot code added to reach 120/45 credits (no course chosen yet). "core-pick": a recommended Mason Core course. */
+  source?: 'code-fill' | 'core-pick'
+  /** For "core-pick": other courses from the same official list. */
+  alts?: string[]
 }
 export interface Semester {
   term: string
@@ -123,6 +125,7 @@ export function readStrategy(raw: unknown, index: number): Strategy | null {
         why: str(c.why, 240) || undefined,
         satisfies: strList(c.satisfies, 6),
         ...(c.source === 'code-fill' ? { source: 'code-fill' as const } : {}),
+        ...(c.source === 'core-pick' ? { source: 'core-pick' as const, alts: strList(c.alts, 4) } : {}),
       })
     }
     const kind: SemKind = s.kind === 'leave' || s.kind === 'summer' || s.kind === 'intern' ? s.kind : 'study'

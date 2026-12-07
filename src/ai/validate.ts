@@ -1,4 +1,5 @@
 import { compareTerms } from '../lib/terms.ts'
+import { MASON_CORE } from '../plan/masonCore.ts'
 import { courseNumber, MAX_CREDITS_SUMMER } from '../lib/engine.ts'
 import { foreignParts } from './language.ts'
 import { nearDuplicate } from './compare.ts'
@@ -92,6 +93,8 @@ const CONFIRM_RE = /확인\s*필요|confirm|verify|estimate|tbd/i
 /** Codes the student's own data and the program knowledge mention. */
 export function knownCodesFor(profile: AcademicProfile, programId: string | undefined): Set<string> {
   const out = new Set<string>(knownProgramCodes(programId))
+  // official Mason Core lists (the planner picks open general-education slots from them)
+  for (const c of MASON_CORE) out.add(c.code)
   for (const a of profile.attempts) out.add(a.code)
   walkBlocks(profile.requirements, (b) => {
     for (const c of b.courses) out.add(c.code)

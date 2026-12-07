@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { parseTerm } from '../../lib/terms'
 import { issueText } from '../issues'
 import type { PCourse, Semester, Strategy } from '../model'
-import { addCourse, courseLabel, moveCourse, removeCourse, setKind } from '../plan'
+import { addCourse, courseLabel, moveCourse, removeCourse, setKind, swapCorePick } from '../plan'
+import { coreCourse } from '../../plan/masonCore'
 import { ordinalLabel, regularTermsDone } from '../planStrip'
 import { useStore } from '../store'
 import { isFairfax } from './Compare'
@@ -74,6 +75,49 @@ export function openSlotText(c: PCourse, lang: 'ko' | 'en', t: (k: 'ws.placehold
       : `Open slot${upper ? ' · 300+ upper' : ''}`
   }
   return courseLabel(c, t, false)
+}
+
+/**
+ * A Mason Core course code picked from the official list: marked "suggested, you can change it", with the other
+ * courses of the same list as one-tap swaps.
+ */
+export function CorePick({ strategy, term, index, course, compact = false }: { strategy: Strategy; term: string; index: number; course: PCourse; compact?: boolean }) {
+  const { edit, busy, lang } = useStore()
+  const ko = lang === 'ko'
+  const alts = course.alts ?? []
+  return (
+    <>
+      <span className="pick-main">
+        <b title={coreCourse(course.code)?.title}>{course.code}</b>
+        <span className="pick-tag">{ko ? '추천 · 바꿀 수 있어요' : 'Suggested · changeable'}</span>
+      </span>
+      {!compact && course.why ? <span className="pick-why">{course.why}</span> : null}
+      <span className="pick-alts">
+        {alts.length ? (
+          <>
+            {ko ? '다른 후보' : 'Or'}
+            {alts.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className="pick-alt num"
+                disabled={!!busy}
+                title={coreCourse(a)?.title}
+                aria-label={ko ? `${course.code} 대신 ${a}` : `${a} instead of ${course.code}`}
+                onClick={() => edit(strategy.id, (plan) => swapCorePick(plan, term, index, a), `${course.code} → ${a}`)}
+              >
+                {a}
+              </button>
+            ))}
+          </>
+        ) : ko ? (
+          '학과 계획 권장 과목'
+        ) : (
+          "program's recommended course"
+        )}
+      </span>
+    </>
+  )
 }
 
 export function TermPlan({ strategy }: { strategy: Strategy }) {
@@ -205,7 +249,12 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
                           <li className="open empty">{t('ws.emptyTerm')}</li>
                         ) : (
                           term.courses.map((course, idx) =>
-                            isOpenCourse(course) ? (
+                            course.source === 'core-pick' ? (
+                              <li className="pick" key={`${course.code}-${idx}`}>
+                                <CorePick strategy={strategy} term={term.term} index={idx} course={course} />
+                                <small className="num pick-cr">{course.credits}cr</small>
+                              </li>
+                            ) : isOpenCourse(course) ? (
                               <li className="open" key={`${course.code}-${idx}`}>
                                 {openSlotText(course, lang, t)}
                                 <small className="num">{course.credits}cr</small>

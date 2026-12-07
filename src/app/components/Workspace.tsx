@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { aiKeyLines } from '../aiSummary'
+import { useElapsed } from './GoalStep'
 import type { FormEvent } from 'react'
 import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
@@ -16,7 +18,7 @@ import { useSendConsent, useStoreConsent } from '../consent'
 import { FeedbackForm } from './Feedback'
 import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
-import { openSlotText, TermPlan } from './TermPlan'
+import { CorePick, openSlotText, TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
 import { gradOrdinal, ordinalLabel, regularTermsDone } from '../planStrip'
 import { backupPlanFor } from '../../plan/costAndBackup'
@@ -183,11 +185,17 @@ export function Workspace() {
               {ko ? `다음 학기 ${nextSem.term} 추천 과목` : `Next term ${nextSem.term}: suggested courses`} <small className="num">{ko ? `${nextCr}학점 · ${strategy.name}` : `${nextCr} cr · ${strategy.name}`}</small>
             </h2>
             <ul className="next-courses">
-              {nextSem.courses.map((c, i) => (
-                <li key={`${c.code}-${i}`} className="num">
-                  {c.source === 'code-fill' || isPlaceholder(c.code) ? openSlotText(c, s.lang, s.t) : c.code}
-                </li>
-              ))}
+              {nextSem.courses.map((c, i) =>
+                c.source === 'core-pick' ? (
+                  <li key={`${c.code}-${i}`} className="num pick">
+                    <CorePick strategy={strategy} term={nextSem.term} index={i} course={c} compact />
+                  </li>
+                ) : (
+                  <li key={`${c.code}-${i}`} className="num">
+                    {c.source === 'code-fill' || isPlaceholder(c.code) ? openSlotText(c, s.lang, s.t) : c.code}
+                  </li>
+                ),
+              )}
             </ul>
             {backup.backups.length ? (
               <p className="bp-line">
@@ -202,6 +210,8 @@ export function Workspace() {
             </p>
           </section>
         ) : null}
+
+        {strategy ? <AiBox recName={rec?.name} /> : null}
 
         {strategy ? (
           <>
@@ -259,7 +269,7 @@ export function Workspace() {
               </div>
             </section>
 
-            <details className="lower-fold" open={!!s.provider}>
+            <details className="lower-fold" id="ws-detail">
               <summary>{ko ? '자세히: 장단점 · 확인할 것 · 수강신청 대비' : 'Details: pros & cons · checks · registration backup'}</summary>
             <section className="lower" aria-label={ko ? '계획 분석과 실행 계획' : 'Insights and next steps'}>
               <article className="panel">
@@ -385,6 +395,85 @@ export function Workspace() {
       {strategy ? <RevisionDock /> : null}
       {strategy ? <PrintSheet profile={profile} strategy={strategy} evaluation={evaluation} analysis={s.analysis} findings={findings} prereqs={s.prereqs} lang={s.lang} /> : null}
     </div>
+  )
+}
+
+/**
+ * AI advice where a student looks first (right under the next-term courses): the three key lines once the AI has
+ * answered, otherwise one big "get AI advice" button. The two required consents open in place when they are missing.
+ */
+function AiBox({ recName }: { recName?: string }) {
+  const s = useStore()
+  const ko = s.lang === 'ko'
+  const [sendOn] = useSendConsent()
+  const [storeOn] = useStoreConsent()
+  const sendOk = sendOn && storeOn
+  const [asked, setAsked] = useState(false)
+  const running = s.busy?.kind === 'analyze'
+  const elapsed = useElapsed(running ? s.busy?.startedAt : undefined)
+  const openDetail = () => {
+    const d = document.getElementById('ws-detail') as HTMLDetailsElement | null
+    if (!d) return
+    d.open = true
+    d.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  if (s.provider) {
+    const lines = aiKeyLines(s.analysis, recName, ko)
+    return (
+      <section className="ai-box done" aria-label={ko ? 'AI 핵심 조언' : 'AI key advice'}>
+        <h2 className="h2">
+          {ko ? 'AI 핵심 조언' : 'AI key advice'} <span className="ai-tag">AI</span>
+        </h2>
+        {lines.length ? (
+          <ol className="ai-lines">
+            {lines.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">{ko ? 'AI가 덧붙인 조언이 없어요. 계획 분석을 보세요.' : 'No extra advice from the AI. See the plan analysis.'}</p>
+        )}
+        <button type="button" className="link ai-more" onClick={openDetail}>
+          {ko ? '자세히: 근거 · 확인할 것' : 'Details: reasons · checks'}
+        </button>
+      </section>
+    )
+  }
+  return (
+    <section className="ai-box" aria-label={ko ? 'AI 상담' : 'AI advice'}>
+      {running ? (
+        <p className="ai-wait" role="status" aria-live="polite">
+          <i className="spin" aria-hidden="true" />
+          {ko ? 'AI가 계획을 읽고 있어요' : 'The AI is reading your plan'} <span className="muted num">{elapsed}s</span>
+          <button type="button" className="btn sm" onClick={s.cancel}>
+            {ko ? '취소' : 'Cancel'}
+          </button>
+        </p>
+      ) : (
+        <>
+          <div className="ai-box-row">
+            <p>
+              <b>{ko ? 'AI 상담' : 'AI advice'}</b>
+              <span>{ko ? 'AI가 이 계획을 읽고 핵심을 3줄로 알려 줘요.' : 'The AI reads this plan and gives you 3 key points.'}</span>
+            </p>
+            <button
+              type="button"
+              className="btn primary lg ai-go"
+              disabled={!!s.busy || (asked && !sendOk)}
+              onClick={() => (sendOk ? void s.runAdvise(s.goalExtra) : setAsked(true))}
+            >
+              {ko ? 'AI 상담 받기' : 'Get AI advice'}
+            </button>
+          </div>
+          {asked && !sendOk ? (
+            <div className="ai-consent">
+              <p className="muted small">{ko ? '아래 두 가지에 동의하면 시작할 수 있어요.' : 'Agree to both below to start.'}</p>
+              <SendConsent lang={s.lang} disabled={!!s.busy} />
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
   )
 }
 

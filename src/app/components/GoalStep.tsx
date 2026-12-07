@@ -16,7 +16,7 @@ import { ConsentPrompt, PrivacyNotice, SendConsent } from './PrivacyNotice'
  * tap answers become planner constraints at once (the preview updates live, no AI). AI advice is optional.
  */
 
-function useElapsed(startedAt: number | undefined): number {
+export function useElapsed(startedAt: number | undefined): number {
   const [n, setN] = useState(0)
   useEffect(() => {
     if (!startedAt) return

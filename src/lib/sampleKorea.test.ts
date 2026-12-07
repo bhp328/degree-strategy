@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { resolveProgram } from '../ai/knowledge'
 import { codePlans } from '../ai/pipelineV2'
+import { coreCourse } from '../plan/masonCore'
 import { computeStanding } from './engine'
 import { buildProfile } from './profile'
 import {
@@ -141,5 +142,33 @@ describe('leftover credits are not pushed to the end (tuition bands: Songdo 16, 
       if (last && last.kind === 'study' && cr(last) <= 8) expect(c.strategy.risks[0]?.text).toMatch(/학기당 12학점 조건이라 마지막 학기/)
     }
     expect(r.candidates.some((c) => /학기당 12학점 조건이라 마지막 학기/.test(c.strategy.risks[0]?.text ?? ''))).toBe(true)
+  })
+})
+
+describe('general-education slots name real courses from the official Mason Core lists', () => {
+  test('sample student: no unexplained blank in any plan; picks come from the catalog with alternatives', () => {
+    const r = codePlans(p, SAMPLE_GOAL_EXTRA.ko, { lang: 'ko', preset: { leaveTerms: ['Fall 2027', 'Spring 2028', 'Fall 2028'], fairfaxTerms: [], lastN: { n: 2, campus: 'Fairfax' }, military: { terms: 3, assumed: false, start: 'Fall 2027' } } })
+    const picked = new Set<string>()
+    for (const c of r.candidates) {
+      for (const m of c.strategy.semesters)
+        for (const x of m.courses) {
+          if (x.source === 'core-pick') {
+            expect(coreCourse(x.code), x.code).toBeDefined()
+            expect(x.satisfies.length).toBeGreaterThan(0)
+            for (const a of x.alts ?? []) expect(coreCourse(a), a).toBeDefined()
+            picked.add(x.satisfies.join('+'))
+          }
+          // a blank left in the plan is a free elective or says why it is blank
+          if (x.source === 'code-fill') expect(x.why, `${m.term} ${x.code}`).toMatch(/자유 선택|300번대 이상|공식 목록에 맞는 과목이 없어|승인 과목 확인/)
+        }
+      const ids = c.strategy.semesters.flatMap((m) => m.courses.map((x) => x.code))
+      expect(new Set(ids).size).toBe(ids.length)
+    }
+    // Arts and Global Contexts share one course (ENGH 270), the rest each get their own (Literature: the registered ENGH 201)
+    expect([...picked].sort()).toEqual(['Arts+Global Context Course', 'Global History', 'Mason Apex', 'Science or Engineering', 'Social and Behavioral Sciences'])
+    // the next-term list uses the same picks
+    const next = r.candidates[0]?.strategy.semesters.find((m) => m.courses.length > 0)
+    expect(next?.courses.some((x) => x.source === 'code-fill' && x.satisfies.length > 0)).toBe(false)
+    expect(r.validation.strategies.flatMap((v) => v.issues).filter((i) => i.kind === 'unknown_course')).toEqual([])
   })
 })

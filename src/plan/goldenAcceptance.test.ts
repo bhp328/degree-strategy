@@ -455,13 +455,17 @@ describe('Golden Acceptance T01–T30 (anonymized synthetic composite)', () => {
     expect(p?.rule).toMatch(/do not guarantee/i)
   })
 
-  test('T29: open Mason Apex slot stays marked unconfirmed/TBD and never fabricates CDS 492 completion', () => {
+  test('T29: Mason Apex is the CDS plan\'s recommended CDS 492 (official Apex list), a pick the student can change, never a completion', () => {
     const slots = requirementSlots({ profile, prereqs: cdsPrereqs, programCodes: cdsCodes, lang: 'ko' })
     const apex = slots.find((s) => s.satisfies[0] === 'Mason Apex')
-    expect(apex).toBeDefined()
-    expect(apex?.code).toMatch(/^FREE 3\d{2}$/)
-    expect(apex?.note).toBe('Mason Apex · 3학점 (승인 과목 확인 필요)')
-    expect(slots.some((s) => s.code === 'CDS 492')).toBe(false)
+    expect(apex?.code).toBe('CDS 492')
+    expect(apex?.kind).toBe('open')
+    expect(apex?.alts).toEqual([])
+    expect(profile.attempts.some((a) => a.code === 'CDS 492')).toBe(false)
+    // without program knowledge there is no major course to name: the slot stays open with its confirm note
+    const bare = requirementSlots({ profile, prereqs: cdsPrereqs, lang: 'ko' }).find((s) => s.satisfies[0] === 'Mason Apex')
+    expect(bare?.code).toMatch(/^FREE 3\d{2}$/)
+    expect(bare?.note).toBe('Mason Apex · 3학점 (승인 과목 확인 필요)')
   })
 
   test('T30: public demo fixture contains zero real student PII and scrubText redacts all sensitive patterns', () => {

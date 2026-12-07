@@ -3353,3 +3353,136 @@ dialog.policy::backdrop {
   border: 1px solid var(--border);
   color: var(--text-2);
 }
+
+/* ---------- Mason Core picks: a real course from the official list, "suggested, you can change it" ---------- */
+.clist li.pick {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 2px;
+}
+.clist li.pick .pick-cr {
+  order: 1;
+  margin-left: auto;
+}
+.pick-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.clist li.pick .pick-why,
+.clist li.pick .pick-alts {
+  order: 2;
+  flex-basis: 100%;
+}
+.pick-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-size: var(--t-xs);
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pick-why {
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.pick-alts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.pick-alt {
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.pick-alt:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.next-courses li.pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--sp-2);
+}
+
+/* ---------- AI advice right under the next-term courses: 3 key lines, or one big button before the advice ---------- */
+.ai-box {
+  margin: var(--sp-3) 0 var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--accent-subtle);
+}
+.ai-box .h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+}
+.ai-box-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.ai-box-row p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+.ai-box-row p b {
+  font-size: var(--t-md);
+  color: var(--text);
+}
+.ai-go {
+  flex: none;
+  min-height: 48px;
+  padding: 0 var(--sp-5);
+  font-size: var(--t-md);
+}
+.ai-lines {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  padding-left: 1.3em;
+  font-size: var(--t-sm);
+  line-height: var(--lh-sm);
+}
+.ai-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.ai-wait .btn {
+  margin-left: auto;
+}
+.ai-consent {
+  margin-top: var(--sp-3);
+}
+@media (max-width: 760px) {
+  .ai-box-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ai-go {
+    width: 100%;
+  }
+}
