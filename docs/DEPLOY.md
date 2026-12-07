@@ -92,4 +92,4 @@ curl -s https://degree-strategy.reclaim-evidence.workers.dev/api/health
 npx wrangler rollback
 ```
 
-서비스를 내리려면 Cloudflare 대시보드 → Workers → degree-strategy → Settings → Delete. D1 데이터는 `CASE_RETENTION_DAYS`(365일) 후 매일 자동 삭제된다.
+**주소 고정:** `https://degree-strategy.reclaim-evidence.workers.dev`는 인턴 지원에 쓴 주소라 유지한다. `wrangler.jsonc`의 `name`, 계정, workers.dev 하위 도메인을 바꾸지 않고, Worker를 삭제하거나 이름을 바꾸지 않는다 (docs/DIRECTIVES.md 고정 조건). 문제가 생기면 삭제 대신 위 `rollback`으로 이전 버전으로 돌린다. D1 데이터는 `CASE_RETENTION_DAYS`(365일) 후 매일 자동 삭제된다.
