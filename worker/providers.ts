@@ -1,13 +1,28 @@
 import type { Env } from './env.ts'
 
 /**
- * Provider chain: Gemini (REST) -> Workers AI (binding) -> Groq (OpenAI-compatible REST), in the order of
+ * Provider chain: PatriotAI (Mason gateway) / Gemini (REST) / Workers AI (binding) / Groq (OpenAI-compatible REST), in the order of
  * env.PROVIDER_ORDER. Unconfigured providers are skipped. Any failure (429, 5xx, timeout, network,
  * empty/invalid output) moves on to the next slot. Keys come only from env/secrets.
  * Nothing here logs or stores prompts or responses.
  */
 
-export type ProviderId = 'gemini' | 'workers-ai' | 'groq'
+export type ProviderId = 'gemini' | 'workers-ai' | 'groq' | 'patriotai'
+
+/**
+ * PatriotAI: Mason's Azure API Management gateway (institutional access granted to the owner).
+ * GPT models go through the Azure OpenAI v1 route (`api-key` header); Claude models through the
+ * Anthropic Messages route (`x-api-key`). Found by probing with synthetic prompts on 2026-12-07.
+ */
+interface PatriotEnv {
+  PATRIOTAI_ENDPOINT?: string
+  PATRIOTAI_API_KEY?: string
+  /** Comma list, tried in order. Default: claude-sonnet-4-6,gpt-5.4 */
+  PATRIOTAI_MODEL?: string
+  /** Per-attempt timeout in ms (default 55000; these models write the full plan in one go). */
+  PATRIOTAI_TIMEOUT_MS?: string
+}
+const penv = (env: Env): PatriotEnv => env as unknown as PatriotEnv
 
 /**
  * What the provider may do with the request (docs/research/ai-providers.md):
@@ -49,6 +64,8 @@ export interface FailedAttempt {
 export const DEFAULT_ORDER: ProviderId[] = ['workers-ai', 'groq', 'gemini']
 export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
+export const DEFAULT_PATRIOTAI_MODELS = ['claude-sonnet-4-6', 'gpt-5.4']
+export const DEFAULT_PATRIOTAI_TIMEOUT_MS = 55_000
 export const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 export const DEFAULT_TIMEOUT_MS = 25_000
 /** Total wall-clock budget for the whole chain; no new attempt starts after this. */
@@ -71,7 +88,7 @@ function parseOrder(raw: string | undefined): ProviderId[] {
   const out: ProviderId[] = []
   for (const part of (raw ?? '').split(',')) {
     const p = part.trim().toLowerCase()
-    const id: ProviderId | null = p === 'gemini' ? 'gemini' : p === 'groq' ? 'groq' : p === 'workers-ai' || p === 'workersai' || p === 'cloudflare' ? 'workers-ai' : null
+    const id: ProviderId | null = p === 'gemini' ? 'gemini' : p === 'groq' ? 'groq' : p === 'patriotai' || p === 'patriot' ? 'patriotai' : p === 'workers-ai' || p === 'workersai' || p === 'cloudflare' ? 'workers-ai' : null
     if (id && !out.includes(id)) out.push(id)
   }
   return out.length > 0 ? out : DEFAULT_ORDER
@@ -84,7 +101,13 @@ function models(raw: string | undefined, dflt: string[]): string[] {
 
 export function configured(env: Env): Record<ProviderId, boolean> {
   const usableKey = (key: string | undefined) => /^[!-~]+$/.test(key ?? '')
-  return { gemini: usableKey(env.GEMINI_API_KEY), groq: usableKey(env.GROQ_API_KEY), 'workers-ai': Boolean(env.AI) }
+  const pe = penv(env)
+  return {
+    gemini: usableKey(env.GEMINI_API_KEY),
+    groq: usableKey(env.GROQ_API_KEY),
+    'workers-ai': Boolean(env.AI),
+    patriotai: usableKey(pe.PATRIOTAI_API_KEY) && /^https:\/\/[^\s]+$/.test(pe.PATRIOTAI_ENDPOINT?.trim() ?? ''),
+  }
 }
 
 /** Ordered attempts that can actually run with this environment. Consent-gated providers are left out unless `consent` is true. */
@@ -95,6 +118,7 @@ export function providerChain(env: Env, consent = false): Slot[] {
     if (!ok[id]) continue
     if (!consent && dataClassOf(env, id) === 'free-train') continue
     if (id === 'gemini') for (const m of models(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS)) slots.push({ provider: id, model: m })
+    else if (id === 'patriotai') for (const m of models(penv(env).PATRIOTAI_MODEL, DEFAULT_PATRIOTAI_MODELS)) slots.push({ provider: id, model: m })
     else if (id === 'groq') slots.push({ provider: id, model: env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL })
     else slots.push({ provider: id, model: env.WORKERS_AI_MODEL?.trim() || DEFAULT_WORKERS_AI_MODEL })
   }
@@ -221,6 +245,89 @@ async function callGroq(env: Env, model: string, req: LlmRequest, fetchFn: typeo
   throw new ProviderError(`http_${lastStatus ?? 400}`, lastStatus)
 }
 
+/* ---------- PatriotAI (Azure APIM: OpenAI v1 + Anthropic Messages) ---------- */
+
+const patriotTimeout = (env: Env): number => {
+  const n = Number(penv(env).PATRIOTAI_TIMEOUT_MS)
+  return Number.isFinite(n) && n >= 1000 ? n : DEFAULT_PATRIOTAI_TIMEOUT_MS
+}
+
+function throwForStatus(res: Response): never {
+  const error = new ProviderError(`http_${res.status}`, res.status)
+  const seconds = Number(res.headers.get('retry-after'))
+  if (res.status === 429 && Number.isFinite(seconds) && seconds > 0) error.retryAfterSeconds = Math.ceil(seconds)
+  throw error
+}
+
+interface AnthropicResponse {
+  content?: { type: string; text?: string; input?: unknown }[]
+  stop_reason?: string
+  usage?: { input_tokens?: number; output_tokens?: number }
+}
+
+async function callPatriot(env: Env, model: string, req: LlmRequest, fetchFn: typeof fetch): Promise<LlmOutput> {
+  const pe = penv(env)
+  const base = (pe.PATRIOTAI_ENDPOINT ?? '').trim().replace(/\/+$/, '')
+  const key = pe.PATRIOTAI_API_KEY ?? ''
+  const signal = () => AbortSignal.timeout(patriotTimeout(env))
+  if (model.toLowerCase().startsWith('claude')) {
+    // Structured output via one forced tool call: the tool input is the JSON object.
+    const res = await fetchFn(`${base}/anthropic/v1/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model,
+        max_tokens: req.maxOutputTokens,
+        temperature: 0.4,
+        system: req.system,
+        messages: [{ role: 'user', content: req.user }],
+        tools: [{ name: req.schemaName, description: 'Return the answer object.', input_schema: req.schema }],
+        tool_choice: { type: 'tool', name: req.schemaName },
+      }),
+      signal: signal(),
+    })
+    if (!res.ok) throwForStatus(res)
+    const j = (await res.json()) as AnthropicResponse
+    if (j.stop_reason === 'max_tokens') throw new ProviderError('truncated')
+    const tool = j.content?.find((c) => c.type === 'tool_use')
+    const text = tool?.input !== undefined ? JSON.stringify(tool.input) : (j.content ?? []).map((c) => c.text ?? '').join('')
+    if (!text.trim() || text === '{}') throw new ProviderError(`empty_${j.stop_reason ?? 'output'}`)
+    return { text, provider: 'patriotai', model, inputTokens: j.usage?.input_tokens, outputTokens: j.usage?.output_tokens }
+  }
+  // OpenAI-compatible (GPT): schema mode, then plain JSON mode if the gateway rejects it.
+  const variants: Record<string, unknown>[] = [
+    { response_format: { type: 'json_schema', json_schema: { name: req.schemaName, strict: false, schema: req.schema } }, reasoning_effort: 'low' },
+    { response_format: { type: 'json_object' } },
+  ]
+  let lastStatus: number | undefined
+  for (const extra of variants) {
+    const res = await fetchFn(`${base}/openai/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'api-key': key },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: req.system },
+          { role: 'user', content: req.user },
+        ],
+        max_completion_tokens: req.maxOutputTokens,
+        ...extra,
+      }),
+      signal: signal(),
+    })
+    lastStatus = res.status
+    if (res.status === 400) continue
+    if (!res.ok) throwForStatus(res)
+    const j = (await res.json()) as OpenAiResponse
+    const choice = j.choices?.[0]
+    const text = choice?.message?.content ?? ''
+    if (choice?.finish_reason === 'length') throw new ProviderError('truncated')
+    if (!text.trim()) throw new ProviderError(`empty_${choice?.finish_reason ?? 'output'}`)
+    return { text, provider: 'patriotai', model, inputTokens: j.usage?.prompt_tokens, outputTokens: j.usage?.completion_tokens }
+  }
+  throw new ProviderError(`http_${lastStatus ?? 400}`, lastStatus)
+}
+
 /* ---------- Workers AI ---------- */
 
 function workersAiText(r: unknown): { text: string; usage?: { prompt_tokens?: number; completion_tokens?: number } } {
@@ -304,7 +411,11 @@ export async function callChain<T>(env: Env, req: LlmRequest, accept: Accept<T>,
     }
     try {
       const out =
-        slot.provider === 'gemini' ? await callGemini(env, slot.model, req, fetchFn) : slot.provider === 'groq' ? await callGroq(env, slot.model, req, fetchFn) : await callWorkersAi(env, slot.model, req)
+        slot.provider === 'patriotai'
+          ? await callPatriot(env, slot.model, req, fetchFn)
+          : slot.provider === 'gemini'
+            ? await callGemini(env, slot.model, req, fetchFn)
+            : slot.provider === 'groq' ? await callGroq(env, slot.model, req, fetchFn) : await callWorkersAi(env, slot.model, req)
       const parsed = accept(out.text)
       if (parsed.ok) return { ok: true, data: parsed.data, output: out, latencyMs: now() - started, failed }
       failed.push({ provider: slot.provider, model: slot.model, reason: `invalid_output: ${parsed.error}`.slice(0, 120) })
