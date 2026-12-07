@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { buildAnalyzeRequest, renderContext } from '../../ai/context'
 import type { AcademicProfile } from '../../lib/types'
 import type { Lang } from '../apiTypes'
-import { useConsent } from '../consent'
+import { useConsent, useSendConsent } from '../consent'
 import { NOT_SENT, describeOutgoing } from '../outgoing'
 import { PolicyLink } from './PrivacyPolicy'
 
@@ -110,5 +110,25 @@ export function ConsentPrompt({ lang, onContinue, disabled }: { lang: Lang; onCo
         ) : null}
       </div>
     </section>
+  )
+}
+
+const SEND = {
+  ko: { label: 'AI 상담을 위해 이름·학번을 뺀 학점 정보(과목·성적·남은 요건)를 AI 서버로 보내는 데 동의해요', req: '필수', note: '동의하지 않아도 AI 없는 계획은 볼 수 있어요.' },
+  en: { label: 'I agree to send my credit information without my name or ID (courses, grades, remaining requirements) to the AI server for advice', req: 'required', note: 'Without it you can still see the plans built without AI.' },
+}
+
+/** Required consent before anything is sent to an AI (docs/DIRECTIVES.md #13). Stored on this device only. */
+export function SendConsent({ lang, disabled, compact }: { lang: Lang; disabled?: boolean; compact?: boolean }) {
+  const t = SEND[lang === 'ko' ? 'ko' : 'en']
+  const [on, set] = useSendConsent()
+  return (
+    <label className={`send-consent${compact ? ' compact' : ''}`}>
+      <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
+      <span>
+        {t.label} <b className="req">({t.req})</b>
+        {!on && !compact ? <small className="muted"> {t.note}</small> : null}
+      </span>
+    </label>
   )
 }

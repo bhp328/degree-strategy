@@ -1,9 +1,11 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { analyze } from './api'
+import { setSendConsent } from './consent'
 import type { AnalyzeRequest } from './apiTypes'
 const req = {} as AnalyzeRequest
 const throttle = (seconds: string) => Response.json({ok:false,error:'provider_rate_limit'}, {status:429,headers:{'retry-after':seconds}})
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+beforeEach(() => setSendConsent(true))
 
 test('waits for the provider reset before retrying once', async () => {
   vi.useFakeTimers()

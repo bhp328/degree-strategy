@@ -11,7 +11,8 @@ import { Compare } from './Compare'
 import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
 import { headlineFor } from '../headline'
-import { ConsentPrompt } from './PrivacyNotice'
+import { ConsentPrompt, SendConsent } from './PrivacyNotice'
+import { useSendConsent } from '../consent'
 import { FeedbackForm } from './Feedback'
 import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
@@ -128,6 +129,7 @@ function RevisionDock() {
   }, [])
   const { t, lastChange: change } = s
   const [message, setMessage] = useState('')
+  const [sendOk] = useSendConsent()
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!message.trim() || s.busy) return
@@ -155,10 +157,11 @@ function RevisionDock() {
           </ul>
         </details> : null}
       </div> : null}
+      {sendOk ? null : <SendConsent lang={s.lang} disabled={!!s.busy} compact />}
       <form className="ask" onSubmit={submit}>
         <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1500} aria-label={t('chat.placeholder')} placeholder={t('chat.placeholder')} disabled={!!s.busy} />
         {s.busy?.kind === 'revise' ? <button type="button" className="cancel" onClick={s.cancel}>{t('goal.cancel')}</button> :
-          <button aria-label={t('chat.send')} title={t('chat.send')} disabled={!!s.busy || !message.trim()}><IconSend /></button>}
+          <button aria-label={t('chat.send')} title={t('chat.send')} disabled={!!s.busy || !message.trim() || !sendOk}><IconSend /></button>}
       </form>
       {s.busy ? <span className="sr" role="status">{t(s.busy.kind === 'revise' ? 'chat.busy' : 'goal.phase.wait')}</span> : null}
     </div>

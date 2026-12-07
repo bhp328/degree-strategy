@@ -463,3 +463,8 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .major-notice { margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--gray-6, #c4c6cd); background: var(--gray-2); font-size: 13.5px; color: var(--text-2); }
 .major-notice.compact { font-size: 12.5px; margin: 0; }
 .beta-scope { font-size: 13px; margin: 8px 0 0; max-width: 46rem; }
+
+.send-consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:14px;line-height:1.5;cursor:pointer}
+.send-consent input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.send-consent .req{font-weight:600;color:var(--accent-text)}
+.send-consent.compact{font-size:12.5px;margin:0 0 8px}

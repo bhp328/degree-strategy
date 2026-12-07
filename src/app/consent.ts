@@ -53,6 +53,41 @@ export function setConsent(on: boolean): void {
 export function clearConsent(): void {
   needed = false
   setConsent(false)
+  setSendConsent(false)
+}
+
+/**
+ * Required consent to send the de-identified credit summary to the AI at all (owner decision 2026-12-07,
+ * docs/DIRECTIVES.md #13). Without it nothing goes to any AI; the code-built plans still work.
+ */
+const SEND_KEY = 'degree-strategy:send-consent:v1'
+let sendGranted: boolean | null = null
+
+export function hasSendConsent(): boolean {
+  if (sendGranted === null) {
+    try {
+      sendGranted = localStorage.getItem(SEND_KEY) !== null
+    } catch {
+      sendGranted = false
+    }
+  }
+  return sendGranted
+}
+
+export function setSendConsent(on: boolean): void {
+  sendGranted = on
+  try {
+    if (on) localStorage.setItem(SEND_KEY, new Date().toISOString().slice(0, 10))
+    else localStorage.removeItem(SEND_KEY)
+  } catch {
+    /* storage blocked: lasts for this page view only */
+  }
+  emit()
+}
+
+export function useSendConsent(): [boolean, (on: boolean) => void] {
+  const s = useSyncExternalStore(subscribe, () => (hasSendConsent() ? '1' : '0'), () => '0')
+  return [s === '1', setSendConsent]
 }
 
 /** True after the server said a free-mode provider could answer if the student agrees. */
@@ -80,5 +115,6 @@ export function useConsent(): { granted: boolean; needed: boolean; grant(): void
 /** Test helper: forget the cached value so the next read hits localStorage again. */
 export function resetConsentCache(): void {
   granted = null
+  sendGranted = null
   needed = false
 }

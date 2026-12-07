@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { analyze } from './api'
-import { clearConsent, consentNeeded, hasConsent, resetConsentCache, setConsent } from './consent'
+import { clearConsent, consentNeeded, hasConsent, hasSendConsent, resetConsentCache, setConsent, setSendConsent } from './consent'
 import type { AnalyzeRequest } from './apiTypes'
 
 const store = new Map<string, string>()
@@ -8,6 +8,7 @@ beforeEach(() => {
   store.clear()
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
   resetConsentCache()
+  setSendConsent(true)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -41,4 +42,17 @@ test('a consent_required answer flags the UI to offer free mode', async () => {
 test('daily_user_limit is a quota error', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: false, error: 'daily_user_limit', message: 'x' }, { status: 429 })))
   await expect(analyze({} as AnalyzeRequest)).rejects.toMatchObject({ kind: 'quota', code: 'daily_user_limit' })
+})
+
+test('without the consent to send, nothing leaves the browser; delete-my-data withdraws it', async () => {
+  setSendConsent(false)
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  await expect(analyze({} as AnalyzeRequest)).rejects.toMatchObject({ kind: 'input', message: 'send_consent_required' })
+  expect(fetch).not.toHaveBeenCalled()
+  setSendConsent(true)
+  expect(hasSendConsent()).toBe(true)
+  clearConsent()
+  resetConsentCache()
+  expect(hasSendConsent()).toBe(false)
 })
