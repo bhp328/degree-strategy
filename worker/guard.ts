@@ -124,9 +124,9 @@ export function userDailyUnits(env: Env): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_USER_DAILY_UNITS
 }
 
-/** Cost of one call in units: a first analysis is 4, a user revision 2, an automatic repair 1. */
-export function callUnits(endpoint: Endpoint, mode?: 'user' | 'repair'): number {
-  return endpoint === 'analyze' ? 4 : mode === 'repair' ? 1 : 2
+/** Cost of one call in units: an analysis is 4, a revision is 2 (client-supplied mode cannot discount it). */
+export function callUnits(endpoint: Endpoint, _mode?: 'user' | 'repair'): number {
+  return endpoint === 'analyze' ? 4 : 2
 }
 
 /** Daily bucket key. The IP is hashed with the day, so nothing stored identifies a person or links days. */
@@ -210,8 +210,10 @@ export async function verifyTurnstile(env: Env, token: string | undefined, ip: s
     const form = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token })
     if (ip && ip !== 'unknown') form.set('remoteip', ip)
     const res = await fetchFn('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form, signal: AbortSignal.timeout(8000) })
-    const j = (await res.json()) as { success?: boolean }
-    return j.success === true
+    const j = (await res.json()) as { success?: boolean; hostname?: string }
+    if (!j || j.success !== true) return false
+    if (typeof j.hostname === 'string' && j.hostname.trim() && j.hostname.trim().toLowerCase() !== hostname.toLowerCase()) return false
+    return true
   } catch {
     return false
   }

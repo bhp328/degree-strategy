@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from 'vitest'
 import { DailyCap } from './dailyCap.ts'
+import { callUnits, resetGuards, takeBudget } from './guard.ts'
 
 function make(): DailyCap {
   const db = new DatabaseSync(':memory:')
@@ -36,4 +37,20 @@ test('a new day starts fresh and bad input is rejected', async () => {
   expect(await take(c, { ...base, day: '20261206' })).toMatchObject({ ok: false })
   expect(await take(c, { ...base, day: '20261207' })).toEqual({ ok: true })
   expect(await take(c, { day: 'x', globalLimit: '1', keyLimit: '1', units: '1', key: 'a' })).toMatchObject({ ok: false, reason: 'bad_request' })
+})
+
+test('mode=repair does not discount revise budget cost', async () => {
+  expect(callUnits('analyze')).toBe(4)
+  expect(callUnits('revise')).toBe(2)
+  expect(callUnits('revise', 'user')).toBe(2)
+  expect(callUnits('revise', 'repair')).toBe(2)
+
+  resetGuards()
+  const env = { USER_DAILY_UNITS: '4' }
+  const first = await takeBudget(env, { ip: '198.51.100.77', units: callUnits('revise', 'repair'), local: true, now: 1_800_000_000_000 })
+  const second = await takeBudget(env, { ip: '198.51.100.77', units: callUnits('revise', 'repair'), local: true, now: 1_800_000_000_000 })
+  const third = await takeBudget(env, { ip: '198.51.100.77', units: callUnits('revise', 'repair'), local: true, now: 1_800_000_000_000 })
+  expect(first).toEqual({ ok: true })
+  expect(second).toEqual({ ok: true })
+  expect(third).toMatchObject({ ok: false, code: 'daily_user_limit' })
 })

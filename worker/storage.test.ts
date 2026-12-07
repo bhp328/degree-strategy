@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { buildAnalyzeRequest } from '../src/ai/context.ts'
 import { syntheticProfile } from '../src/ai/testkit.ts'
 import type { Env } from './env.ts'
-import { resetGuards } from './guard.ts'
+import { deepSanitize, resetGuards } from './guard.ts'
 import worker, { handle } from './index.ts'
 import { MAX_CASE_BYTES, sha256Hex } from './storage.ts'
 import { memoryD1 } from './testD1.ts'
@@ -148,6 +148,14 @@ test('storage endpoints share the guard: method, rate limit, Turnstile, missing 
   const okFetch = vi.fn(async () => Response.json({ success: true })) as unknown as typeof fetch
   expect((await handle(req('POST', '/api/cases', caseBody({ turnstileToken: 'tok' }), '198.51.100.6', 'https://degree.example.org'), prod, { fetchFn: okFetch })).status).toBe(200)
 
+  const badHostFetch = vi.fn(async () => Response.json({ success: true, hostname: 'evil.example' })) as unknown as typeof fetch
+  const hostDenied = await handle(req('POST', '/api/cases', caseBody({ turnstileToken: 'tok' }), '198.51.100.8', 'https://degree.example.org'), prod, { fetchFn: badHostFetch })
+  expect(hostDenied.status).toBe(403)
+  expect(await hostDenied.json()).toMatchObject({ error: 'turnstile_failed' })
+
+  const matchHostFetch = vi.fn(async () => Response.json({ success: true, hostname: ' DEGREE.EXAMPLE.ORG ' })) as unknown as typeof fetch
+  expect((await handle(req('POST', '/api/cases', caseBody({ turnstileToken: 'tok' }), '198.51.100.9', 'https://degree.example.org'), prod, { fetchFn: matchHostFetch })).status).toBe(200)
+
   const noDb = await handle(req('POST', '/api/feedback', { appVersion: 't', rating: 3 }, '198.51.100.7'), {})
   expect(noDb.status).toBe(503)
   expect(await noDb.json()).toMatchObject({ error: 'storage_unavailable' })
@@ -159,4 +167,78 @@ test('daily store cap stops new rows', async () => {
   const res = await handle(req('POST', '/api/feedback', { appVersion: 't', rating: 3 }, '192.0.2.9'), capped)
   expect(res.status).toBe(429)
   expect(await res.json()).toMatchObject({ error: 'store_daily_cap' })
+})
+
+test('T27 regression: deepSanitize and storage routes strip control, bidi and zero-width characters', async () => {
+  const dirty = {
+    goal: 'Finish\u0000 in\u202e 2028\u200b\nNext\tline\ufeff',
+    nested: [{ note: 'A\u0007B\u2060C' }],
+  }
+  expect(deepSanitize(dirty)).toEqual({
+    goal: 'Finish  in  2028 \nNext\tline ',
+    nested: [{ note: 'A B C' }],
+  })
+
+  const body = caseBody({ goal: 'Goal\u0000 with\u202e hidden\u200b chars' })
+  expect((await handle(req('POST', '/api/cases', body), env)).status).toBe(200)
+  expect((await handle(req('POST', '/api/feedback', { appVersion: 't', text: 'Bug\u0007\u202e\ufeff report' }), env)).status).toBe(200)
+  const dump = JSON.stringify([...rows('cases'), ...rows('feedback')])
+  expect(dump).not.toMatch(/[\u0000\u0007\u200b\u202e\ufeff]/)
+})
+
+test('T30 regression: no PII survives saveCase or saveFeedback D1 storage', async () => {
+  const profile = syntheticProfile()
+  profile.pii = {
+    names: ['Minsu Kim'],
+    gNumbers: ['G09876543'],
+    emails: ['minsu.kim@example.edu'],
+    advisors: ['Dana Advisor'],
+  }
+  profile.exceptions = ['Approved by Dana Advisor for Minsu Kim (G09876543), RRN 990101-1234567']
+  const analyzed = buildAnalyzeRequest(
+    profile,
+    'Goal by Minsu Kim G09876543 RRN 990101-1234567 alt 0203043123456 tel 010-1234-5678 / 703-555-0199 mail minsu.kim@example.edu',
+    { asOf: '2026-12-06', lang: 'en' },
+  )
+  const casePayload = {
+    optIn: true,
+    token: TOKEN,
+    appVersion: 'test-1',
+    lang: 'en',
+    goal: analyzed.goal,
+    context: {
+      ...analyzed.context,
+      notes: ['RRN 990101-1234567, unhyphenated 0203043123456, phone 010-1234-5678, G09876543, minsu.kim@example.edu'],
+    },
+    strategies: [
+      {
+        id: 'a',
+        name: 'Plan G09876543',
+        thesis: 'Contact minsu.kim@example.edu or 990101-1234567',
+        graduationTerm: 'Spring 2029',
+        semesters: [{ term: 'Spring 2027', campus: 'Songdo', kind: 'study', courses: ['ECON 306'] }],
+      },
+    ],
+    rating: 5,
+  }
+  expect((await handle(req('POST', '/api/cases', casePayload), env)).status).toBe(200)
+  expect(
+    (
+      await handle(
+        req('POST', '/api/feedback', {
+          appVersion: 't',
+          text: 'Contact G09876543, 990101-1234567, 0203043123456, 010-1234-5678, 703-555-0199, minsu.kim@example.edu',
+        }),
+        env,
+      )
+    ).status,
+  ).toBe(200)
+
+  const dump = JSON.stringify([...rows('cases'), ...rows('feedback')])
+  for (const secret of ['Minsu', 'Kim', 'Dana', 'Advisor', 'G09876543', 'minsu.kim@example.edu', '990101-1234567', '0203043123456', '010-1234-5678', '703-555-0199']) {
+    expect(dump).not.toContain(secret)
+  }
+  expect(dump).toContain('[id]')
+  expect(dump).toContain('[email]')
+  expect(dump).toContain('[phone]')
 })
