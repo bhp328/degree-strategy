@@ -225,6 +225,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const undoStack = useRef<{ strategies: Strategy[]; selectedId: string | null; lastChange: Change | null }[]>([])
   const [undoCount, setUndoCount] = useState(0)
   const abort = useRef<AbortController | null>(null)
+  const sampleExtrasRef = useRef<{ ko?: string; en?: string } | null>(null)
+
+  useEffect(() => {
+    if (isSample && !sampleExtrasRef.current) {
+      void import('../lib/sampleKorea').then((m) => {
+        sampleExtrasRef.current = m.SAMPLE_GOAL_EXTRA
+      })
+    }
+  }, [isSample])
 
   const t = useMemo(() => makeT(lang), [lang])
 
@@ -300,7 +309,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   /* ---------- actions ---------- */
-  const setLang = useCallback((l: Lang) => setLangState(l), [])
+  const setLang = useCallback(
+    (l: Lang) => {
+      if (l === lang) return
+      let nextExtra = goalExtra
+      if (isSample && sampleExtrasRef.current) {
+        const prevTxt = sampleExtrasRef.current[lang] ?? ''
+        const nextTxt = sampleExtrasRef.current[l] ?? ''
+        if (goalExtra === prevTxt && nextTxt) {
+          nextExtra = nextTxt
+          setGoalExtra(nextTxt)
+        }
+      }
+      setLangState(l)
+      if (profile && stage === 'workspace' && provider === null && !lastChange && strategies.length > 0) {
+        const nt = codePlans(profile, '', { lang: l }).nextTerm
+        const pr = toConstraints(quick, nt)
+        const tc = toTermCaps(quick, nt)
+        const g = toGoalText(quick, nt, l, nextExtra)
+        const r = codePlans(profile, g, { lang: l, preset: pr, termCaps: tc })
+        const ok = r.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
+        const want = preferredPlan(quick)
+        const pick = want && ok.includes(want) ? want : ''
+        const why = !pick ? '' : l === 'ko' ? '고른 답(학점·목표)에 가장 가까운 계획이에요.' : 'Closest to the answers you picked (load, goals).'
+        const parsed = readResponse({ understanding: '', findings: [], strategies: r.validation.strategies.map((v) => v.strategy), recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] })
+        if (!ok.includes(parsed.analysis.recommendedId ?? '')) {
+          parsed.analysis.recommendedId = undefined
+          parsed.analysis.recommendWhy = undefined
+        }
+        setGoalState(g)
+        setStrategies(parsed.strategies)
+        setSelectedId((cur) => (cur && parsed.strategies.some((s) => s.id === cur) ? cur : parsed.analysis.recommendedId ?? ok[0] ?? parsed.strategies[0]?.id ?? null))
+        setAnalysis(parsed.analysis)
+        setConstraints(r.constraints)
+      }
+    },
+    [lang, goalExtra, isSample, profile, stage, provider, lastChange, strategies.length, quick],
+  )
   const go = useCallback((s: Stage) => {
     abort.current?.abort()
     setStage(s)
@@ -334,6 +379,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const raw = fx as Record<string, unknown>
     const defaultQuick = raw.SAMPLE_DEFAULT_QUICK as Partial<QuickAnswers> | undefined
     const rawExtra = raw.SAMPLE_GOAL_EXTRA as string | { ko?: string; en?: string } | undefined
+    if (rawExtra && typeof rawExtra === 'object') sampleExtrasRef.current = rawExtra
     const defaultExtra = typeof rawExtra === 'string' ? rawExtra : rawExtra && typeof rawExtra === 'object' ? (rawExtra[lang] ?? rawExtra.ko ?? rawExtra.en ?? '') : ''
     setProfileState(p)
     setIsSample(true)

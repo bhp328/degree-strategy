@@ -51,45 +51,45 @@ function Chips<T extends string | number | null>({ label, hint, value, options, 
 
 const L = {
   ko: {
-    answer: '졸업 예상 · 학점 기준',
-    fastest: '가장 빠른 길 (18학점·여름 포함)',
-    standardFastest: '표준 속도 · 가장 빠른 길',
-    standardLabel: '표준 속도 (15학점 · 여름 없음)',
-    open: (n: number) => `과목 미정 ${n}학점 포함 · 요건 충족은 확인 필요`,
+    answer: '졸업 예상',
+    fastest: '가장 빠른 길 · 최대 18학점',
+    standardFastest: '표준 속도 · 15학점',
+    standardLabel: '표준 속도 (15학점)',
+    open: (n: number) => `과목 미정 ${n}학점 포함`,
     plan: '계획',
     grad: '졸업',
     terms: (n: number, s: number, m: number) => `${n}학기${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
     legend: { study: '송도 학기', fx: 'Fairfax 학기', summer: '여름', leave: '휴학·인턴' },
-    live: '줄을 누르면 학기별 학점이 보여요',
-    changed: '방금 바꾼 조건으로',
+    live: '행 클릭 시 학기별 학점',
+    changed: '조건 변경',
     dist: (name: string) => `${name} · 학기별 학점`,
-    distNote: '학기당 학점은 계획마다 자동으로 정해요. 부담이 한 학기에 몰리지 않게 나눴어요.',
+    distNote: '부담이 한 학기에 몰리지 않도록 자동으로 나눴어요.',
     away: { leave: '휴학', intern: '인턴' } as Record<string, string>,
     cr: (n: number) => `${n}학점`,
     summerTag: '여름',
-    yourGrad: (o: string, summer: boolean) => (summer ? `${o} 뒤 여름학기에 졸업` : `${o}에 졸업`),
+    yourGrad: (o: string, summer: boolean) => (summer ? `${o} 뒤 여름 졸업` : `${o} 졸업`),
     findings: '먼저 볼 것',
     none: '자동으로 찾은 문제가 없어요.',
-    ask: '조건 바꿔 보기',
-    askNote: '누르면 위 졸업 시점이 바로 다시 계산돼요',
+    ask: '조건 설정',
+    askNote: '선택 즉시 위 졸업 시점이 다시 계산돼요.',
     next: '다음 학기',
-    nextHint: '안 고르면 평소대로',
+    nextHint: '선택 안 함 = 정규 수강',
     nextOpts: { leave: '휴학', military: '군입대', intern: '인턴' } as Record<Exclude<NextPlan, 'study'>, string>,
-    from: '언제부터',
-    howLong: '몇 학기',
+    from: '시작 학기',
+    howLong: '기간',
     nTerms: (n: number) => `${n}학기`,
-    milDefault: '모름(3학기)',
+    milDefault: '3학기 (기본)',
     intern: '인턴 중 수업',
     internOpts: ['수업 없음', '6학점 병행'],
     fairfax: 'Fairfax',
-    ffHint: '안 고르면 마지막 2학기 (송도생 필수)',
+    ffHint: '기본 = 마지막 2학기',
     ffOpts: { no: '안 감', lastTwo: '마지막 2학기', term: '학기 지정' } as Record<Exclude<FairfaxPlan, 'unsure'>, string>,
-    tell: '내 상황 알려주기',
-    tellNote: 'AI가 이 글을 읽고 계획을 고쳐요. 등록한 과목을 적으면 위 표에도 바로 반영돼요.',
-    aims: '목표 (여러 개)',
-    aimOpts: { fast: '빨리 졸업', gpa: 'GPA 올리기', transfer: '편입', career: '취업·인턴' } as Record<Aim, string>,
-    more: '더 적고 싶은 말',
-    morePh: '예: Spring 2027 등록: MATH 203, CDS 302 / 수학이 약해요 / MATH 114 성적 아직 안 나옴 / 2029년 편입 고민 중',
+    tell: '목표 · 메모',
+    tellNote: 'AI 상담 시 반영돼요. 등록 과목은 위 표에도 즉시 적용됩니다.',
+    aims: '우선순위 (복수 선택)',
+    aimOpts: { fast: '빨리 졸업', gpa: 'GPA 관리', transfer: '편입', career: '취업·인턴' } as Record<Aim, string>,
+    more: '추가 메모',
+    morePh: '예: Spring 2027 등록: MATH 203, CDS 302 / 수학 부담 적게',
     advise: 'AI 상담 받기',
     plansOnly: '계획만 보기',
     profile: '프로필 확인',
@@ -98,48 +98,48 @@ const L = {
     upper: '상급 300+',
     phases: ['기록과 조건을 정리하고 있어요', '계획들을 비교하고 있어요', '위험과 다음 할 일을 찾고 있어요', '거의 다 됐어요 · 보통 30초 안팎'],
     cancel: '취소',
-    needConsent: '필수 동의 2개 체크하기 ↓',
+    needConsent: '필수 동의 2개 체크 ↓',
   },
   en: {
-    answer: 'Projected graduation · by credits',
-    fastest: 'fastest path (up to 18 cr + summer)',
-    standardFastest: 'standard pace · fastest path',
-    standardLabel: 'Standard pace (15 cr · no summer)',
-    open: (n: number) => `Includes ${n} cr not yet chosen · requirements need checking`,
+    answer: 'Projected graduation',
+    fastest: 'fastest · up to 18 cr',
+    standardFastest: 'standard · 15 cr',
+    standardLabel: 'Standard pace (15 cr)',
+    open: (n: number) => `${n} cr open slots`,
     plan: 'Plan',
     grad: 'Graduate',
     terms: (n: number, s: number, m: number) => `${n} terms${s ? ` · ${s} summer` : ''} · max ${m} cr`,
-    legend: { study: 'Songdo term', fx: 'Fairfax term', summer: 'Summer', leave: 'Leave/intern' },
-    live: 'Tap a row to see credits per term',
-    changed: 'After your change',
+    legend: { study: 'Songdo', fx: 'Fairfax', summer: 'Summer', leave: 'Leave/intern' },
+    live: 'Click a row for term credits',
+    changed: 'Updated',
     dist: (name: string) => `${name} · credits per term`,
-    distNote: 'Each plan sets its own credits per term and spreads the load so no term is overloaded.',
+    distNote: 'Credits are balanced automatically to avoid heavy single-term loads.',
     away: { leave: 'Leave', intern: 'Intern' } as Record<string, string>,
     cr: (n: number) => `${n} cr`,
     summerTag: 'Summer',
-    yourGrad: (o: string, summer: boolean) => (summer ? `Graduate in the summer after ${o}` : `Graduate in ${o}`),
+    yourGrad: (o: string, summer: boolean) => (summer ? `Summer after ${o}` : `In ${o}`),
     findings: 'Look at these first',
     none: 'No issues found automatically.',
-    ask: 'Try other conditions',
-    askNote: 'Tapping one recalculates graduation above at once',
+    ask: 'Conditions',
+    askNote: 'Updates projected graduation above immediately.',
     next: 'Next term',
-    nextHint: 'none = study as usual',
+    nextHint: 'none = regular study',
     nextOpts: { leave: 'Leave', military: 'Military', intern: 'Internship' } as Record<Exclude<NextPlan, 'study'>, string>,
     from: 'Starting',
-    howLong: 'How many terms',
+    howLong: 'Duration',
     nTerms: (n: number) => `${n} term${n > 1 ? 's' : ''}`,
-    milDefault: 'Not sure (3)',
+    milDefault: '3 terms (default)',
     intern: 'Classes while interning',
     internOpts: ['No classes', '6 credits'],
     fairfax: 'Fairfax',
-    ffHint: 'none = last 2 terms (required at Mason Korea)',
-    ffOpts: { no: 'No', lastTwo: 'Last 2 terms', term: 'A specific term' } as Record<Exclude<FairfaxPlan, 'unsure'>, string>,
-    tell: 'Tell us your situation',
-    tellNote: 'The AI reads this and adjusts the plan. Courses you registered for show in the table at once.',
-    aims: 'Goals (any)',
-    aimOpts: { fast: 'Graduate sooner', gpa: 'Raise GPA', transfer: 'Transfer', career: 'Jobs/internships' } as Record<Aim, string>,
-    more: 'Anything else',
-    morePh: 'e.g. Registered for Spring 2027: MATH 203, CDS 302 / weak in math / a grade still pending / thinking of transferring',
+    ffHint: 'default = last 2 terms',
+    ffOpts: { no: 'No', lastTwo: 'Last 2 terms', term: 'Specific term' } as Record<Exclude<FairfaxPlan, 'unsure'>, string>,
+    tell: 'Goals & notes',
+    tellNote: 'Used by AI advice; registered courses apply immediately.',
+    aims: 'Priorities (multi-select)',
+    aimOpts: { fast: 'Graduate sooner', gpa: 'Raise GPA', transfer: 'Transfer', career: 'Jobs/intern' } as Record<Aim, string>,
+    more: 'Extra notes',
+    morePh: 'e.g. Registered Spring 2027: MATH 203, CDS 302 / keep math load light',
     advise: 'Get AI advice',
     plansOnly: 'Just show plans',
     profile: 'Check profile',
@@ -232,20 +232,25 @@ export function GoalStep() {
                   {best.graduationTerm}{' '}
                   <small>{standard && standard.graduationTerm === best.graduationTerm ? l.standardFastest : l.fastest}</small>
                 </p>
-                {bestOrd ? <p className="ord">{l.yourGrad(ordinalLabel(bestOrd, ko ? 'ko' : 'en'), best.strip.filter((m) => (m.credits ?? 0) > 0).at(-1)?.kind === 'summer')}</p> : null}
-                {standard && standard.graduationTerm !== best.graduationTerm ? (
+                {bestOrd || (standard && standard.graduationTerm !== best.graduationTerm) || openMax > 0 ? (
                   <p className="std-grad num">
-                    <b>{l.standardLabel}:</b> {standard.graduationTerm}
-                    {stdOrd ? ` (${ordinalLabel(stdOrd, ko ? 'ko' : 'en')})` : ''}
-                  </p>
-                ) : null}
-                {change ? (
-                  <p className="change" key={change}>
-                    <b>{l.changed}</b> {change}
+                    {[
+                      bestOrd ? l.yourGrad(ordinalLabel(bestOrd, ko ? 'ko' : 'en'), best.strip.filter((m) => (m.credits ?? 0) > 0).at(-1)?.kind === 'summer') : null,
+                      standard && standard.graduationTerm !== best.graduationTerm
+                        ? `${l.standardLabel}: ${standard.graduationTerm}${stdOrd ? ` (${ordinalLabel(stdOrd, ko ? 'ko' : 'en')})` : ''}`
+                        : null,
+                      openMax > 0 ? l.open(openMax) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 ) : null}
                 {loss ? <p className="loss">{loss}</p> : null}
-                {openMax > 0 ? <p className="muted small">{l.open(openMax)}</p> : null}
+                {change ? (
+                  <p className="change" key={change}>
+                    <b>{l.changed}</b> · {change}
+                  </p>
+                ) : null}
               </section>
             ) : null}
 
@@ -325,38 +330,41 @@ export function GoalStep() {
             ) : null}
 
             <div className="g2-inputs">
-            <section className="g2-sec quick" aria-label={l.ask}>
-              <h2 className="h2">
-                {l.ask} <small className="muted">{l.askNote}</small>
-              </h2>
-              <Chips label={l.next} hint={l.nextHint} none={'study' as NextPlan} value={q.next} disabled={running} options={(['leave', 'military', 'intern'] as const).map((v) => ({ v: v as NextPlan, label: l.nextOpts[v] }))} onPick={(v) => set({ next: v, awayTerms: undefined })} />
-              {away ? (
-                <div className="q-sub">
-                  <Chips label={l.from} value={q.awayStart ?? s.nextTerm} disabled={running} options={terms.slice(0, 3).map((v) => ({ v, label: v }))} onPick={(v) => set({ awayStart: v })} />
-                  <Chips
-                    label={l.howLong}
-                    value={q.awayTerms ?? (q.next === 'military' ? 0 : awayLength(q))}
-                    disabled={running}
-                    options={q.next === 'military' ? [{ v: 0, label: l.milDefault }, ...[2, 4].map((v) => ({ v, label: l.nTerms(v) }))] : [1, 2, 3].map((v) => ({ v, label: l.nTerms(v) }))}
-                    onPick={(v) => set({ awayTerms: v === 0 ? undefined : v })}
-                  />
-                  {q.next === 'intern' ? <Chips label={l.intern} value={q.internClasses ? 1 : 0} disabled={running} options={[0, 1].map((v) => ({ v, label: l.internOpts[v] as string }))} onPick={(v) => set({ internClasses: v === 1 })} /> : null}
+              <section className="g2-card" aria-label={l.ask}>
+                <h2 className="h2">{l.ask}</h2>
+                <p className="g2-card-sub">{l.askNote}</p>
+                <div className="q-rows">
+                  <Chips label={l.next} hint={l.nextHint} none={'study' as NextPlan} value={q.next} disabled={running} options={(['leave', 'military', 'intern'] as const).map((v) => ({ v: v as NextPlan, label: l.nextOpts[v] }))} onPick={(v) => set({ next: v, awayTerms: undefined })} />
+                  {away ? (
+                    <div className="q-sub">
+                      <Chips label={l.from} value={q.awayStart ?? s.nextTerm} disabled={running} options={terms.slice(0, 3).map((v) => ({ v, label: v }))} onPick={(v) => set({ awayStart: v })} />
+                      <Chips
+                        label={l.howLong}
+                        value={q.next === 'military' ? (q.awayTerms === undefined || q.awayTerms === 3 ? 0 : q.awayTerms) : (q.awayTerms ?? awayLength(q))}
+                        disabled={running}
+                        options={q.next === 'military' ? [{ v: 0, label: l.milDefault }, ...[2, 4].map((v) => ({ v, label: l.nTerms(v) }))] : [1, 2, 3].map((v) => ({ v, label: l.nTerms(v) }))}
+                        onPick={(v) => set({ awayTerms: v === 0 ? undefined : v })}
+                      />
+                      {q.next === 'intern' ? <Chips label={l.intern} value={q.internClasses ? 1 : 0} disabled={running} options={[0, 1].map((v) => ({ v, label: l.internOpts[v] as string }))} onPick={(v) => set({ internClasses: v === 1 })} /> : null}
+                    </div>
+                  ) : null}
+                  <Chips label={l.fairfax} hint={l.ffHint} none={'unsure' as FairfaxPlan} value={q.fairfax} disabled={running} options={(['no', 'lastTwo', 'term'] as const).map((v) => ({ v: v as FairfaxPlan, label: l.ffOpts[v] }))} onPick={(v) => set({ fairfax: v })} />
+                  {q.fairfax === 'term' ? (
+                    <div className="q-sub">
+                      <Chips label={l.from} value={q.fairfaxTerm ?? ''} disabled={running} options={terms.slice(0, 3).map((v) => ({ v, label: v }))} onPick={(v) => set({ fairfaxTerm: v })} />
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              <Chips label={l.fairfax} hint={l.ffHint} none={'unsure' as FairfaxPlan} value={q.fairfax} disabled={running} options={(['no', 'lastTwo', 'term'] as const).map((v) => ({ v: v as FairfaxPlan, label: l.ffOpts[v] }))} onPick={(v) => set({ fairfax: v })} />
-              {q.fairfax === 'term' ? (
-                <div className="q-sub">
-                  <Chips label={l.from} value={q.fairfaxTerm ?? ''} disabled={running} options={terms.slice(0, 3).map((v) => ({ v, label: v }))} onPick={(v) => set({ fairfaxTerm: v })} />
-                </div>
-              ) : null}
-            </section>
+              </section>
 
-            <section className="g2-sec tell" aria-label={l.tell}>
-              <h2 className="h2">{l.tell}</h2>
-              <p className="muted small">{l.tellNote}</p>
-              <Chips label={l.aims} value={q.aims} disabled={running} options={(['fast', 'gpa', 'transfer', 'career'] as Aim[]).map((v) => ({ v, label: l.aimOpts[v] }))} onPick={(v) => set({ aims: q.aims.includes(v) ? q.aims.filter((x) => x !== v) : [...q.aims, v] })} />
-              <textarea className="goal-text" rows={5} value={extra} maxLength={2000} disabled={running} placeholder={l.morePh} aria-label={l.more} onChange={(e) => setExtra(e.target.value)} />
-            </section>
+              <section className="g2-card" aria-label={l.tell}>
+                <h2 className="h2">{l.tell}</h2>
+                <p className="g2-card-sub">{l.tellNote}</p>
+                <div className="q-rows">
+                  <Chips label={l.aims} value={q.aims} disabled={running} options={(['fast', 'gpa', 'transfer', 'career'] as Aim[]).map((v) => ({ v, label: l.aimOpts[v] }))} onPick={(v) => set({ aims: q.aims.includes(v) ? q.aims.filter((x) => x !== v) : [...q.aims, v] })} />
+                  <textarea className="goal-text" rows={4} value={extra} maxLength={2000} disabled={running} placeholder={l.morePh} aria-label={l.more} onChange={(e) => setExtra(e.target.value)} />
+                </div>
+              </section>
             </div>
 
             <section className="g2-sec" aria-label={l.findings}>

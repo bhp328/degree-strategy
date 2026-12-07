@@ -102,18 +102,18 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
         const laneTitle =
           lane.kind === 'leave'
             ? ko
-              ? '휴학·군복무 블록'
+              ? '휴학·군복무'
               : 'Leave / Military leave'
             : lane.kind === 'fx'
               ? ko
-                ? 'Fairfax 전환 구간 (정규 2학기 필수)'
-                : 'Fairfax transition (2 regular terms required)'
+                ? 'Fairfax 전환 (필수 2학기)'
+                : 'Fairfax transition (2 required terms)'
               : lane.mkIndex > 1
                 ? ko
-                  ? 'Songdo 캠퍼스 구간 (복학 후)'
-                  : 'Songdo campus (after leave)'
+                  ? 'Songdo 복학 후'
+                  : 'Songdo (after leave)'
                 : ko
-                  ? 'Songdo 캠퍼스 구간'
+                  ? 'Songdo 캠퍼스'
                   : 'Songdo campus'
 
         const regularInLane = lane.terms.filter((m) => m.kind === 'study').length
@@ -151,7 +151,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
 
                 const subParts: string[] = []
                 if (isLeave) {
-                  subParts.push(ko ? (term.kind === 'intern' ? '인턴십 (수강 없음)' : '휴학·군복무 (수강 없음)') : term.kind === 'intern' ? 'Internship (no classes)' : 'Leave / Military (0 cr)')
+                  subParts.push(ko ? (term.kind === 'intern' ? '인턴십 (수강 없음)' : '휴학·군복무 (0학점)') : term.kind === 'intern' ? 'Internship (no classes)' : 'Leave / Military (0 cr)')
                 } else {
                   if (isSummer) {
                     subParts.push(ko ? '계절학기 (5주)' : 'Summer (5 wk)')
@@ -161,17 +161,11 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
                     subParts.push(ordinalLabel(info.ord, lang))
                   }
                   if (fx && info?.fxNum) {
-                    subParts.push(ko ? `Fairfax ${info.fxNum}학기` : `Fairfax #${info.fxNum}`)
+                    subParts.push(ko ? `Fairfax #${info.fxNum}` : `Fairfax #${info.fxNum}`)
                   }
-                  subParts.push(
-                    hasReg
-                      ? ko
-                        ? '등록/대기 포함'
-                        : 'Incl. registered'
-                      : ko
-                        ? '예정 · 개설 미확인'
-                        : 'Planned · availability unknown',
-                  )
+                  if (hasReg) {
+                    subParts.push(ko ? '등록·대기 포함' : 'Incl. registered')
+                  }
                 }
 
                 return (

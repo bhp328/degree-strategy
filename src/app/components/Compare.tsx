@@ -4,9 +4,9 @@ import type { TFn } from '../i18n'
 import type { Strategy, Semester } from '../model'
 import { buildCards, tradeoffLine } from '../compare'
 import { costSignalsOf } from '../../plan/costAndBackup'
-import { semestersBetween, shortYear, slotRange } from '../plan'
+import { semestersBetween } from '../plan'
 import type { Evaluated } from '../plan'
-import { IconCheck, IconWarn, Source, Sq } from './Glyphs'
+import { IconCheck, IconWarn } from './Glyphs'
 
 export const isFairfax = (m: Semester): boolean => /fairfax/i.test(m.campus ?? '') && m.kind === 'study'
 export const sqKind = (m: Semester | undefined): 'study' | 'leave' | 'summer' | 'none' =>
@@ -39,17 +39,6 @@ export function Compare({
   t: TFn
   nameOf: (s: Strategy) => string
 }) {
-  const grads = strategies.map((s) => evals.get(s.id)?.gradTerm ?? null)
-  const slots = slotRange(strategies, grads)
-  const years: { label: string; n: number }[] = []
-  for (const sl of slots) {
-    const y = parseTerm(sl)?.year
-    const label = shortYear(sl)
-    const last = years[years.length - 1]
-    if (last && last.label === label && y !== undefined) last.n++
-    else years.push({ label, n: 1 })
-  }
-  const n = Math.max(1, slots.length)
   const cards = buildCards(strategies, evals, t)
   const trade = tradeoffLine(strategies, evals, t)
   const ko = t('nav.lang') === 'EN'
@@ -80,7 +69,6 @@ export function Compare({
           const grad = ev?.gradTerm ?? null
           const delay = grad && baselineGrad ? semestersBetween(baselineGrad, grad) : null
           const dl = delayLabel(delay, t)
-          const [season, year] = (grad ?? '').split(' ')
           const card = cards[idx]
           const risk = card?.ownRisk
           const twin = card?.twinOf !== undefined ? strategies[card.twinOf] : undefined
@@ -92,9 +80,15 @@ export function Compare({
 
           const compactSummary = card
             ? ko
-              ? `${activeTerms}학기 · ${card.shape.summers ? `여름 ${card.shape.summers}회` : '여름 없음'} · 최대 ${card.shape.peak}/평균 ${Math.round(card.shape.avg)}학점`
-              : `${activeTerms} terms · ${card.shape.summers ? `${card.shape.summers} summer` : 'no summer'} · max ${card.shape.peak}/avg ${Math.round(card.shape.avg)} cr`
+              ? `${activeTerms}학기 · ${card.shape.summers ? `여름 ${card.shape.summers}회` : '여름 없음'} · 최대 ${card.shape.peak}학점`
+              : `${activeTerms} terms · ${card.shape.summers ? `${card.shape.summers} summer` : 'no summer'} · max ${card.shape.peak} cr`
             : ''
+
+          const footerText = twin
+            ? t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })
+            : risk
+              ? risk.text
+              : card?.firstDifference ?? (!issueCount ? t('ws.noRisk') : '')
 
           return (
             <button
@@ -108,80 +102,46 @@ export function Compare({
               onKeyDown={(event) => moveSelection(event, idx)}
               onClick={() => onSelect(s.id)}
             >
+              {/* Chunk 1: Title & Recommendation */}
               <span className="c-head">
                 <i>{letter}</i>
                 <span className="c-name">{nameOf(s)}</span>
                 {rec ? <span className="rec">{t('ws.recommended')}</span> : null}
-                {sel ? <span className="sel-pill">{t('ws.selected')}</span> : null}
               </span>
 
+              {/* Chunk 2: Primary Metric (Graduation Term + Delta) */}
               <span className="c-grad">
-                <b className="num">
-                  {grad ? (
-                    <>
-                      {season} <span className="yr">{year}</span>
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </b>
+                <b className="num">{grad ?? '—'}</b>
                 <span className={grad && dl.good ? 'ok' : 'late'} title={grad ? t('ws.delayHint') : undefined}>
-                  {grad && dl.good ? <IconCheck size={13} /> : null}
+                  {grad && dl.good ? <IconCheck size={12} /> : null}
                   {grad ? dl.text : ev ? `${ev.shortfall ? t('ws.short', { n: ev.shortfall }) : ev.validation.upperShortfall ? t('ws.upperShort', { n: ev.validation.upperShortfall }) : t('ws.creditUnknown')}` : ''}
+                  {claimDiffers ? <IconWarn size={12} /> : null}
                 </span>
-                {claimDiffers ? (
-                  <span className="claim" title={t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}>
-                    <IconWarn size={12} />
-                    <span className="sr">{t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}</span>
-                  </span>
-                ) : null}
               </span>
 
+              {/* Chunk 3: Compact Load Fact */}
               {compactSummary ? <span className="tab-meta num">{compactSummary}</span> : null}
 
-              <span className="strip-wrap">
-                <span className="strip" style={{ ['--n' as string]: n }} aria-hidden="true">
-                  {slots.map((term) => {
-                    const m = s.semesters.find((x) => x.term === term)
-                    return <Sq key={term} kind={sqKind(m)} fx={m ? isFairfax(m) : false} grad={term === grad} title={`${term} · ${m ? t(`kind.${m.kind}` as 'kind.study') : t('kind.none')}`} />
-                  })}
-                </span>
-                <span className="yrs" style={{ ['--n' as string]: n }} aria-hidden="true">
-                  {years.map((y, i) => (
-                    <span key={i} style={{ gridColumn: `span ${y.n}` }}>
-                      {y.label}
-                    </span>
-                  ))}
-                </span>
-              </span>
-
-              {cost.hasFlags ? (
-                <span className="cost-tags">
-                  {cost.tags.map((tag) => (
-                    <span key={tag} className="cost-tag">{tag}</span>
-                  ))}
-                </span>
-              ) : null}
-
-              {twin ? <span className="twin">{t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })}</span> : null}
-
-              <span className="risk">
-                <IconWarn />
-                <span>
-                  {issueCount ? <span className="issues">{t('ws.issues', { n: issueCount })}</span> : null}
-                  {risk ? (
-                    <span className="own">
-                      {risk.text}
-                      <span className="s">
-                        <Source basis={risk.basis} t={t} />
+              {/* Chunk 4: Cost Flag or Differentiator */}
+              <span className="tab-foot">
+                {cost.hasFlags ? (
+                  <span className="cost-tags">
+                    {cost.tags.slice(0, 2).map((tag) => (
+                      <span key={tag} className="cost-tag">
+                        {tag}
                       </span>
+                    ))}
+                  </span>
+                ) : null}
+                {(issueCount > 0 || footerText) ? (
+                  <span className="tab-note">
+                    {issueCount > 0 ? <IconWarn size={13} /> : null}
+                    <span>
+                      {issueCount > 0 ? <span className="issues">{t('ws.issues', { n: issueCount })}</span> : null}
+                      {footerText}
                     </span>
-                  ) : card?.firstDifference ? (
-                    <span className="own">{t('cmp.diffHere')}: {card.firstDifference}</span>
-                  ) : !issueCount ? (
-                    t('ws.noRisk')
-                  ) : null}
-                </span>
+                  </span>
+                ) : null}
               </span>
             </button>
           )

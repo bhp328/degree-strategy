@@ -30,8 +30,34 @@ export function Landing() {
 
   const ko = s.lang === 'ko'
   const L = ko
-    ? { title: '언제 졸업할 수 있을까요?', sub: '예시로 결과부터 보고, 괜찮으면 내 PDF로 해 보세요.', sample: '예시로 30초 체험', sampleSub: '가상의 학생으로 결과를 바로 봐요', upload: '내 PDF 올리기', uploadSub: '성적표·Degree Audit · 끌어놓아도 돼요', safe: '이름·학번은 안 보내요', manual: 'PDF 없이 직접 입력', manualSub: '들은 과목을 하나씩 적어요', resume: '저장된 계획 이어서 보기', resumeSub: '이 기기에 저장된 계획' }
-    : { title: 'When can you graduate?', sub: 'See a sample result first, then try it with your own PDFs.', sample: 'Try a sample in 30 seconds', sampleSub: 'See results for a made-up student', upload: 'Upload my PDFs', uploadSub: 'Transcript and Degree Audit · drag and drop works', safe: 'Your name and ID are never sent', manual: 'Enter courses by hand', manualSub: 'Add the courses you took one by one', resume: 'Continue my saved plan', resumeSub: 'Saved on this device' }
+    ? {
+        title: '언제 졸업할 수 있을까요?',
+        sub: '예시로 결과를 먼저 보고, 내 PDF로 바로 계산해 보세요.',
+        sample: '예시로 30초 체험',
+        sampleSub: '가상 학생 기록으로 결과 바로 보기',
+        upload: '내 PDF 올리기',
+        uploadSub: '성적표 · Degree Audit (끌어놓기 가능)',
+        safe: '이름·학번은 외부로 전송하지 않아요',
+        manual: 'PDF 없이 직접 입력',
+        manualSub: '이수한 과목을 직접 입력해 시작해요',
+        resume: '저장된 계획 이어서 보기',
+        resumeSub: '이 기기에 저장된 계획 불러오기',
+        beta: '베타 · Computational and Data Sciences (BS) 기준 검증 완료',
+      }
+    : {
+        title: 'When can you graduate?',
+        sub: 'Preview with a sample student first, then calculate with your PDFs.',
+        sample: 'Try 30-second sample',
+        sampleSub: 'Explore an instant result with sample data',
+        upload: 'Upload my PDFs',
+        uploadSub: 'Transcript & Degree Audit (drag and drop)',
+        safe: 'Name and student ID never leave this browser',
+        manual: 'Enter courses manually',
+        manualSub: 'Add completed courses one by one',
+        resume: 'Continue saved plan',
+        resumeSub: 'Resume plan stored on this device',
+        beta: 'Beta · Verified for Computational and Data Sciences (BS)',
+      }
   const canResume = s.hasSaved && !!s.profile
 
   return (
@@ -107,12 +133,12 @@ export function Landing() {
         ) : null}
 
 
-        <p className="local muted">
-          {t('land.local')} · <PolicyLink lang={s.lang} />
-        </p>
-        <p className="beta-scope muted">
-          {ko ? '베타 · 검증된 전공은 Computational and Data Sciences(BS)뿐이에요. 다른 전공은 부정확할 수 있어요.' : 'Beta · only Computational and Data Sciences (BS) is verified. Other majors may be inaccurate.'}
-        </p>
+        <div className="land-meta muted">
+          <p>
+            {t('land.local')} · <PolicyLink lang={s.lang} />
+          </p>
+          <p>{L.beta}</p>
+        </div>
 
         <details className="pdf-help">
           <summary>{t('land.help')}</summary>

@@ -151,14 +151,16 @@ export function Workspace() {
             {headline}
           </h1>
           {lost ? <p className="loss">{lost}</p> : null}
+          <p className="validation-note">
+            {t('ws.validated')}
+            {undecided > 0 ? ` · ${t('ws.codeFillLine', { n: undecided })}` : ''}
+          </p>
           {s.analysis?.understanding ? (
             <details className="understood">
               <summary>{t('ws.understood')}</summary>
               <p>{s.analysis.understanding}</p>
             </details>
           ) : null}
-          <p className="validation-note">{t('ws.validated')}</p>
-          {undecided > 0 ? <p className="undecided">{t('ws.codeFillLine', { n: undecided })}</p> : null}
         </header>
 
         {strategy ? (
@@ -184,23 +186,23 @@ export function Workspace() {
                 <p className="edit-guide">
                   {ko ? (
                     <>
-                      시나리오 비교용이에요. 고른 계획은{' '}
+                      예정 과목·개설 여부는{' '}
                       <a href={LINKS.stellic} target="_blank" rel="noopener noreferrer">
                         Stellic
                       </a>
-                      에서 확인하고, 실시간 여석·수강신청은 로그인 후{' '}
+                      ·
                       <a href={LINKS.patriotWeb} target="_blank" rel="noopener noreferrer">
                         Patriot Web
                       </a>
-                      에서 직접 확인하세요.
+                      에서 확인하세요.
                     </>
                   ) : (
                     <>
-                      Scenario comparison only. Review your chosen plan in{' '}
+                      Verify offerings and requirements in{' '}
                       <a href={LINKS.stellic} target="_blank" rel="noopener noreferrer">
                         Stellic
-                      </a>
-                      , and verify live seats and registration after logging in to{' '}
+                      </a>{' '}
+                      &amp;{' '}
                       <a href={LINKS.patriotWeb} target="_blank" rel="noopener noreferrer">
                         Patriot Web
                       </a>
@@ -217,9 +219,9 @@ export function Workspace() {
               </div>
             </section>
 
-            <section className="lower" aria-label={ko ? '핵심 분석과 실행 계획' : 'Insights and next steps'}>
+            <section className="lower" aria-label={ko ? '계획 분석과 실행 계획' : 'Insights and next steps'}>
               <article className="panel">
-                <h3>{ko ? '왜 이 계획인가 · 대안과 기회비용 · 불확실성' : 'Why this plan · Trade-offs · Uncertainties'}</h3>
+                <h3>{ko ? '계획 분석' : 'Plan analysis'}</h3>
                 {rec && s.analysis?.recommendWhy ? (
                   <p className="rec-why">
                     <b>
@@ -255,23 +257,26 @@ export function Workspace() {
               <article className="panel">
                 {backup && backup.term ? (
                   <div className="panel-sub first">
-                    <h3>{ko ? `수강신청 마감·대기 시 대응 (${backup.term} Plan B)` : `If a class is full (${backup.term} Plan B)`}</h3>
+                    <h3>{ko ? `수강신청 Plan B (${backup.term})` : `Registration Plan B (${backup.term})`}</h3>
                     <div className="bp-body">
                       {backup.bottlenecks.length > 0 ? (
                         <p className="bp-line">
-                          <b>{ko ? '먼저 잡을 과목(선수 병목): ' : 'Lock in first (prereq bottlenecks): '}</b>
+                          <b>{ko ? '먼저 잡을 과목: ' : 'Lock in first: '}</b>
                           {backup.bottlenecks.map((b) => `${b.code} (→ ${b.unlocks.slice(0, 2).join(', ')})`).join(' · ')}
                         </p>
                       ) : null}
                       <p className="bp-line">
-                        <b>{ko ? '대체 과목 후보: ' : 'Backup swaps: '}</b>
+                        <b>{ko ? '대체 과목: ' : 'Backups: '}</b>
                         {backup.backups.map((b) => `${b.code} (${b.reason})`).join(' / ')}
                       </p>
-                      <ul>
-                        {backup.checklist.map((item, i) => (
-                          <li key={i}>{item}</li>
-                        ))}
-                      </ul>
+                      <details className="bp-fold">
+                        <summary>{ko ? '대기·마감 대응 체크리스트' : 'Waitlist & closed-class checklist'}</summary>
+                        <ul>
+                          {backup.checklist.map((item, i) => (
+                            <li key={i}>{item}</li>
+                          ))}
+                        </ul>
+                      </details>
                       <p className="bp-links">
                         <a href={LINKS.waitlists} target="_blank" rel="noopener noreferrer">
                           {ko ? 'GMU 대기(Waitlist) 규정 ↗' : 'GMU Waitlist policy ↗'}
@@ -318,9 +323,12 @@ export function Workspace() {
             </section>
 
             <div className="ws-end">
-              <section className="ws-feedback" aria-label={ko ? '의견' : 'Feedback'}>
-                <FeedbackForm allowCase id="fb-result" />
-              </section>
+              <details className="ws-fb-fold">
+                <summary>{ko ? '이 결과가 도움이 됐나요? 의견 남기기' : 'Was this helpful? Leave feedback'}</summary>
+                <section className="ws-feedback" aria-label={ko ? '의견' : 'Feedback'}>
+                  <FeedbackForm allowCase id="fb-result" />
+                </section>
+              </details>
             </div>
           </>
         ) : (
