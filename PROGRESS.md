@@ -1,11 +1,11 @@
-# 다음 행동 (2026-12-07, Swarm 개선 + Claude 독립 검수 완료 · 재배포 전)
+# 다음 행동 (2026-12-07, 디자인 B 적용·Golden Case T01–T30·독립 QA 완료 · 재배포 전)
 
-- **다음 행동 1개**: 사용자가 디자인 갤러리(`http://127.0.0.1:5183/design/mockups/index.html`, 로컬 서버 실행 중)에서 디자인 3안(현재 통합 리파인 / 시안 A / 시안 B)을 비교 선택하고, 재배포(`scripts/deploy-beta.sh --go`) 여부를 승인한다. 완료 기준: 선택된 방향 반영(또는 현 상태 유지) 후 사용자 승인 받아 재배포하고 Brave에서 실제 PDF·AI 상담 확인.
+- **다음 행동 1개**: 사용자가 로컬 디자인 B 라이브 앱(`http://127.0.0.1:5183/`)과 `swarm-upgrade-and-qa-report-2026-12-07.md`를 확인하고 재배포(`scripts/deploy-beta.sh --go`) 여부를 승인한다. 완료 기준: 승인 후 베타 재배포 및 Brave 실사용 AI 상담 확인.
 - **완료 (2026-12-07, 미배포)**:
-  - 웹검색 기반 학비·수강신청 마감 규정 반영 (`4e6b525`): 12–16학점 정규 등록금 구간(>16학점 초과 비용), 여름 별도 학비, **Fairfax 3학기 이상 시 본교 Out-of-State 학비 전환**(2학기만 송도 학비 적용), Waitlist 48시간 이메일 오버라이드 및 대체과목 Plan B (`src/plan/costAndBackup.ts` + Compare/Workspace/PrintSheet/AI 프롬프트 연동), Patriot Web `Student Self-Service → Student Dashboard → Additional Links` PDF 경로 안내 수정.
-  - Claude Opus 5.5 독립 검수 및 P0/P1 버그 수정 (`cfba8c8`): 모델 constraint echo 차단·`noFairfax` 보존, Fairfax "학기 지정" 2학기 배치, `P/S` 이수 인정 + `minGrade` 재수강 반영, 과목별 실제 학점(1cr/4cr) 슬롯 반영, `nextActions`/`advisorQuestions`/`recommendation.why` 미검증 코드 필터링.
-  - 원클릭 디자인 갤러리 (`2099f10`): `design/mockups/index.html` 생성 (데스크톱/390px 토글 + 3개 안 실시간 전환). `npm test` 320 통과, `tsc -b`·`vite build`·브라우저(KO/EN, 1440px/390px) 통과.
-- **독립 검수 후속 과제(사용자 결정 대기)**: ① `src/knowledge/programs.json` CDS 전체 선수과목·실제 개설표 보강, ② 채팅 수정(`sendRevise`)을 v2 코드 재계산 구조로 통합 + v1 레거시 제거, ③ 서버 측 `consent` 강제·한글 이름 스크럽·Turnstile hostname 확인.
+  - **디자인 B 실앱 적용 + 깨진 링크 제거**: 좌측 프로필 레일 + 3단(가변) 전략 탭 + **Songdo / 군휴학·휴학 / Fairfax 2학기** 캠퍼스별 학기 보드 카드 + 2단 인사이트 패널(추천 이유·대안·Plan B·Stellic/Patriot Web 정상 링크, 죽은 `pathways-registration` 404 링크 제거).
+  - **익명 합성 복합 예시 (`src/lib/sampleKorea.ts`) + 스케줄러·학비 정교화**: `Minjun Park / G00000000` (15학점 취득·16학점 수강 중·GPA 3.73·상급 0/45 + Spring 2027 등록 13/대기 3 + 군휴학 3학기 + Fairfax 2학기), 과목 학기 분산 배치(Fairfax 구간까지 전공/상급 균형), 송도(12–16) vs Fairfax(12–15) 학비 구간 분리.
+  - **Golden Case T01–T30 & 보안 강화**: `src/plan/goldenAcceptance.test.ts` 30개 케이스(P0/P1 실모듈 24개 + P2/P3 MVP 경계 6개), AI 채팅 수정 시 기등록 과목 보호(`complete.ts`/`pipeline.ts`), `repair` 일일 한도 우회 차단·Turnstile `hostname` 검증·주민등록번호 마스킹(`guard.ts`/`deidentify.ts`).
+  - **독립 QA 검수 + 재검증**: `npm test` **40파일 367/367 통과**, `tsc -b` 0오류, `vite build` 198ms, `oxlint` 0오류, `dist/` 학생 PII 0건, 브라우저(1440px·390px, KO/EN) 콘솔·네트워크·오버플로 0건.
 - 진행 중이던 작업: 없음. 브랜치 `rebuild`, **재배포 전** (현재 배포 버전 `b8f56029`), 푸시 안 함.
 - 인계 문서: `docs/HANDOFF-ANTIGRAVITY.md`, 규칙: `AGENTS.md`.
 
