@@ -62,6 +62,7 @@ export function unionConstraints(preset: GoalConstraints, parsed: GoalConstraint
     ...(preset.lastN ?? parsed.lastN ? { lastN: preset.lastN ?? parsed.lastN } : {}),
     ...(preset.perTermCredits ?? parsed.perTermCredits ? { perTermCredits: preset.perTermCredits ?? parsed.perTermCredits } : {}),
     ...(preset.military ?? parsed.military ? { military: preset.military ?? parsed.military } : {}),
+    ...(preset.registered?.length || parsed.registered?.length ? { registered: uniq([...(preset.registered ?? []), ...(parsed.registered ?? [])]) } : {}),
   }
 }
 

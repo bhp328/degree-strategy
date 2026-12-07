@@ -2,6 +2,7 @@ import { computeStanding, isUpperLevel, validatePlan, type PrereqExpr, type Prer
 import { gradePoints } from '../lib/grades.ts'
 import { matchesOption, matchesPattern } from '../lib/match.ts'
 import { compareTerms, formatTerm, nextTerm, parseTerm } from '../lib/terms.ts'
+import { KNOWN_ATTRIBUTES } from '../knowledge/attributes.ts'
 import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import type { GoalConstraints, RuleCampus } from '../ai/constraints.ts'
 import type { Claim, Strategy, StrategyCourse, StrategySemester } from '../ai/schema.ts'
@@ -113,23 +114,125 @@ function missingFor(e: PrereqExpr, have: ReadonlySet<string>): string[] {
   return have.has(e.code) ? [] : [e.code]
 }
 
-export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' | 'programCodes' | 'lang'>): Slot[] {
+/**
+ * Stellic prints a remaining-items badge on every block. A parent whose badge equals its smallest child's (and is
+ * below their sum) is a "complete one of these" group (e.g. Extended Core with / without CDS 101 & 102, the ways to
+ * meet Global Contexts). Code follows the branch closest to done; the other branches' own rules are skipped
+ * (their sub-blocks are still visited, since printed audits do not show nesting reliably).
+ */
+const stem = (t: string): string =>
+  t
+    .toLowerCase()
+    .replace(/[^a-z0-9& ]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/s$/, ''))
+    .join(' ')
+
+export function skippedAlternatives(blocks: readonly RequirementBlock[], out = new Set<RequirementBlock>()): Set<RequirementBlock> {
+  for (const b of blocks) {
+    // "Count courses only with transfer grades": a branch no current student plans for
+    if (/transfer only/i.test(b.title)) out.add(b)
+    // only children named after the parent are its branches ("Global Contexts" -> "Global Gateway Global Contexts");
+    // printed audits nest unrelated sections (Literature under Global Contexts) and those must stay
+    const phrase = stem(b.title)
+    const kids = b.children.filter((k) => k.status !== 'complete' && k.remaining !== undefined && !/transfer only/i.test(k.title) && phrase.length > 0 && stem(k.title).includes(phrase))
+    if (b.remaining !== undefined && b.remaining > 0 && kids.length >= 2) {
+      const counts = kids.map((k) => k.remaining as number)
+      const min = Math.min(...counts)
+      const sum = counts.reduce((x, y) => x + y, 0)
+      if (b.remaining === min && b.remaining < sum) {
+        const pick = kids.find((k) => k.remaining === min)
+        for (const k of kids) if (k !== pick) out.add(k)
+      }
+    }
+    skippedAlternatives(b.children, out)
+  }
+  return out
+}
+
+/** Credits of a course as the audit prints it anywhere (1-credit labs, 4-credit calculus), else 3. */
+export function auditCredits(profile: AcademicProfile, code: string): number {
+  const walk = (bs: readonly RequirementBlock[]): number | undefined => {
+    for (const b of bs) {
+      const hit = b.courses.find((c) => c.code === code && c.credits > 0)
+      if (hit) return hit.credits
+      const deeper = walk(b.children)
+      if (deeper !== undefined) return deeper
+    }
+    return undefined
+  }
+  // a course the audit lists but the student has not taken: "CDS 151 | Data Ethics … | 1 CREDITS"
+  const listed = (bs: readonly RequirementBlock[]): number | undefined => {
+    for (const b of bs) {
+      for (const l of b.rawLines) {
+        const m = l.startsWith(code + ' |') ? /\|\s*(\d+)\s*CREDITS/i.exec(l) : null
+        if (m) return Number(m[1])
+      }
+      const deeper = listed(b.children)
+      if (deeper !== undefined) return deeper
+    }
+    return undefined
+  }
+  return profile.attempts.find((a) => a.code === code && a.credits > 0)?.credits ?? walk(profile.requirements) ?? listed(profile.requirements) ?? DEFAULT_CREDITS
+}
+
+const bracket = (a: string): string => /\[([A-Z0-9]+)\]\s*$/.exec(a)?.[1] ?? a
+
+/**
+ * Mason Core attributes of courses the student registered for or is taking, so a registered ENGH 201 fills
+ * Literature. From the audit itself ("CDS 302 | with attribute | Writing Intensive in Major [UWIM]") and the
+ * catalog table in knowledge/attributes.
+ */
+export function courseAttributes(profile: AcademicProfile): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  const add = (code: string, attr: string) => {
+    if (!out.has(code)) out.set(code, new Set())
+    out.get(code)!.add(attr)
+  }
+  for (const [code, attrs] of Object.entries(KNOWN_ATTRIBUTES)) for (const a of attrs) add(code, a)
+  const walk = (bs: readonly RequirementBlock[]) => {
+    for (const b of bs) {
+      for (const o of b.rules.length ? b.rules : b.stillNeeded.options)
+        if (o.codes.length > 0 && o.attributes.length > 0) for (const c of o.codes) for (const a of o.attributes) add(c, bracket(a))
+      walk(b.children)
+    }
+  }
+  walk(profile.requirements)
+  return out
+}
+
+const fits = (code: string, o: StillNeededOption, attrs: Map<string, Set<string>>): boolean =>
+  matchesOption(code, o) === true || o.attributes.some((a) => attrs.get(code)?.has(bracket(a)) ?? false)
+
+export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' | 'programCodes' | 'lang'> & { constraints?: GoalConstraints }): Slot[] {
   const { profile, prereqs } = inp
+  const registered = inp.constraints?.registered ?? []
+  const skip = skippedAlternatives(profile.requirements)
+  const attrs = courseAttributes(profile)
   const ko = inp.lang === 'ko'
   const have = passedOrTaking(profile)
   const inProgress = profile.attempts.filter((a) => a.status === 'in_progress')
   const slots: Slot[] = []
-  const planned = new Set<string>()
+  const planned = new Set<string>(registered)
   let free = { low: 100, up: 300 }
   const freeCode = (upper: boolean) => (upper ? `FREE ${free.up++}` : `FREE ${free.low++}`)
 
   for (const { b, major } of openBlocksWithMajor(profile.requirements)) {
+    // Stellic marks a block "in progress" when this term's courses complete it
+    if (skip.has(b) || b.status === 'in_progress') continue
+    const single = b.stillNeeded.options.length === 1
     for (const o of b.stillNeeded.options) {
       if (o.mode !== 'atLeast' || isGenericLevelRule(o)) continue
       const listed = new Set(b.courses.map((c) => c.code))
-      // in-progress courses the audit has not applied yet, and courses already chosen for another rule
       let got = 0
-      for (const a of inProgress) if (!listed.has(a.code) && matchesOption(a.code, o) === true) got += o.unit === 'courses' ? 1 : a.credits
+      // rules print the full amount ("at least 24 credits"): courses the audit already applied here count toward it
+      // (with one rule in the block, what the audit applied here counts even when only an attribute ties it to the rule)
+      for (const c of b.courses) if (['taken', 'in_progress', 'registered', 'transfer'].includes(c.state) && (fits(c.code, o, attrs) || (single && matchesOption(c.code, o) !== false))) got += o.unit === 'courses' ? 1 : c.credits
+      // courses already registered for the next term
+      for (const r of registered) if (!listed.has(r) && fits(r, o, attrs)) got += o.unit === 'courses' ? 1 : auditCredits(profile, r)
+      // in-progress courses the audit has not applied yet, and courses already chosen for another rule
+      for (const a of inProgress) if (!listed.has(a.code) && fits(a.code, o, attrs)) got += o.unit === 'courses' ? 1 : a.credits
       // a course planned for another requirement block does not count here too (no double counting across blocks)
       for (const s of slots) if (s.satisfies.includes(b.title) && matchesOption(s.code, o) === true) got += o.unit === 'courses' ? 1 : s.credits
       let need = o.quantity - got
@@ -172,8 +275,10 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
 
   // credit totals: upper-level first, then free electives up to 120
   const base = validatePlan(profile, [], { prereqs })
-  let total = base.projectedTotalCredits + slots.reduce((n, s) => n + s.credits, 0)
-  let upper = base.projectedUpperCredits + slots.filter((s) => isUpperLevel(s.code) || /^FREE 3/.test(s.code)).reduce((n, s) => n + s.credits, 0)
+  const regCredits = registered.reduce((n, r) => n + auditCredits(profile, r), 0)
+  const regUpper = registered.filter(isUpperLevel).reduce((n, r) => n + auditCredits(profile, r), 0)
+  let total = base.projectedTotalCredits + regCredits + slots.reduce((n, s) => n + s.credits, 0)
+  let upper = base.projectedUpperCredits + regUpper + slots.filter((s) => isUpperLevel(s.code) || /^FREE 3/.test(s.code)).reduce((n, s) => n + s.credits, 0)
   while (upper < 45) {
     slots.push({ code: freeCode(true), credits: DEFAULT_CREDITS, satisfies: [], kind: 'upper', major: false, note: ko ? '300·400 단위 선택 과목' : 'upper-level elective' })
     upper += DEFAULT_CREDITS
@@ -236,13 +341,14 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
   )
   const have = passedOrTaking(inp.profile)
   const left = [...order]
+  const pinned = [...(c.registered ?? [])]
   const semesters: StrategySemester[] = []
   // asking to go to Fairfax for some terms only makes sense for a Mason Korea student: the other terms are Songdo,
   // even when the record's campus field says Fairfax (transcripts often show the main campus)
   const wantsFairfaxLater = c.lastN?.campus === 'Fairfax' || c.fairfaxTerms.length > 0
   const home: RuleCampus = wantsFairfaxLater ? 'Songdo' : inp.studentCampus ?? 'Fairfax'
   let t = parseTerm(inp.startTerm)
-  for (let i = 0; t && left.length > 0 && i < MAX_TERMS; i++, t = nextTerm(t, { includeSummer: true })) {
+  for (let i = 0; t && (left.length > 0 || pinned.length > 0) && i < MAX_TERMS; i++, t = nextTerm(t, { includeSummer: true })) {
     const term = formatTerm(t)
     const summer = t.season === 'Summer'
     if (c.leaveTerms.includes(term)) {
@@ -260,6 +366,14 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
     const taken: StrategyCourse[] = []
     const sameTerm = new Set<string>()
     let credits = 0
+    if (pinned.length > 0 && !summer) {
+      for (const code of pinned.splice(0)) {
+        const cr = auditCredits(inp.profile, code)
+        taken.push({ code, credits: cr, why: inp.lang === 'ko' ? '이미 등록한 과목' : 'already registered', satisfies: [] })
+        sameTerm.add(code)
+        credits += cr
+      }
+    }
     for (const s of [...left]) {
       if (credits + s.credits > cap) continue
       const e = inp.prereqs[s.code]
@@ -310,16 +424,21 @@ function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: Prere
   return out
 }
 
-/** "Last N regular study terms on campus X": set them after the graduation term is known. */
+/**
+ * "Last N regular study terms on campus X": set them after the graduation term is known. Terms the student named
+ * for that campus win when the plan reaches them; a summer after those last terms is on the same campus.
+ */
 function applyLastN(rows: StrategySemester[], c: GoalConstraints): StrategySemester[] {
-  if (!c.lastN) return rows
-  let n = c.lastN.n
+  const rule = c.lastN
+  if (!rule) return rows
+  if (rows.filter((m) => m.kind === 'study' && m.campus === rule.campus).length >= rule.n) return rows
+  let n = rule.n
   const out = [...rows]
   for (let i = out.length - 1; i >= 0 && n > 0; i--) {
     const m = out[i] as StrategySemester
-    if (m.kind !== 'study') continue
-    out[i] = { ...m, campus: c.lastN.campus }
-    n--
+    if (m.kind === 'leave' || m.courses.length === 0) continue
+    out[i] = { ...m, campus: rule.campus }
+    if (m.kind === 'study') n--
   }
   return out
 }

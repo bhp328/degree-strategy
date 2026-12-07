@@ -22,6 +22,8 @@ export interface GoalConstraints {
    * `start` = the first leave term when the goal states it.
    */
   military?: MilitaryLeave
+  /** Courses the student already registered for the next term ("SUBJ 123"): code pins them into that term. */
+  registered?: string[]
 }
 
 export interface MilitaryLeave {
@@ -212,6 +214,15 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
     const per = /(?:학기당|한 학기에|per (?:term|semester)|a (?:term|semester)|each (?:term|semester)|per regular term)\D{0,12}?(\d{1,2})\s*(?:학점|credits?|cr)/i.exec(sent) ?? /(\d{1,2})\s*(?:학점|credits?)\s*(?:씩|per|a|each|\/)/i.exec(sent)
     const perN = per ? Number(per[1]) : 0
     if (perN >= 6 && perN <= 18) c.perTermCredits = perN
+    // "Spring 2027 등록: MATH 203, STAT 250 ... COS 301은 대기" -> registered codes (waitlisted ones are left out)
+    if (/등록|신청\s*(?:했|완료|함)|registered|enrolled in/i.test(sent)) {
+      for (const m of sent.matchAll(/\b([A-Z]{2,4})\s?(\d{3})\b/g)) {
+        const code = `${m[1]} ${m[2]}`
+        const after = sent.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 10)
+        if (/대기|wait/i.test(after)) continue
+        c.registered = [...new Set([...(c.registered ?? []), code])]
+      }
+    }
   }
   c.leaveTerms.sort(compareTerms)
   return c
@@ -255,6 +266,7 @@ export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<
     ...(lastN ? { lastN } : {}),
     ...(perTermCredits ? { perTermCredits } : {}),
     ...(military ? { military } : {}),
+    ...(fromGoal.registered?.length ? { registered: fromGoal.registered } : {}),
   }
 }
 

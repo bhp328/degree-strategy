@@ -151,3 +151,10 @@ test('the service length entered in the form is used when the goal states none, 
   expect(parseGoalConstraints(goal, { asOf: '2026-12-06' }).military).toMatchObject({ terms: 3, assumed: true })
   expect(parseGoalConstraints('2027년 가을에 입대해서 두 학기 동안 휴학', { asOf: '2026-12-06', militaryTerms: 4 }).military).toMatchObject({ terms: 2, assumed: false })
 })
+
+test('registered next-term courses are read from the note; waitlisted ones are not', () => {
+  const c = parseGoalConstraints('Spring 2027 등록: MATH 203, ENGH 201, CDS 302 (9학점), COS 301은 대기 중.', { asOf: '2026-12-07' })
+  expect(c.registered).toEqual(['MATH 203', 'ENGH 201', 'CDS 302'])
+  expect(parseGoalConstraints('I enrolled in STAT 250 and CS 110', { asOf: '2026-12-07' }).registered).toEqual(['STAT 250', 'CS 110'])
+  expect(parseGoalConstraints('CDS 302 듣고 싶어요', { asOf: '2026-12-07' }).registered ?? []).toEqual([])
+})

@@ -3,7 +3,9 @@ import { emptyConstraints, type GoalConstraints } from '../ai/constraints.ts'
 import { knownProgramCodes, prereqMapFor, resolveProgram } from '../ai/knowledge.ts'
 import { syntheticProfile } from '../ai/testkit.ts'
 import { validateStrategies } from '../ai/validate.ts'
-import { candidates, metricsOf, requirementSlots, schedule, POLICIES, type ScheduleInput } from './scheduler.ts'
+import { mergeConstraints } from '../ai/constraints.ts'
+import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
+import { auditCredits, candidates, metricsOf, requirementSlots, schedule, skippedAlternatives, POLICIES, type ScheduleInput } from './scheduler.ts'
 
 const profile = syntheticProfile()
 const programId = resolveProgram(profile.student)?.id
@@ -30,6 +32,67 @@ describe('requirementSlots', () => {
     const taken = new Set(profile.attempts.map((a) => a.code))
     for (const s of slots) if (!s.code.startsWith('FREE')) expect(taken.has(s.code)).toBe(false)
     expect(new Set(codes).size).toBe(codes.length)
+  })
+})
+
+const opt = (o: Partial<StillNeededOption>): StillNeededOption => ({ mode: 'atLeast', quantity: 3, unit: 'credits', codes: [], patterns: [], attributes: [], text: '', ...o }) as StillNeededOption
+const blk = (title: string, o: Partial<RequirementBlock> = {}): RequirementBlock => {
+  const b = { id: title, title, kind: 'section', status: 'incomplete', courses: [], rules: [], stillNeeded: { options: [] }, notCounted: [], rawLines: [], children: [], ...o } as RequirementBlock
+  if (!o.rules) b.rules = b.stillNeeded.options
+  return b
+}
+const withBlocks = (requirements: RequirementBlock[]): AcademicProfile => ({ ...profile, requirements })
+
+describe('real-audit shapes (a CDS student with a registered next term)', () => {
+  const lit = blk('Literature', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Literature [ULIT]'] })] } as RequirementBlock['stillNeeded'] })
+  const wi = blk('Writing Intensive', { remaining: 1, stillNeeded: { options: [opt({ quantity: 1, unit: 'courses', codes: ['CDS 302'], attributes: ['Writing Intensive in Major [UWIM]'] })] } as RequirementBlock['stillNeeded'] })
+  const wiMajor = blk('Writing Intensive in major', { remaining: 1, stillNeeded: { options: [opt({ quantity: 1, unit: 'courses', attributes: ['Writing Intensive in Major [UWIM]'] })] } as RequirementBlock['stillNeeded'] })
+  const sci = blk('Science or Engineering', { remaining: 1, creditsApplied: 3, courses: [{ code: 'EVPP 108', term: "Spring '26", grade: 'A', credits: 3, state: 'taken' }], stillNeeded: { options: [opt({ quantity: 6, attributes: ['Natural Science Overview [UNSO]'] })] } as RequirementBlock['stillNeeded'] })
+  const it = blk('Information Technology and Computing Course', { status: 'in_progress', stillNeeded: { options: [opt({ quantity: 1, unit: 'courses', attributes: ['Info Tech (complete) [UITC]'] })] } as RequirementBlock['stillNeeded'] })
+  const core = blk('Core Required Courses', { remaining: 2, rawLines: ['CDS 151 | Data Ethics in an Information Society | 1 CREDITS'], stillNeeded: { options: [opt({ quantity: 1, unit: 'courses', codes: ['CDS 151'] }), opt({ quantity: 1, unit: 'courses', codes: ['CDS 302'] })] } as RequirementBlock['stillNeeded'] })
+  const p = withBlocks([blk('Mason Core', { children: [lit, wi, wiMajor, sci, it] }), core])
+  const slots = (registered: string[]) => requirementSlots({ profile: p, prereqs: {}, lang: 'ko', constraints: { ...emptyConstraints(), registered } }).filter((s) => s.kind !== 'upper' && s.kind !== 'free')
+
+  test('a registered course fills its requirement: by code, by audit-stated attribute, by catalog attribute', () => {
+    const none = slots([]).map((s) => s.satisfies[0])
+    expect(none).toEqual(expect.arrayContaining(['Literature', 'Writing Intensive', 'Core Required Courses']))
+    const got = slots(['ENGH 201', 'CDS 302', 'CDS 151']).map((s) => s.satisfies[0])
+    expect(got).not.toContain('Literature')
+    expect(got).not.toContain('Writing Intensive')
+    expect(got).not.toContain('Writing Intensive in major')
+    expect(got).not.toContain('Core Required Courses')
+  })
+  test('credits the audit applied count even when only an attribute ties them; in-progress blocks need nothing', () => {
+    const s = slots([])
+    expect(s.filter((x) => x.satisfies[0] === 'Science or Engineering')).toHaveLength(1)
+    expect(s.some((x) => x.satisfies[0] === 'Information Technology and Computing Course')).toBe(false)
+  })
+  test('a course the audit lists with its credits keeps them (CDS 151 is 1 credit)', () => {
+    expect(auditCredits(p, 'CDS 151')).toBe(1)
+    expect(auditCredits(p, 'XYZ 999')).toBe(3)
+  })
+  test('choose-one branches: only the cheaper branch named after the parent; unrelated nested sections stay', () => {
+    const withC = blk('Extended Core Courses with CDS 101 & 102', { remaining: 7 })
+    const without = blk('Extended Core Courses without CDS 101 & 102', { remaining: 8 })
+    const multi = blk('Extended Multidisciplinary Core Courses', { remaining: 4 })
+    const gc = blk('Global Context Course', { remaining: 1 })
+    const gateway = blk('Global Gateway Global Contexts', { remaining: 2 })
+    const transfer = blk('Global Understanding Course - Transfer Only', { remaining: 1 })
+    const litNested = blk('Literature', { remaining: 1 })
+    const skip = skippedAlternatives([blk('Extended Core Courses', { remaining: 7, children: [withC, without, multi] }), blk('Global Contexts', { remaining: 1, children: [gc, gateway, transfer, litNested] })])
+    expect(skip.has(without)).toBe(true)
+    expect(skip.has(withC)).toBe(false)
+    expect(skip.has(multi)).toBe(false)
+    expect(skip.has(gateway)).toBe(true)
+    expect(skip.has(transfer)).toBe(true)
+    expect(skip.has(gc)).toBe(false)
+    expect(skip.has(litNested)).toBe(false)
+  })
+  test('registered courses are the first study term and survive the merge with the model constraints', () => {
+    const merged = mergeConstraints({ ...emptyConstraints(), registered: ['CDS 302', 'ENGH 201'] }, emptyConstraints())
+    expect(merged.registered).toEqual(['CDS 302', 'ENGH 201'])
+    const rows = schedule({ ...input(merged), startTerm: 'Spring 2027' }, POLICIES.standard)
+    expect(rows[0]?.courses.slice(0, 2).map((c) => c.code)).toEqual(['CDS 302', 'ENGH 201'])
   })
 })
 
@@ -60,6 +123,15 @@ describe('schedule', () => {
   test('last two terms on Fairfax', () => {
     const rows = schedule(input({ lastN: { n: 2, campus: 'Fairfax' } }), POLICIES.standard).filter((m) => m.kind === 'study')
     expect(rows.slice(-2).map((m) => m.campus)).toEqual(['Fairfax', 'Fairfax'])
+  })
+
+  test('named Fairfax terms win over "last two" when the plan reaches them; otherwise the last two go', () => {
+    const plain = schedule(input(), POLICIES.light).filter((m) => m.kind === 'study')
+    const named = [plain[1]?.term, plain[2]?.term] as string[]
+    const rows = schedule(input({ lastN: { n: 2, campus: 'Fairfax' }, fairfaxTerms: named }), POLICIES.light)
+    expect(rows.filter((m) => m.campus === 'Fairfax').map((m) => m.term)).toEqual(named)
+    const beyond = schedule(input({ lastN: { n: 2, campus: 'Fairfax' }, fairfaxTerms: ['Fall 2040'] }), POLICIES.standard).filter((m) => m.kind === 'study')
+    expect(beyond.slice(-2).map((m) => m.campus)).toEqual(['Fairfax', 'Fairfax'])
   })
 })
 
