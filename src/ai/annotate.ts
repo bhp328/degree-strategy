@@ -124,7 +124,12 @@ export function addFairfaxRules(c: GoalConstraints, lang: Lang, parts: Parts): R
     severity: 'medium',
     ruleId: 'fairfax-two-semester-rule',
   }
-  const q = ko ? '저는 6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition Application 마감은 언제인가요?' : 'Am I on the 6-7 or 7-8 plan, and when is the Fairfax Transition Application due?'
+  const hasFairfaxLayoutQ = parts.advisorQuestions.some((x) => /6-7/.test(x) && /7-8/.test(x))
+  const q = hasFairfaxLayoutQ
+    ? null
+    : ko
+      ? '저는 6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition Application 마감은 언제인가요?'
+      : 'Am I on the 6-7 or 7-8 plan, and when is the Fairfax Transition Application due?'
   return addOnce(parts, f, q)
 }
 

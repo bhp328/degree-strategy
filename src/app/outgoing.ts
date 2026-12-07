@@ -81,6 +81,6 @@ export function describeOutgoing(req: AnalyzeRequest, lang: Lang): OutgoingItem[
 }
 
 export const NOT_SENT: Record<Lang, string> = {
-  ko: '보내지 않는 것: PDF 속 이름·학번(G번호)·이메일·지도교수 이름, PDF 원본, 과목명. 직접 적은 글의 학번·이메일·전화번호 형식은 지워서 보내지만, 다른 사람 이름 같은 내용은 걸러지지 않으니 적지 마세요.',
+  ko: '보내지 않는 것: PDF 속 이름·학번(G번호)·이메일·어드바이저 이름, PDF 원본, 과목명. 직접 적은 글의 학번·이메일·전화번호 형식은 지워서 보내지만, 다른 사람 이름 같은 내용은 걸러지지 않으니 적지 마세요.',
   en: 'Never sent: the name, student (G) number, email and advisor name in your PDFs, the PDF files, and course titles. In text you type, ID, email and phone formats are removed; other personal details are not, so leave them out.',
 }

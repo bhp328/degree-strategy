@@ -63,7 +63,7 @@ export function Workspace() {
       {s.error ? <ErrorBanner text={t(s.error.scope === 'revise' && s.error.kind !== 'quota' ? 'err.revise' : `err.${s.error.kind === 'aborted' ? 'unavailable' : s.error.kind}`)}
         onRetry={s.error.scope === 'analyze' && s.goal && !s.busy ? () => void s.runAdvise(s.goalExtra) : undefined}
         retryLabel={t('err.retry')} onClose={s.dismissError} closeLabel={t('err.dismiss')} /> : null}
-      {s.error ? <ConsentPrompt lang={s.lang} disabled={!!s.busy} onContinue={() => { const last = [...s.history].reverse().find((m) => m.role === 'user'); s.dismissError(); if (s.error?.scope === 'revise' && last) void s.sendRevise(last.text); else void s.runAnalyze(s.goal) }} /> : null}
+      {s.error ? <ConsentPrompt lang={s.lang} disabled={!!s.busy} onContinue={() => { const last = [...s.history].reverse().find((m) => m.role === 'user'); s.dismissError(); if (s.error?.scope === 'revise' && last) void s.sendRevise(last.text); else void s.runAdvise(s.goalExtra) }} /> : null}
       <header className="top">
         <StepBar at={3} />
         <h1 className="h1" aria-live="polite">{headline}</h1>

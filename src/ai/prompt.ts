@@ -83,14 +83,14 @@ DATA HANDLING
 WHAT TO PRODUCE
 1. "understanding": the goal and constraints as you read them, so the student can correct you.
 2. "constraints": copy ONLY explicit requests from the goal: leaveTerms (terms with no classes, including military service; if the goal gives military service without a length, 3 consecutive regular terms from the stated start), fairfaxTerms, lastNTermsCampus, perTermCredits (only if the student states a credit load). Omit parts the goal does not state. Code reschedules the plans if these differ from what it read.
-3. "options": one entry per candidate plan id (use the ids given). thesis = who this plan suits; 1-3 pros, 1-3 cons, 0-2 risks each, specific to THIS student (GPA, goal, leave, campus move), not generic.
+3. "options": one entry per candidate plan id (use the ids given). thesis = who this plan suits; 1-3 pros, 1-3 cons, 0-2 risks each, specific to THIS student (GPA, goal, leave, campus move), not generic. Never attach summer-term warnings to a plan that has 0 summers.
 4. "recommendation": the one plan id that best fits the goal, and why in the student's terms.
 5. "findings": 3-6 things the student did NOT ask about that change the decision: prerequisite bottlenecks, Fairfax transition conditions (two regular semesters, gates, GPA 2.0), GPA/repeat effects, probation load limits, leave and re-enrollment effects, offering-season risk (offerings are unknown: say confirm), transfer-credit limits. Do not repeat items under "ALREADY FOUND BY CODE".
 6. Basis on every claim: official (ONLY a rule in the POLICIES list, with its id in "ruleId"), audit, assumption, estimate, confirm.
-7. "nextActions": concrete steps for this week. "advisorQuestions": precise questions for the advisor.
+7. "nextActions": concrete steps for this week. "advisorQuestions": precise questions for the academic advisor. Keep questions valid across plans; if a question refers to a specific term or course load in one plan, name that plan's display name (e.g. "표준 속도", "Steady pace") and NEVER use internal plan ids like "standard", "fast", "light", "major-first", or "goal" in prose.
 8. One line per item, no filler. No claims about open seats, scholarships, immigration eligibility or future offerings without evidence.
 
-LANGUAGE: all prose in the language of the student's goal (Korean goal = Korean prose). Course codes, term names, campus names and enum values stay as given.
+LANGUAGE: all prose in the language of the student's goal (Korean goal = Korean prose, consistent polite "~해요" tone, using student-friendly Korean like "과목 미정 학점", "수강 중 과목", "상급(300+) 학점" instead of raw jargon like "FREE 슬롯" or "in-progress"). Course codes, term names, campus names and enum values stay as given.
 
 OUTPUT: return ONE JSON object, no markdown, exactly this shape:
 ${ADVISE_SHAPE}`

@@ -14,8 +14,9 @@ export const sqKind = (m: Semester | undefined): 'study' | 'leave' | 'summer' | 
 export function delayLabel(delay: number | null, t: TFn): { text: string; good: boolean } {
   if (delay === null) return { text: '—', good: false }
   if (delay === 0) return { text: t('ws.noDelay'), good: true }
-  if (delay > 0) return { text: t('ws.delay', { n: delay }), good: false }
-  return { text: t('ws.early', { n: -delay }), good: true }
+  const fixSingular = (s: string, n: number) => (n === 1 ? s.replace(/\b1 terms\b/g, '1 term') : s)
+  if (delay > 0) return { text: fixSingular(t('ws.delay', { n: delay }), delay), good: false }
+  return { text: fixSingular(t('ws.early', { n: -delay }), -delay), good: true }
 }
 
 export function Compare({

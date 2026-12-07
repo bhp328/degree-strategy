@@ -507,6 +507,13 @@ export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
   const seen = new Set<string>()
   const lang = inp.lang
   const assumption: Claim = { text: lang === 'ko' ? '모든 과목이 매 학기 열린다고 가정했어요. 개설 여부는 확인이 필요해요.' : 'Assumes every course is offered every term. Check the schedule.', basis: 'assumption' }
+  const heavySummerNote: Claim = {
+    text:
+      lang === 'ko'
+        ? '여름학기 9~12학점은 5주 단기 세션 기준 부담이 크고 개설 과목이 제한적이에요. (GMU 공식 여름 상한 14학점, 12학점 초과는 Academic Advisor 확인 필요)'
+        : 'Taking 9-12 credits in a 5-week summer session is intensive and offerings are limited (GMU official summer max is 14 credits; confirm above 12 with your academic advisor).',
+    basis: 'confirm',
+  }
   for (const id of ids) {
     const rows = schedule(inp, POLICIES[id], slots)
     const key = `${signature(rows)}#${majorSignature(rows)}`
@@ -514,10 +521,12 @@ export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
     seen.add(key)
     const metrics = metricsOf(rows)
     const [name, thesis] = NAMES[id][lang]
+    const heavySummer = rows.some((m) => m.kind === 'summer' && m.courses.reduce((n, x) => n + x.credits, 0) > 6)
+    const risks: Claim[] = heavySummer ? [heavySummerNote, assumption] : [assumption]
     out.push({
       policy: id,
       metrics,
-      strategy: { id: `s${out.length + 1}`, name, thesis, semesters: rows, pros: [], cons: [], risks: [assumption], graduationTermClaim: metrics.graduationTerm },
+      strategy: { id: `s${out.length + 1}`, name, thesis, semesters: rows, pros: [], cons: [], risks, graduationTermClaim: metrics.graduationTerm },
     })
     if (out.length >= max) break
   }
