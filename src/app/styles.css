@@ -3323,3 +3323,33 @@ dialog.policy::backdrop {
   color: var(--text-2);
   vertical-align: middle;
 }
+.cmp-more {
+  display: block;
+  margin: var(--sp-2) auto 0;
+  min-height: 44px;
+  font-size: var(--t-sm);
+}
+.lower-fold {
+  margin-top: var(--sp-5);
+}
+.lower-fold > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font-size: var(--t-base);
+  font-weight: 650;
+}
+.lower-fold[open] > summary {
+  margin-bottom: var(--sp-4);
+}
+/* info notes (e.g. "pass X first") are not errors: keep red for real blockers only */
+.sem-issues .term-issue.info {
+  background: var(--bg-sub);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}

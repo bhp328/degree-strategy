@@ -259,6 +259,8 @@ export function Workspace() {
               </div>
             </section>
 
+            <details className="lower-fold" open={!!s.provider}>
+              <summary>{ko ? '자세히: 장단점 · 확인할 것 · 수강신청 대비' : 'Details: pros & cons · checks · registration backup'}</summary>
             <section className="lower" aria-label={ko ? '계획 분석과 실행 계획' : 'Insights and next steps'}>
               <article className="panel">
                 <h3>
@@ -364,6 +366,7 @@ export function Workspace() {
                 </div>
               </article>
             </section>
+            </details>
 
             <div className="ws-end">
               <details className="ws-fb-fold">

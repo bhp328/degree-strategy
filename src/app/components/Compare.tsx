@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { parseTerm } from '../../lib/terms'
 import type { TFn } from '../i18n'
@@ -49,26 +50,33 @@ export function Compare({
     return g ? [{ s, i, graduationTerm: g }] : []
   })
   const ref = fastest(graded)
+  // show at most 3 cards (fastest, recommended, the one on screen, then plan order); the rest fold away
+  const [showAll, setShowAll] = useState(false)
+  const keep = new Set([ref?.s.id, recommendedId, selectedId].filter((x): x is string => !!x))
+  for (const x of strategies) if (keep.size < 3) keep.add(x.id)
+  const visible = showAll ? strategies : strategies.filter((x) => keep.has(x.id))
+  const hidden = strategies.length - visible.length
 
   const moveSelection = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
     if (!step) return
     event.preventDefault()
-    const next = (index + step + strategies.length) % strategies.length
-    const option = strategies[next]
+    const next = (index + step + visible.length) % visible.length
+    const option = visible[next]
     if (!option) return
     onSelect(option.id)
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
 
-  const colMod = strategies.length === 1 ? ' one' : strategies.length === 2 ? ' two' : strategies.length >= 4 ? ' four' : ''
+  const colMod = visible.length === 1 ? ' one' : visible.length === 2 ? ' two' : visible.length >= 4 ? ' four' : ''
 
   return (
     <>
       {trade ? <p className="tradeoff">{trade}</p> : null}
       {ref && graded.length > 1 ? <p className="delay-base muted">{t('ws.delayBase', { name: `${String.fromCharCode(65 + ref.i)} ${nameOf(ref.s)}`, term: ref.graduationTerm })}</p> : null}
-      <div className={`cmp${colMod}`} role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: strategies.length }}>
-        {strategies.map((s, idx) => {
+      <div className={`cmp${colMod}`} role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: visible.length }}>
+        {visible.map((s, vi) => {
+          const idx = strategies.indexOf(s)
           const ev = evals.get(s.id)
           const letter = String.fromCharCode(65 + idx)
           const sel = s.id === selectedId
@@ -107,7 +115,7 @@ export function Compare({
               aria-checked={sel}
               aria-label={label}
               tabIndex={sel ? 0 : -1}
-              onKeyDown={(event) => moveSelection(event, idx)}
+              onKeyDown={(event) => moveSelection(event, vi)}
               onClick={() => onSelect(s.id)}
             >
               {/* Chunk 1: Title & Recommendation */}
@@ -155,6 +163,11 @@ export function Compare({
           )
         })}
       </div>
+      {strategies.length > 3 ? (
+        <button type="button" className="link cmp-more" onClick={() => setShowAll(!showAll)}>
+          {showAll ? (ko ? '계획 3개만 보기' : 'Show 3 plans') : ko ? `다른 계획 ${hidden}개 더 보기` : `Show ${hidden} more plan${hidden > 1 ? 's' : ''}`}
+        </button>
+      ) : null}
     </>
   )
 }
