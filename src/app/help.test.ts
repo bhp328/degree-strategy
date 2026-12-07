@@ -1,6 +1,18 @@
 import { expect, test } from 'vitest'
 import { syntheticProfile } from '../ai/testkit'
-import { helpSignals } from './help'
+import { helpSignals, LINKS } from './help'
+
+test('LINKS has no dead pathways-registration URL and only valid https://*.gmu.edu/ URLs', () => {
+  const urls = Object.values(LINKS)
+  expect(urls.length).toBeGreaterThanOrEqual(6)
+  for (const url of urls) {
+    expect(url).not.toContain('pathways-registration')
+    expect(url).toMatch(/^https:\/\/([a-z0-9-]+\.)*gmu\.edu\//)
+  }
+  expect(LINKS.stellic).toBe('https://stellic.gmu.edu/')
+  expect(LINKS.patriotWeb).toBe('https://patriotweb.gmu.edu/')
+  expect(LINKS.waitlists).toBe('https://registrar.gmu.edu/topics/waitlists/')
+})
 
 test('no signal for the synthetic student studying as usual', () => {
   expect(helpSignals(syntheticProfile(), { next: 'study' })).toEqual([])

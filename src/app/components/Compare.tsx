@@ -52,7 +52,8 @@ export function Compare({
   const n = Math.max(1, slots.length)
   const cards = buildCards(strategies, evals, t)
   const trade = tradeoffLine(strategies, evals, t)
-  const costLang = t('nav.lang') === 'EN' ? 'ko' : 'en'
+  const ko = t('nav.lang') === 'EN'
+  const costLang = ko ? 'ko' : 'en'
 
   const moveSelection = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -64,117 +65,128 @@ export function Compare({
     onSelect(option.id)
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
+
+  const colMod = strategies.length === 1 ? ' one' : strategies.length === 2 ? ' two' : strategies.length >= 4 ? ' four' : ''
+
   return (
     <>
-    {trade ? <p className="tradeoff">{trade}</p> : null}
-    <div className="cmp" role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: strategies.length }}>
-      {strategies.map((s, idx) => {
-        const ev = evals.get(s.id)
-        const letter = String.fromCharCode(65 + idx)
-        const sel = s.id === selectedId
-        const rec = s.id === recommendedId
-        const grad = ev?.gradTerm ?? null
-        const delay = grad && baselineGrad ? semestersBetween(baselineGrad, grad) : null
-        const dl = delayLabel(delay, t)
-        const [season, year] = (grad ?? '').split(' ')
-        const card = cards[idx]
-        const risk = card?.ownRisk
-        const twin = card?.twinOf !== undefined ? strategies[card.twinOf] : undefined
-        const issueCount = (ev?.errors ?? 0) + (ev?.warnings ?? 0)
-        const claimDiffers = !!(s.graduationTermClaim && grad && s.origin === 'ai' && parseTerm(s.graduationTermClaim) && s.graduationTermClaim !== grad)
-        const label = `${letter} ${nameOf(s)}, ${grad ? `${t('ws.creditTarget')} ${grad}` : t('ws.noGrad')}, ${dl.text}`
-        return (
-          <button key={s.id} type="button" className="col" role="radio" aria-checked={sel} aria-label={label} tabIndex={sel ? 0 : -1} onKeyDown={(event) => moveSelection(event, idx)} onClick={() => onSelect(s.id)}>
-            <span className="c-head">
-              <i>{letter}</i>
-              <span className="c-name">{nameOf(s)}</span>
-              {rec ? <span className="rec">{t('ws.recommended')}</span> : null}
-            </span>
-            <span className="choose-hint">{sel ? t('ws.selected') : t('ws.pick')}</span>
-            <span className="c-grad">
-              <b className="num">
-                {grad ? (
-                  <>
-                    {season} <span className="yr">{year}</span>
-                  </>
-                ) : (
-                  '—'
-                )}
-              </b>
-              <span className={grad && dl.good ? 'ok' : grad ? 'late' : 'late'} title={grad ? t('ws.delayHint') : undefined}>
-                {grad && dl.good ? <IconCheck size={13} /> : null}
-                {grad ? dl.text : ev ? `${ev.shortfall ? t('ws.short', { n: ev.shortfall }) : ev.validation.upperShortfall ? t('ws.upperShort', { n: ev.validation.upperShortfall }) : t('ws.creditUnknown')}` : ''}
+      {trade ? <p className="tradeoff">{trade}</p> : null}
+      <div className={`cmp${colMod}`} role="radiogroup" aria-label={t('ws.pick')} style={{ ['--cols' as string]: strategies.length }}>
+        {strategies.map((s, idx) => {
+          const ev = evals.get(s.id)
+          const letter = String.fromCharCode(65 + idx)
+          const sel = s.id === selectedId
+          const rec = s.id === recommendedId
+          const grad = ev?.gradTerm ?? null
+          const delay = grad && baselineGrad ? semestersBetween(baselineGrad, grad) : null
+          const dl = delayLabel(delay, t)
+          const [season, year] = (grad ?? '').split(' ')
+          const card = cards[idx]
+          const risk = card?.ownRisk
+          const twin = card?.twinOf !== undefined ? strategies[card.twinOf] : undefined
+          const issueCount = (ev?.errors ?? 0) + (ev?.warnings ?? 0)
+          const claimDiffers = !!(s.graduationTermClaim && grad && s.origin === 'ai' && parseTerm(s.graduationTermClaim) && s.graduationTermClaim !== grad)
+          const activeTerms = s.semesters.filter((m) => m.kind !== 'leave' && m.courses.length > 0).length
+          const cost = costSignalsOf(s.semesters, costLang)
+          const label = `${letter} ${nameOf(s)}, ${grad ? `${t('ws.creditTarget')} ${grad}` : t('ws.noGrad')}, ${dl.text}`
+
+          const compactSummary = card
+            ? ko
+              ? `${activeTerms}학기 · ${card.shape.summers ? `여름 ${card.shape.summers}회` : '여름 없음'} · 최대 ${card.shape.peak}/평균 ${Math.round(card.shape.avg)}학점`
+              : `${activeTerms} terms · ${card.shape.summers ? `${card.shape.summers} summer` : 'no summer'} · max ${card.shape.peak}/avg ${Math.round(card.shape.avg)} cr`
+            : ''
+
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className="col tab"
+              role="radio"
+              aria-checked={sel}
+              aria-label={label}
+              tabIndex={sel ? 0 : -1}
+              onKeyDown={(event) => moveSelection(event, idx)}
+              onClick={() => onSelect(s.id)}
+            >
+              <span className="c-head">
+                <i>{letter}</i>
+                <span className="c-name">{nameOf(s)}</span>
+                {rec ? <span className="rec">{t('ws.recommended')}</span> : null}
+                {sel ? <span className="sel-pill">{t('ws.selected')}</span> : null}
               </span>
-              {claimDiffers ? (
-                <span className="claim" title={t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}>
-                  <IconWarn size={12} />
-                  <span className="sr">{t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}</span>
+
+              <span className="c-grad">
+                <b className="num">
+                  {grad ? (
+                    <>
+                      {season} <span className="yr">{year}</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </b>
+                <span className={grad && dl.good ? 'ok' : 'late'} title={grad ? t('ws.delayHint') : undefined}>
+                  {grad && dl.good ? <IconCheck size={13} /> : null}
+                  {grad ? dl.text : ev ? `${ev.shortfall ? t('ws.short', { n: ev.shortfall }) : ev.validation.upperShortfall ? t('ws.upperShort', { n: ev.validation.upperShortfall }) : t('ws.creditUnknown')}` : ''}
                 </span>
-              ) : null}
-            </span>
-            <span className="strip-wrap">
-              <span className="strip" style={{ ['--n' as string]: n }} aria-hidden="true">
-                {slots.map((term) => {
-                  const m = s.semesters.find((x) => x.term === term)
-                  return <Sq key={term} kind={sqKind(m)} fx={m ? isFairfax(m) : false} grad={term === grad} title={`${term} · ${m ? t(`kind.${m.kind}` as 'kind.study') : t('kind.none')}`} />
-                })}
-              </span>
-              <span className="yrs" style={{ ['--n' as string]: n }} aria-hidden="true">
-                {years.map((y, i) => (
-                  <span key={i} style={{ gridColumn: `span ${y.n}` }}>
-                    {y.label}
+                {claimDiffers ? (
+                  <span className="claim" title={t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}>
+                    <IconWarn size={12} />
+                    <span className="sr">{t('ws.claimDiff', { term: s.graduationTermClaim ?? '' })}</span>
                   </span>
-                ))}
+                ) : null}
               </span>
-            </span>
-            <span className="meter">
-              <span>{t('ws.load')}</span>
-              <span className="dots" role="img" aria-label={`${t('ws.load')} ${ev?.load ?? 0}/5`} title={t('ws.loadHint', { n: ev?.peak ?? 0 })}>
-                {[1, 2, 3, 4, 5].map((k) => (
-                  <i key={k} className={k <= (ev?.load ?? 0) ? 'on' : ''} />
-                ))}
+
+              {compactSummary ? <span className="tab-meta num">{compactSummary}</span> : null}
+
+              <span className="strip-wrap">
+                <span className="strip" style={{ ['--n' as string]: n }} aria-hidden="true">
+                  {slots.map((term) => {
+                    const m = s.semesters.find((x) => x.term === term)
+                    return <Sq key={term} kind={sqKind(m)} fx={m ? isFairfax(m) : false} grad={term === grad} title={`${term} · ${m ? t(`kind.${m.kind}` as 'kind.study') : t('kind.none')}`} />
+                  })}
+                </span>
+                <span className="yrs" style={{ ['--n' as string]: n }} aria-hidden="true">
+                  {years.map((y, i) => (
+                    <span key={i} style={{ gridColumn: `span ${y.n}` }}>
+                      {y.label}
+                    </span>
+                  ))}
+                </span>
               </span>
-            </span>
-            {card ? (
-              <span className="facts">
-                {card.facts.map((f) => (
-                  <span key={f.key} className={f.differs ? 'd' : ''}>{f.text}</span>
-                ))}
-              </span>
-            ) : null}
-            {(() => {
-              const cost = costSignalsOf(s.semesters, costLang)
-              return cost.hasFlags ? (
+
+              {cost.hasFlags ? (
                 <span className="cost-tags">
                   {cost.tags.map((tag) => (
                     <span key={tag} className="cost-tag">{tag}</span>
                   ))}
                 </span>
-              ) : null
-            })()}
-            {twin ? <span className="twin">{t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })}</span> : null}
-            <span className="risk">
-              <IconWarn />
-              <span>
-                {issueCount ? <span className="issues">{t('ws.issues', { n: issueCount })}</span> : null}
-                {risk ? (
-                  <span className="own">
-                    {risk.text}
-                    <span className="s">
-                      <Source basis={risk.basis} t={t} />
+              ) : null}
+
+              {twin ? <span className="twin">{t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })}</span> : null}
+
+              <span className="risk">
+                <IconWarn />
+                <span>
+                  {issueCount ? <span className="issues">{t('ws.issues', { n: issueCount })}</span> : null}
+                  {risk ? (
+                    <span className="own">
+                      {risk.text}
+                      <span className="s">
+                        <Source basis={risk.basis} t={t} />
+                      </span>
                     </span>
-                  </span>
-                ) : card?.firstDifference ? (
-                  <span className="own">{t('cmp.diffHere')}: {card.firstDifference}</span>
-                ) : !issueCount ? (
-                  t('ws.noRisk')
-                ) : null}
+                  ) : card?.firstDifference ? (
+                    <span className="own">{t('cmp.diffHere')}: {card.firstDifference}</span>
+                  ) : !issueCount ? (
+                    t('ws.noRisk')
+                  ) : null}
+                </span>
               </span>
-            </span>
-          </button>
-        )
-      })}
-    </div>
+            </button>
+          )
+        })}
+      </div>
     </>
   )
 }

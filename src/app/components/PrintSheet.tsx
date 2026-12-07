@@ -1,6 +1,6 @@
 import { resolveProgram } from '../../ai/knowledge'
-import { computeStanding } from '../../lib/engine'
-import { costSignalsOf } from '../../plan/costAndBackup'
+import { computeStanding, type PrereqMap } from '../../lib/engine'
+import { backupPlanFor, costSignalsOf } from '../../plan/costAndBackup'
 import type { AcademicProfile } from '../../lib/types'
 import type { Lang } from '../apiTypes'
 import type { Evaluated } from '../plan'
@@ -21,6 +21,10 @@ const P = {
     kind: { study: '수강', leave: '휴학', summer: '계절학기', intern: '인턴' },
     undecided: '과목 미정',
     risks: '위험·확인할 점',
+    tuition: '학비·등록금 확인',
+    planB: (term: string) => `수강신청 마감·대기 대응 (${term} Plan B)`,
+    bottlenecks: '먼저 잡을 과목',
+    backups: '대체 후보',
     questions: 'Academic Advisor에게 물어볼 것',
     none: '없음',
     note: '참고용 계획입니다. 개설 여부와 요건 충족은 Academic Advisor·공식 Degree Audit으로 확인하세요. 이름·학번은 넣지 않았어요.',
@@ -39,6 +43,10 @@ const P = {
     kind: { study: 'Study', leave: 'Leave', summer: 'Summer', intern: 'Internship' },
     undecided: 'to choose',
     risks: 'Risks and checks',
+    tuition: 'Tuition & billing flags',
+    planB: (term: string) => `If a class is full (${term} Plan B)`,
+    bottlenecks: 'Lock in first',
+    backups: 'Backup swaps',
     questions: 'Questions for my academic advisor',
     none: 'None',
     note: 'Planning aid only. Confirm offerings and requirements with your academic advisor and the official Degree Audit. No name or ID is included.',
@@ -107,14 +115,15 @@ export function PrintButton({ lang }: { lang: Lang }) {
  * One printable page for an advisor meeting: profile summary, the chosen strategy by term, risks and questions.
  * Hidden on screen; shown alone by `@media print`.
  */
-export function PrintSheet({ profile, strategy, evaluation, analysis, findings, lang }: { profile: AcademicProfile; strategy: Strategy; evaluation?: Evaluated; analysis: Analysis | null; findings: Finding[]; lang: Lang }) {
+export function PrintSheet({ profile, strategy, evaluation, analysis, findings, prereqs = {}, lang }: { profile: AcademicProfile; strategy: Strategy; evaluation?: Evaluated; analysis: Analysis | null; findings: Finding[]; prereqs?: PrereqMap; lang: Lang }) {
   const L = P[lang]
   const st = computeStanding(profile.attempts)
   const program = resolveProgram(profile.student)?.name ?? profile.student.majors[0] ?? profile.student.program[0] ?? ''
   const hasSummer = strategy.semesters.some((m) => m.kind === 'summer' && m.courses.length > 0)
   const cost = costSignalsOf(strategy.semesters, lang)
+  const backup = backupPlanFor(strategy, profile, prereqs, lang)
   const uniqueRisks = filterPrintRisks(
-    [...cost.tags, ...strategy.risks.map((r) => r.text), ...findings.filter((f) => f.kind === 'risk' && f.severity !== 'low').map((f) => f.title)],
+    [...strategy.risks.map((r) => r.text), ...findings.filter((f) => f.kind === 'risk' && f.severity !== 'low').map((f) => f.title)],
     hasSummer,
   )
   const questions = filterPrintQuestions(analysis?.advisorQuestions ?? [])
@@ -129,6 +138,7 @@ export function PrintSheet({ profile, strategy, evaluation, analysis, findings, 
       <p>{L.standing(st.earnedCredits, st.upperLevelCredits, st.inProgressCredits)}</p>
       <h2>{L.plan}: {strategy.name}{isRec ? ` (${L.recBadge})` : ''}</h2>
       <p>{L.grad}: <b>{evaluation?.gradTerm ?? '—'}</b>{evaluation ? ` · ${evaluation.credits}cr` : ''}</p>
+      {cost.hasFlags ? <p className="ps-why"><b>{L.tuition}:</b> {cost.tags.join(' · ')}</p> : null}
       {why ? <p className="ps-why"><b>{isRec && analysis?.recommendWhy ? L.recWhy : L.summary}:</b> {why}</p> : null}
       <table>
         <thead><tr><th>{L.term}</th><th>{L.campus}</th><th>{L.courses}</th></tr></thead>
@@ -144,6 +154,14 @@ export function PrintSheet({ profile, strategy, evaluation, analysis, findings, 
       </table>
       <h2>{L.risks}</h2>
       {uniqueRisks.length ? <ul>{uniqueRisks.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p>{L.none}</p>}
+      {backup && backup.term ? (
+        <>
+          <h2>{L.planB(backup.term)}</h2>
+          {backup.bottlenecks.length ? <p><b>{L.bottlenecks}:</b> {backup.bottlenecks.map((b) => `${b.code} (→ ${b.unlocks.slice(0, 2).join(', ')})`).join(' · ')}</p> : null}
+          {backup.backups.length ? <p><b>{L.backups}:</b> {backup.backups.map((b) => `${b.code} (${b.reason})`).join(' / ')}</p> : null}
+          <ul>{backup.checklist.slice(0, 3).map((item, i) => <li key={i}>{item}</li>)}</ul>
+        </>
+      ) : null}
       <h2>{L.questions}</h2>
       {questions.length ? <ol>{questions.map((q, i) => <li key={i}>{q}</li>)}</ol> : <p>{L.none}</p>}
       <p className="ps-note">{L.note}</p>

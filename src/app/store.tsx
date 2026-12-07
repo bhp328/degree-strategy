@@ -330,16 +330,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const loadSample = useCallback(async () => {
-    const p = await sampleProfile()
+    const [p, fx] = await Promise.all([sampleProfile(), import('../lib/sampleKorea')])
+    const raw = fx as Record<string, unknown>
+    const defaultQuick = raw.SAMPLE_DEFAULT_QUICK as Partial<QuickAnswers> | undefined
+    const rawExtra = raw.SAMPLE_GOAL_EXTRA as string | { ko?: string; en?: string } | undefined
+    const defaultExtra = typeof rawExtra === 'string' ? rawExtra : rawExtra && typeof rawExtra === 'object' ? (rawExtra[lang] ?? rawExtra.ko ?? rawExtra.en ?? '') : ''
     setProfileState(p)
     setIsSample(true)
     setHasSaved(true)
     setDocs([])
     reset()
+    if (defaultQuick && typeof defaultQuick === 'object') {
+      setQuickState({ ...defaultAnswers(), ...defaultQuick, load: defaultQuick.load ?? null })
+    }
+    if (defaultExtra.trim()) setGoalExtra(defaultExtra)
     setGoalState('')
     setStage('goal') // results first: the sample skips the profile check
     window.scrollTo?.(0, 0)
-  }, [reset])
+  }, [lang, reset])
 
   const manualProfile = useCallback(() => {
     setProfileState(emptyProfile())

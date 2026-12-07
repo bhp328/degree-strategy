@@ -52,7 +52,9 @@ function Chips<T extends string | number | null>({ label, hint, value, options, 
 const L = {
   ko: {
     answer: '졸업 예상 · 학점 기준',
-    fastest: '가장 빠른 길',
+    fastest: '가장 빠른 길 (18학점·여름 포함)',
+    standardFastest: '표준 속도 · 가장 빠른 길',
+    standardLabel: '표준 속도 (15학점 · 여름 없음)',
     open: (n: number) => `과목 미정 ${n}학점 포함 · 요건 충족은 확인 필요`,
     plan: '계획',
     grad: '졸업',
@@ -100,7 +102,9 @@ const L = {
   },
   en: {
     answer: 'Projected graduation · by credits',
-    fastest: 'fastest path',
+    fastest: 'fastest path (up to 18 cr + summer)',
+    standardFastest: 'standard pace · fastest path',
+    standardLabel: 'Standard pace (15 cr · no summer)',
     open: (n: number) => `Includes ${n} cr not yet chosen · requirements need checking`,
     plan: 'Plan',
     grad: 'Graduate',
@@ -174,6 +178,7 @@ export function GoalStep() {
   const st = useMemo(() => (profile ? computeStanding(profile.attempts) : null), [profile])
   const cols = useMemo(() => stripColumns(s.preview), [s.preview])
   const best = fastest(s.preview)
+  const standard = s.preview.find((p) => p.id === 'standard')
   const loss = lossLine(s.preview, ko ? 'ko' : 'en')
   const openMax = s.preview.reduce((m, p) => Math.max(m, p.openCredits), 0)
   const kinds = new Set(s.preview.flatMap((p) => p.strip.map(cellKind)))
@@ -183,6 +188,7 @@ export function GoalStep() {
   const shown = s.preview.find((p) => p.id === pick)
   const lastOrd = (p: typeof best): number | null => (p ? (ordinals(p.strip, done).filter((x) => x !== null).at(-1) ?? null) : null)
   const bestOrd = lastOrd(best)
+  const stdOrd = lastOrd(standard)
   // say what the last change did to graduation, right where the answer is
   const grad = best?.graduationTerm ?? ''
   const prevGrad = useRef(grad)
@@ -223,9 +229,16 @@ export function GoalStep() {
               <section className="g2-answer" aria-live="polite">
                 <h1 className="label">{l.answer}</h1>
                 <p className="big num">
-                  {best.graduationTerm} <small>{l.fastest}</small>
+                  {best.graduationTerm}{' '}
+                  <small>{standard && standard.graduationTerm === best.graduationTerm ? l.standardFastest : l.fastest}</small>
                 </p>
                 {bestOrd ? <p className="ord">{l.yourGrad(ordinalLabel(bestOrd, ko ? 'ko' : 'en'), best.strip.filter((m) => (m.credits ?? 0) > 0).at(-1)?.kind === 'summer')}</p> : null}
+                {standard && standard.graduationTerm !== best.graduationTerm ? (
+                  <p className="std-grad num">
+                    <b>{l.standardLabel}:</b> {standard.graduationTerm}
+                    {stdOrd ? ` (${ordinalLabel(stdOrd, ko ? 'ko' : 'en')})` : ''}
+                  </p>
+                ) : null}
                 {change ? (
                   <p className="change" key={change}>
                     <b>{l.changed}</b> {change}

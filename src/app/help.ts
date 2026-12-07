@@ -12,7 +12,9 @@ export const LINKS = {
   advising: 'https://masonkorea.gmu.edu/advising-and-course-registration/academic-advising/overview',
   counseling: 'https://masonkorea.gmu.edu/resources-and-services/counseling-and-wellness',
   arc: 'https://masonkorea.gmu.edu/resources-and-services/academic-resource-center',
-  planner: 'https://registrar.gmu.edu/degreeaudit/for-students/pathways-registration/',
+  stellic: 'https://stellic.gmu.edu/',
+  patriotWeb: 'https://patriotweb.gmu.edu/',
+  waitlists: 'https://registrar.gmu.edu/topics/waitlists/',
 } as const
 
 export function helpSignals(profile: AcademicProfile | null, quick?: Pick<QuickAnswers, 'next'>): HelpSignal[] {
