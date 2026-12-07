@@ -66,7 +66,7 @@ export function deepSanitize<T>(value: T): T {
 
 /* ---------- client identity ---------- */
 
-export type Endpoint = 'analyze' | 'revise'
+export type Endpoint = 'analyze' | 'revise' | 'cases' | 'feedback'
 
 /**
  * Key of the caller. Cloudflare always sets cf-connecting-ip in production. A request without it on a local

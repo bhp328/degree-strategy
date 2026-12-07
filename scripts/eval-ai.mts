@@ -3,7 +3,7 @@
  * against a locally running worker and prints one row per case. Never sends real student data.
  *
  *   npx wrangler dev --local --ip 127.0.0.1 --port 8787 --env-file api.dev.vars --var PROVIDER_ORDER:gemini,groq
- *   npm run eval -- [--url http://127.0.0.1:8787] [--cases id1,id2] [--tag label] [--spacing 8] [--no-repair]
+ *   npm run eval -- [--url http://127.0.0.1:8787] [--cases id1,id2] [--tag label] [--spacing 8] [--no-repair] [--consent]
  *
  * Metrics are computed here from the engine and the case's own `expect` block, independent of the
  * pipeline's validators, so numbers stay comparable across pipeline changes. Output JSON goes to eval/out/.
@@ -40,6 +40,7 @@ const cases: Case[] = readdirSync(casesDir)
   .filter((f) => f.endsWith('.json'))
   .sort()
   .map((f) => JSON.parse(readFileSync(new URL(f, casesDir), 'utf8')) as Case)
+  .filter((c) => c.sample === 'econ') // stored cases from scripts/export-cases.mts carry a context instead
   .filter((c) => !only || only.includes(c.id))
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -74,7 +75,11 @@ for (const [n, c] of cases.entries()) {
   const profile = buildProfile({ transcriptText: TRANSCRIPT_TEXT, auditText: AUDIT_TEXT })
   const prereqs = prereqMapFor(resolveProgram(profile.student)?.id).map
   const log = { calls: 0, providers: [] as string[], throttled: 0 }
-  const transport = withRetryAfter(httpTransport(url, undefined, 100_000), log)
+  // --consent: synthetic cases only, lets consent-gated free providers (Gemini free key) run, like a student who ticked the box.
+  const fetchFn: typeof fetch = flag('consent')
+    ? (input, init) => fetch(input, { ...init, body: JSON.stringify({ ...(JSON.parse(String(init?.body ?? '{}')) as object), consent: true }) })
+    : (...a) => fetch(...a)
+  const transport = withRetryAfter(httpTransport(url, fetchFn, 100_000), log)
   const t0 = Date.now()
   const res = await runAnalysis(profile, c.goal, transport, { asOf: c.asOf, lang: /[가-힯]/.test(c.goal) ? 'ko' : 'en', repair: !flag('no-repair') })
   const latencyMs = Date.now() - t0

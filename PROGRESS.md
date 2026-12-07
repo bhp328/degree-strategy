@@ -128,3 +128,16 @@
 - 검증: tsc·vitest 242·vite build 통과. 브라우저: 합성 예시와 사용자 본인 PDF(동의 하에 로컬)로 업로드→프로필→목표→전략 비교→채팅 수정→모바일 확인. 독립 검수 1회 수행, 지적 사항 중 동의/Turnstile 프런트/채팅 수정 검증/전략 차별화/개인정보 고지/헤더 반영.
 - 남은 한계: 코드가 메운 '과목 미정' 학점이 많음(예시 63학점), 개설·시간표 근거 없음, 필수 요건 충족은 미검증(학점 기준만), 전공은 CDS만 실PDF 확인(8개 학위 식별·지식만), 두 전략이 비슷할 수 있음, 수정 시 실제 과목이 FREE 슬롯으로 바뀔 수 있음, Turnstile·Durable Object는 배포 후 확인 필요.
 - 공개 전: Cloudflare 계정·Turnstile 키, 개인정보처리방침, launch-checklist, 타 전공 Audit 검증, Gemini 유료/동의 모드 결정, 후원·1인 한도 점검.
+
+## 2026-12-07 의견·선택 저장·처리방침 초안·상담용 1페이지 (rebuild)
+- 무료 공급자 동의 게이트: 유지 확인. `providerChain`이 consent 없으면 free-train(무료 Gemini)을 빼고, 기존 테스트 통과.
+- 선택 저장(D1): 결과 화면 의견 상자의 별도 체크(기본 꺼짐)를 켰을 때만 `POST /api/cases`. 저장 내용은 AI에 보내는 것과 같은 최소 컨텍스트 + scrubText한 고민 글 + 계획(compact) + 별점. 스키마 strict(이름·학번·PDF 같은 추가 필드는 400), 서버에서 모든 문자열 재-scrub. 삭제 토큰(32바이트 hex)은 브라우저 localStorage(`degree-strategy:share:v1`)에만, 서버는 SHA-256만. `DELETE /api/cases`로 그 토큰의 결과·의견 삭제. 만료 `CASE_RETENTION_DAYS`(기본 365): 쓰기마다 + 매일 cron(`scheduled`) 정리. 24시간 신규 행 상한 `STORE_DAILY_CAP`(기본 500). 공개 조회 엔드포인트 없음. 같은 가드(크기 상한 64KB/6KB/3KB, 분당 IP 제한, Turnstile 설정 시). `migrations/0001_cases_feedback.sql`, `worker/storage.ts`, `src/ai/storeSchema.ts`, `src/app/share.ts`.
+- 의견: 결과 화면 하단 + 상단 바 "의견 보내기". 1~5점, 조언/오류/요청(선택), 1000자, "이름·학번 등 개인정보는 적지 마세요". 브라우저·서버 모두 scrubText. 저장은 앱 버전·전공 코드·화면만(프로필 없음, 결과 저장 동의 시에만 case_id 연결). 상단 바 "내 저장 데이터 삭제"는 이 브라우저가 보낸 기록이 있을 때만 보임. "내 데이터 지우기"는 삭제 토큰을 지우지 않음(서버 기록을 나중에 지울 수 있게).
+- 처리방침 초안: `docs/PRIVACY.md`(한국어, 법률 검토 필요 표시, 운영자·연락처·시행일 비어 있음). 랜딩·AI 전송 안내·저장 동의 옆 "개인정보 처리방침(초안)" 버튼이 대화상자로 보여 줌(`PrivacyPolicy.tsx`, 파일을 ?raw로 읽어 최소 렌더).
+- 상담용 1페이지: 결과 화면 "상담용 1페이지 인쇄"(window.print). 인쇄 시 `.print-sheet`만 보임(프로필 요약, 고른 전략 학기표, 위험, advisor 질문, 이름·학번 없음). Playwright print 미디어로 확인.
+- 개선 활용: `npm run export:cases -- --local [--persist-to dir] | --json dump.json` → `eval/out/stored-cases/`(git 제외)에 eval 케이스 형식(context 포함, expect는 비움) + index.json. 파인튜닝 없음. `eval-ai.mts`는 `sample: 'econ'` 케이스만 읽도록 필터.
+- 익명 집계 기능은 데이터가 쌓인 뒤로 미룸(구현 안 함).
+- 검증: `npx tsc -b`, `npx vitest run`(261, 새 worker 저장 테스트 10개는 node:sqlite로 실제 마이그레이션 적용), `npx vite build`. 로컬 스모크: `wrangler dev --local --port 8796 --persist-to <scratch>` + `WORKER_PORT=8796 vite --port 5196`, 합성 예시 학생 → AI 없이 기본 계획 → 별점 4·조언·가짜 이메일 포함 글·저장 동의 → `wrangler d1 execute --local`로 cases 1(고민 글의 G번호 `[id]`, 이름 없음)·feedback 1(`[email]`, case 연결) 확인 → export 스크립트 1건 → UI "내 저장 데이터 삭제" → 0/0 확인. 상단 바 의견만 보내기도 확인.
+- 소유자 1회 설정(배포 전, 승인 필요): `npx wrangler d1 create degree-strategy` → 출력된 database_id를 wrangler.jsonc에 붙여 넣기 → `npx wrangler d1 migrations apply degree-strategy --remote`. 로컬은 `npx wrangler d1 migrations apply degree-strategy --local`.
+- 참고: 같은 시간 다른 세션이 `worker/providers.ts`(PatriotAI)와 `worker/providers.test.ts`를 수정 중이라 이 커밋에 넣지 않음.
+- 남은 일: 처리방침 법률 검토·연락처 기입, 배포 후 Turnstile·D1·cron 실제 확인, 동의 문구 UX 검토, 저장 사례로 eval 기대값(expect) 채우기.

@@ -5,8 +5,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // wrangler dev (worker/) serves /api/*
-    proxy: { '/api': { target: 'http://127.0.0.1:8787', changeOrigin: true } },
+    // wrangler dev (worker/) serves /api/*; WORKER_PORT lets a second local worker run beside the default one
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.WORKER_PORT ?? '8787'}`, changeOrigin: true } },
   },
   test: { include: ['src/**/*.test.ts', 'worker/**/*.test.ts'] },
 })

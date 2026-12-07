@@ -4,6 +4,7 @@
  *   GET  /api/health   which providers are configured (booleans only, no secrets)
  *   POST /api/analyze  AnalyzeRequest -> ApiResult<StrategyResponse>
  *   POST /api/revise   ReviseRequest  -> ApiResult<ReviseResponse>   (user change or automatic repair)
+ *   POST /api/cases, DELETE /api/cases, POST /api/feedback   opt-in storage in D1 (storage.ts)
  *
  * Protections, in order: method/path, body size cap (24 KB), JSON + schema validation (zod, with max
  * lengths), control-character stripping, per-IP rate limit (per endpoint), provider eligibility (consent
@@ -13,7 +14,8 @@
  * Consent mode: providers whose terms allow training or human review of inputs (Gemini on a free key) are
  * skipped unless the request carries consent:true. See providers.ts (DataClass).
  *
- * Privacy: request bodies and model outputs are never logged or stored. The only per-request state is
+ * Privacy: AI request bodies and model outputs are never logged or stored. Only the storage endpoints write,
+ * and only what the student explicitly sends there (storage.ts). The only per-request state is
  * an IP-keyed rate-limit counter (binding or memory) and a daily integer counter.
  */
 import { buildAnalyzeMessages, buildReviseMessages } from '../src/ai/prompt.ts'
@@ -29,6 +31,7 @@ import {
 } from '../src/ai/schema.ts'
 import type { Env } from './env.ts'
 import { HttpError, MAX_BODY_BYTES, callUnits, clientKey, dailyLimit, deepSanitize, isLocalHost, rateLimitOk, readLimitedText, takeBudget, userDailyUnits, verifyTurnstile, type Endpoint } from './guard.ts'
+import { MAX_CASE_BYTES, MAX_DELETE_BYTES, MAX_FEEDBACK_BYTES, deleteByToken, purgeExpired, retentionDays, saveCase, saveFeedback } from './storage.ts'
 import { callChain, configured, consentGated, dataClassOf, geminiTier, providerChain, type Accept, type ChainResult, type LlmRequest } from './providers.ts'
 
 export { DailyCap } from './dailyCap.ts'
@@ -68,13 +71,14 @@ function health(env: Env): Response {
     rateLimit: env.RATE_LIMITER ? 'binding' : 'memory',
     dailyCap: { limit: dailyLimit(env), userUnits: userDailyUnits(env), backend: env.DAILY_CAP ? 'durable-object' : 'memory (local only; production fails closed)' },
     maxBodyBytes: MAX_BODY_BYTES,
+    storage: { enabled: Boolean(env.DB), retentionDays: retentionDays(env) },
   })
 }
 
-async function readJson(request: Request): Promise<unknown> {
+async function readJson(request: Request, max = MAX_BODY_BYTES): Promise<unknown> {
   const ct = request.headers.get('content-type') ?? ''
   if (!/application\/json/i.test(ct)) throw new HttpError(415, 'unsupported_media_type', 'Send application/json.')
-  const text = await readLimitedText(request)
+  const text = await readLimitedText(request, max)
   try {
     return JSON.parse(text)
   } catch {
@@ -128,6 +132,26 @@ async function runModel<T>(env: Env, deps: Deps, req: LlmRequest, accept: Accept
   return json(body)
 }
 
+/**
+ * Storage endpoints share the guard's size cap, control-character stripping, per-IP rate limit and Turnstile
+ * (when configured). They spend no AI budget and need no provider.
+ */
+async function storageRoute(request: Request, env: Env, path: '/api/cases' | '/api/feedback', deps: Deps): Promise<Response> {
+  const isCases = path === '/api/cases'
+  const allowed = isCases ? ['POST', 'DELETE'] : ['POST']
+  if (!allowed.includes(request.method)) throw new HttpError(405, 'method_not_allowed', `${allowed.join(' or ')} only.`)
+  const del = request.method === 'DELETE'
+  const raw = deepSanitize(await readJson(request, del ? MAX_DELETE_BYTES : isCases ? MAX_CASE_BYTES : MAX_FEEDBACK_BYTES)) as Record<string, unknown> | null
+  const url = new URL(request.url)
+  const ip = clientKey(request)
+  if (!(await rateLimitOk(env, ip, isCases ? 'cases' : 'feedback', deps.now?.()))) throw new HttpError(429, 'rate_limited', 'Too many requests. Wait a minute and try again.')
+  const token = raw && typeof raw === 'object' && typeof raw.turnstileToken === 'string' ? raw.turnstileToken : undefined
+  if (!(await verifyTurnstile(env, token, ip, url.hostname, deps.fetchFn))) throw new HttpError(403, 'turnstile_failed', 'Human verification failed. Reload the page and try again.')
+  const now = deps.now?.() ?? Date.now()
+  if (del) return deleteByToken(raw, env)
+  return isCases ? saveCase(raw, env, now) : saveFeedback(raw, env, now)
+}
+
 export async function handle(request: Request, env: Env, deps: Deps = {}): Promise<Response> {
   const url = new URL(request.url)
   const path = url.pathname.replace(/\/+$/, '') || '/'
@@ -141,6 +165,7 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
       if (request.method !== 'GET') throw new HttpError(405, 'method_not_allowed', 'GET only.')
       return health(env)
     }
+    if (path === '/api/cases' || path === '/api/feedback') return await storageRoute(request, env, path, deps)
     if (path !== '/api/analyze' && path !== '/api/revise') throw new HttpError(404, 'not_found', 'Unknown endpoint.')
     if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'POST only.')
 
@@ -174,5 +199,9 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handle(request, env)
+  },
+  /** Daily cron (wrangler.jsonc triggers): removes expired cases and feedback. */
+  async scheduled(_controller: unknown, env: Env): Promise<void> {
+    await purgeExpired(env)
   },
 }

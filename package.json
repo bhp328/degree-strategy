@@ -12,6 +12,7 @@
     "test": "vitest run",
     "check:real": "node scripts/check-real.mts",
     "eval": "node scripts/eval-ai.mts",
+    "export:cases": "node scripts/export-cases.mts",
     "dev:worker": "wrangler dev",
     "check:browser": "node scripts/check-browser.mjs"
   },

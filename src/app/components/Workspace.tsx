@@ -12,6 +12,8 @@ import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
 import { headlineFor } from '../headline'
 import { ConsentPrompt } from './PrivacyNotice'
+import { FeedbackForm } from './Feedback'
+import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 
@@ -91,9 +93,16 @@ export function Workspace() {
           </section>
         </div>
         <div className="legend" aria-label={t('basis.legend')}>{BASES.map((basis) => <span className="lg" key={basis}><Source basis={basis} t={t} />{t(`basis.${basis}`)}</span>)}</div>
+        <div className="ws-end">
+          <section className="ws-feedback" aria-label={s.lang === 'ko' ? '의견' : 'Feedback'}>
+            <FeedbackForm allowCase id="fb-result" />
+          </section>
+          <div className="ws-print"><PrintButton lang={s.lang} /></div>
+        </div>
       </> : <p>{t('ws.noStrategies')}</p>}
     </main>
     {strategy ? <RevisionDock /> : null}
+    {strategy ? <PrintSheet profile={profile} strategy={strategy} evaluation={evaluation} analysis={s.analysis} findings={findings} lang={s.lang} /> : null}
   </div>
 }
 

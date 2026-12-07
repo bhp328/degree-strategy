@@ -368,3 +368,60 @@ details > .rowbtn::-webkit-details-marker { display: none; }
 .mil output { min-width: 56px; text-align: center; font-weight: 600; }
 .mil .unk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 @media (max-width: 760px) { .dock .diff .tag, .dock .diff .diff-label { display: none; } .dock .diff { gap: 2px 10px; } }
+
+/* feedback, opt-in storage, server deletion */
+.ws-end { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--gray-4); }
+.ws-feedback { flex: 1 1 420px; max-width: 640px; }
+.fb { display: grid; gap: 10px; font-size: 14px; }
+.fb-title { margin: 0; }
+.fb fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fb legend { font-size: 12.5px; color: var(--text-3); margin-bottom: 4px; width: 100%; }
+.fb-rate label { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.fb-rate label.on { border-color: var(--text); background: var(--gray-2); }
+.fb-rate label:focus-within { box-shadow: var(--focus-ring); }
+.fb-rate input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fb-cat .chip.on { border-color: var(--text); background: var(--gray-2); font-weight: 600; }
+.fb-text { display: grid; gap: 4px; }
+.fb-text span { font-size: 12.5px; color: var(--text-3); }
+.fb-text textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; resize: vertical; }
+.fb-warn { margin: 0; font-size: 12.5px; color: var(--text-2); }
+.fb-optin { display: grid; gap: 4px; border: 1px solid var(--gray-4); border-radius: 10px; padding: 10px 12px; }
+.fb-optin label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
+.fb-optin small { font-size: 12.5px; line-height: 1.5; }
+.fb-optin .link { justify-self: start; padding-inline: 0; }
+.fb-done, .fb-msg { font-size: 13.5px; color: var(--text-2); }
+.fb-pop { position: relative; }
+.fb-pop > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
+.fb-pop > summary::-webkit-details-marker { display: none; }
+.fb-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(380px, 92vw); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .12); }
+dialog.policy { margin: auto; width: min(760px, 94vw); max-height: 88vh; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; color: var(--text); }
+dialog.policy .policy-head { position: sticky; top: -20px; display: flex; justify-content: flex-end; background: var(--bg); padding: 4px 0; }
+dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
+.policy-body { font-size: 14px; line-height: 1.6; }
+.policy-body h2 { font-size: 20px; margin: 0 0 8px; }
+.policy-body h3 { font-size: 16px; margin: 18px 0 6px; }
+.policy-body h4 { font-size: 14.5px; margin: 12px 0 4px; }
+.policy-body blockquote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--text); background: var(--gray-2); }
+.policy-body ul { padding-left: 20px; }
+.policy-table { overflow-x: auto; }
+.policy-body table { border-collapse: collapse; font-size: 13px; }
+.policy-body th, .policy-body td { border: 1px solid var(--gray-5); padding: 4px 8px; text-align: left; vertical-align: top; }
+
+/* advisor sheet: hidden on screen, alone on paper */
+.print-sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .app:has(.print-sheet) { display: block; min-height: 0; }
+  .app:has(.print-sheet) > :not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; color: #000; font-size: 10.5pt; line-height: 1.4; }
+  .print-sheet h1 { font-size: 15pt; margin: 0 0 2px; }
+  .print-sheet h2 { font-size: 11.5pt; margin: 10px 0 4px; }
+  .print-sheet p { margin: 2px 0; }
+  .print-sheet .ps-meta { color: #444; font-size: 9pt; }
+  .print-sheet table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .print-sheet th, .print-sheet td { border: 1px solid #999; padding: 3px 5px; text-align: left; vertical-align: top; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet ul, .print-sheet ol { margin: 2px 0; padding-left: 18px; }
+  .print-sheet .ps-note { margin-top: 10px; font-size: 8.5pt; color: #444; }
+  .dock, .fb-panel, dialog { display: none !important; }
+}

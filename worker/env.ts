@@ -19,12 +19,29 @@ export interface DurableObjectNamespaceLike {
   get(id: unknown): DurableObjectStubLike
 }
 
+/** The slice of Cloudflare D1 the storage endpoints use. */
+export interface D1ResultLike<T = Record<string, unknown>> {
+  results?: T[]
+  meta?: { changes?: number }
+}
+export interface D1StatementLike {
+  bind(...values: unknown[]): D1StatementLike
+  run(): Promise<D1ResultLike>
+  first<T = Record<string, unknown>>(): Promise<T | null>
+  all<T = Record<string, unknown>>(): Promise<D1ResultLike<T>>
+}
+export interface D1Like {
+  prepare(sql: string): D1StatementLike
+}
+
 export interface Env {
   /* bindings (wrangler.jsonc) */
   ASSETS?: AssetsBinding
   AI?: AiBinding
   RATE_LIMITER?: RateLimitBinding
   DAILY_CAP?: DurableObjectNamespaceLike
+  /** D1: opt-in cases and feedback (migrations/). Absent = storage endpoints answer 503. */
+  DB?: D1Like
 
   /* secrets: wrangler secret put ... / .dev.vars locally. Never printed or logged. */
   GEMINI_API_KEY?: string
@@ -50,6 +67,10 @@ export interface Env {
   RATE_LIMIT_PER_MIN?: string
   /** Per-IP AI budget per UTC day in units (analyze 4, revise 2, repair 1; default 32 = 8 analyses). */
   USER_DAILY_UNITS?: string
+  /** Days before a stored case or feedback row is deleted automatically (default 365, 1..1095). */
+  CASE_RETENTION_DAYS?: string
+  /** Max new rows per table per rolling 24 h across all users (default 500); protects the free D1 quota. */
+  STORE_DAILY_CAP?: string
   /** Test hook: override the Gemini REST base URL. */
   GEMINI_API_BASE?: string
 }

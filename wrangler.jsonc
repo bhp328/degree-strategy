@@ -32,7 +32,9 @@
     "MAX_OUTPUT_TOKENS": "7000",
     "DAILY_CALL_CAP": "400",
     "RATE_LIMIT_PER_MIN": "10",
-    "USER_DAILY_UNITS": "32"
+    "USER_DAILY_UNITS": "32",
+    "CASE_RETENTION_DAYS": "365",
+    "STORE_DAILY_CAP": "500"
   },
 
   // Per-IP, per-endpoint per-minute limit (the worker keys it as "<endpoint>:<ip>"). Counted per Cloudflare
@@ -46,6 +48,17 @@
   // Durable Object (included in the Workers Free plan). Production fails closed if it is unavailable.
   "durable_objects": { "bindings": [{ "name": "DAILY_CAP", "class_name": "DailyCap" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCap"] }],
+
+  // Opt-in case storage and feedback (worker/storage.ts, schema in migrations/). Local dev needs nothing remote:
+  //   npx wrangler d1 migrations apply degree-strategy --local [--persist-to <dir>]
+  // database_id below is a PLACEHOLDER. Owner's one-time setup before deploying (creates a free D1 database):
+  //   npx wrangler d1 create degree-strategy          -> paste the printed database_id here
+  //   npx wrangler d1 migrations apply degree-strategy --remote
+  "d1_databases": [
+    { "binding": "DB", "database_name": "degree-strategy", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  // Daily purge of expired cases/feedback (CASE_RETENTION_DAYS). Cron triggers are included in the Workers Free plan.
+  "triggers": { "crons": ["17 3 * * *"] },
 
   // Workers AI (free 10,000 neurons/day). Always runs remotely, so `wrangler dev` needs
   // `wrangler login` once if you keep this binding.

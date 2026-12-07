@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { useStore } from '../store'
 import { TopBar } from './Chrome'
+import { PolicyLink } from './PrivacyPolicy'
 import { IconCheck, IconLock, IconUpload, IconWarn, Sq } from './Glyphs'
 
 const STRIP: ('study' | 'leave' | 'summer' | 'none')[] = ['study', 'study', 'summer', 'study', 'leave', 'study', 'study', 'study']
@@ -69,7 +70,8 @@ export function Landing() {
           <span>
             <b>{t('land.local')}</b>
             <br />
-            <span className="muted">{t('land.localSub')}</span>
+            <span className="muted">{t('land.localSub')}</span>{' '}
+            <PolicyLink lang={s.lang} />
           </span>
         </p>
 

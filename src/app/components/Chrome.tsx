@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import { DeleteStored, FeedbackEntry } from './Feedback'
 import { IconClose } from './Glyphs'
 
 export function Brand({ onClick }: { onClick?: () => void }) {
@@ -30,6 +31,8 @@ export function Utility() {
           </span>
         </details>
       ) : null}
+      <FeedbackEntry />
+      <DeleteStored lang={s.lang} />
       <button type="button" className="tbtn" lang={s.lang === 'ko' ? 'en' : 'ko'} aria-label={t('nav.langLabel')} onClick={() => s.setLang(s.lang === 'ko' ? 'en' : 'ko')}>
         {t('nav.lang')}
       </button>
