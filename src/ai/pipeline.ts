@@ -3,7 +3,7 @@ import type { AcademicProfile } from '../lib/types.ts'
 import { buildAnalyzeRequest, type ContextOptions } from './context.ts'
 import { prereqMapFor, resolveProgram } from './knowledge.ts'
 import type { AdviseRequest, AdviseResponse, AnalyzeRequest, ApiResult, Change, ContextPayload, ProviderMeta, ReviseRequest, ReviseResponse, Strategy, StrategyResponse } from './schema.ts'
-import { campusFixes, diffStrategies, mergeRevision, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
+import { campusFixes, diffStrategies, mergeRevision, normalizeCode, studentCampusOf, toCompact, validateStrategies, type StrategyDiff, type StrategyIssue, type ValidatedStrategy, type ValidateContext, type ValidationReport } from './validate.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
 import { affectedTerms, buildDifferentiateRequest, buildRepairRequest, repairTargets, strategyScore } from './repair.ts'
 import { nearDuplicate } from './compare.ts'
@@ -136,6 +136,8 @@ export interface RepairInput {
   now: () => number
   sleep?: (ms: number) => Promise<void>
   onCall?: (kind: 'analyze' | 'repair') => void
+  /** Optional guard run on repaired strategies before scoring (e.g. preserving registered courses). */
+  preserve?: (strategies: Strategy[]) => Strategy[]
 }
 export interface RepairOutcome {
   validation: ValidationReport
@@ -215,7 +217,8 @@ export async function repairLoop(inp: RepairInput): Promise<RepairOutcome> {
       return o ? mergePartial(o.strategy, s) : s
     })
     const changed = new Map(returned.map((s) => [s.id, s]))
-    const trial = validateStrategies(inp.profile, mergeRevision(validation.strategies.map((v) => v.strategy), { strategies: returned }), inp.validateCtx)
+    const trialRaw = mergeRevision(validation.strategies.map((v) => v.strategy), { strategies: returned })
+    const trial = validateStrategies(inp.profile, inp.preserve ? inp.preserve(trialRaw) : trialRaw, inp.validateCtx)
     const next: Strategy[] = []
     let improved = false
     for (const nv of trial.strategies) {
@@ -301,6 +304,8 @@ interface LanguagePassInput {
   mayCall: boolean
   turnstileToken?: string
   onCall?: (kind: 'analyze' | 'repair') => void
+  /** Optional guard run on repaired strategies before scoring (e.g. preserving registered courses). */
+  preserve?: (strategies: Strategy[]) => Strategy[]
 }
 
 /**
@@ -362,6 +367,8 @@ export interface DifferentiateInput {
   finish: (strategies: Strategy[]) => Strategy[]
   turnstileToken?: string
   onCall?: (kind: 'analyze' | 'repair') => void
+  /** Optional guard run on repaired strategies before scoring (e.g. preserving registered courses). */
+  preserve?: (strategies: Strategy[]) => Strategy[]
 }
 
 /**
@@ -511,6 +518,32 @@ export async function runAnalysis(profile: AcademicProfile, goal: string, transp
 /** Words that turn a leave/campus mention into its opposite ("휴학 말고", "cancel the leave"): no constraint is read from such a request. */
 const NEGATION = /말고|취소|하지\s*않|안\s*(?:쉬|쉴|할|갈)|없이|instead of|cancel|don'?t|do not|no leave|skip/i
 const STATES_CREDITS = /\d{1,2}\s*(?:학점|credits?\b|cr\b)/i
+const DROP_OR_REPLACE_RE = /(?:drop|remove|delete|cancel|replace|swap|switch|omit|without|instead\s+of|빼|제외|삭제|드랍|드롭|취소|대신|바꿔|바꾸|변경|교체)/i
+const KEEP_RE = /(?:유지|그대로|남기|keep|stay|retain)/i
+const DROP_ALL_REG_RE = /(?:등록\s*(?:한|된)?\s*과목.*(?:모두|전부|다)|(?:모두|전부|다)\s*(?:빼|삭제|취소|드랍|드롭))|(?:drop|remove|cancel)\s+(?:all\s+)?registered/i
+const MOVE_RE = /(?:옮|이동|미뤄|미루|당겨|move|defer|push|shift)/i
+
+function codesMatchingIntent(registered: readonly string[], request: string, intent: RegExp): Set<string> {
+  const out = new Set<string>()
+  const clauses = request.split(/[.!?\n,;]+/).map((s) => s.trim()).filter(Boolean)
+  for (const raw of registered) {
+    const code = normalizeCode(raw)
+    const m = /^([A-Z]{2,5})\s+(\d{3}[A-Z]?)$/.exec(code)
+    if (!m) continue
+    const re = new RegExp(`\\b${m[1]}\\s?${m[2]}\\b`, 'i')
+    for (const clause of clauses) {
+      if (re.test(clause) && intent.test(clause) && !KEEP_RE.test(clause)) out.add(code)
+    }
+  }
+  return out
+}
+
+/** Registered course codes the user's chat request explicitly asked to drop or replace. */
+export function explicitlyDroppedRegistered(registered: readonly string[], request: string): Set<string> {
+  if (registered.length === 0) return new Set()
+  if (DROP_ALL_REG_RE.test(request)) return new Set(registered.map(normalizeCode))
+  return codesMatchingIntent(registered, request, DROP_OR_REPLACE_RE)
+}
 
 /**
  * Constraints for a revision: what the goal already enforced plus leave/campus/military terms the chat request
@@ -524,6 +557,14 @@ export function constraintsForRequest(prev: GoalConstraints, request: string, hi
     : mergeConstraints(prev, { leaveTerms: fromReq.leaveTerms, fairfaxTerms: fromReq.fairfaxTerms, ...(prev.military ? {} : fromReq.military ? { military: fromReq.military } : {}) })
   if (!neg && fromReq.lastN) merged.lastN = fromReq.lastN
   if (STATES_CREDITS.test(request)) delete merged.perTermCredits
+  if (merged.registered?.length) {
+    const dropped = explicitlyDroppedRegistered(merged.registered, request)
+    if (dropped.size > 0) {
+      const kept = merged.registered.filter((c) => !dropped.has(normalizeCode(c)))
+      if (kept.length > 0) merged.registered = kept
+      else delete merged.registered
+    }
+  }
   return merged
 }
 
@@ -539,7 +580,11 @@ export interface RestoreOptions extends ContextOptions {
 export function restoreState(profile: AcademicProfile, goal: string, strategies: Strategy[], opts: RestoreOptions = {}): AnalysisState {
   const req = buildAnalyzeRequest(profile, goal, opts)
   const ko = wantsKorean(req.goal, req.lang)
-  const constraints = mergeConstraints(parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }), opts.constraints)
+  const parsed = parseGoalConstraints(req.goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms })
+  const baseGoal: GoalConstraints = opts.constraints?.noFairfax ? { ...parsed, noFairfax: true } : parsed
+  const merged = mergeConstraints(baseGoal, opts.constraints)
+  const reg = [...new Set([...(parsed.registered ?? []), ...(opts.constraints?.registered ?? [])])]
+  const constraints: GoalConstraints = reg.length ? { ...merged, registered: reg } : merged
   const validateCtx: ValidateContext = { programId: req.context.student.programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
   const validation = validateStrategies(profile, strategies, validateCtx)
   const kept = validation.strategies.map((v) => v.strategy)
@@ -552,6 +597,107 @@ export function restoreState(profile: AcademicProfile, goal: string, strategies:
     advisorQuestions: [],
   }
   return { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings: codeFindings(profile, opts.lang), meta: { provider: '', model: '', latencyMs: 0 }, repaired: false, repairRounds: 0, verification: emptyVerification() }
+}
+
+interface PreservedRegistered {
+  strategyId: string
+  code: string
+  term: string
+  leaveConflict: boolean
+}
+
+function preserveRegisteredCourses(
+  prevStrategies: readonly Strategy[],
+  revisedStrategies: readonly Strategy[],
+  registered: readonly string[],
+  request: string,
+  constraints: GoalConstraints,
+  defaultTerm: string,
+  studentCampus: ValidateContext['studentCampus'],
+  lang: 'ko' | 'en',
+  targetId?: string,
+): { strategies: Strategy[]; preserved: PreservedRegistered[] } {
+  if (registered.length === 0) return { strategies: [...revisedStrategies], preserved: [] }
+  const droppedAllowed = explicitlyDroppedRegistered(registered, request)
+  const movedAllowed = codesMatchingIntent(registered, request, MOVE_RE)
+  const protectedCodes = [...new Set(registered.map(normalizeCode))].filter((c) => !droppedAllowed.has(c))
+  if (protectedCodes.length === 0) return { strategies: [...revisedStrategies], preserved: [] }
+
+  const leave = new Set(constraints.leaveTerms)
+  const loadCap = Math.min(18, constraints.perTermCredits ?? 18)
+  const preserved: PreservedRegistered[] = []
+
+  const strategies = revisedStrategies.map((s) => {
+    if (targetId && s.id !== targetId) return s
+    const prevStrat = prevStrategies.find((p) => p.id === s.id)
+    const semesters = s.semesters.map((m) => ({ ...m, term: normalizeTerm(m.term) || m.term, courses: m.courses.map((c) => ({ ...c })) }))
+
+    for (const code of protectedCodes) {
+      let origTerm = normalizeTerm(defaultTerm) || defaultTerm
+      let origCourse = {
+        code,
+        credits: 3,
+        why: lang === 'ko' ? '이미 등록한 과목' : 'already registered',
+        satisfies: [] as string[],
+      }
+      if (prevStrat) {
+        const hitSem = prevStrat.semesters.find((m) => m.kind !== 'leave' && m.courses.some((c) => normalizeCode(c.code) === code))
+        const hitCourse = hitSem?.courses.find((c) => normalizeCode(c.code) === code)
+        if (hitSem && hitCourse) {
+          origTerm = normalizeTerm(hitSem.term) || hitSem.term
+          origCourse = { ...hitCourse, code }
+        }
+      }
+
+      const activeSems = semesters.filter((m) => m.kind !== 'leave' && m.kind !== 'intern')
+      const presentAnywhere = activeSems.some((m) => m.courses.some((c) => normalizeCode(c.code) === code))
+      const presentInOrig = activeSems.some((m) => m.term === origTerm && m.courses.some((c) => normalizeCode(c.code) === code))
+
+      if (!leave.has(origTerm) && presentInOrig) continue
+      if (leave.has(origTerm) && presentAnywhere) {
+        preserved.push({ strategyId: s.id, code, term: origTerm, leaveConflict: true })
+        continue
+      }
+      if (movedAllowed.has(code) && presentAnywhere) continue
+
+      if (leave.has(origTerm)) {
+        const dest = semesters.find((m) => m.kind === 'study' && !leave.has(m.term))
+        if (dest) {
+          dest.courses.push(origCourse)
+        } else {
+          semesters.push({ term: origTerm, campus: studentCampus ?? 'Songdo', kind: 'study', courses: [origCourse] })
+        }
+        preserved.push({ strategyId: s.id, code, term: origTerm, leaveConflict: true })
+        continue
+      }
+
+      // Remove unrequested relocation so the registered course stays pinned in origTerm.
+      for (const m of semesters) {
+        if (m.term !== origTerm) m.courses = m.courses.filter((c) => normalizeCode(c.code) !== code)
+      }
+      let targetSem = semesters.find((m) => m.term === origTerm)
+      if (!targetSem) {
+        targetSem = { term: origTerm, campus: studentCampus ?? 'Songdo', kind: 'study', courses: [] }
+        semesters.push(targetSem)
+      } else if (targetSem.kind === 'leave' || targetSem.kind === 'intern') {
+        targetSem.kind = 'study'
+        if (targetSem.campus === 'None') targetSem.campus = studentCampus ?? 'Songdo'
+      }
+      const sumCredits = () => targetSem!.courses.reduce((n, c) => n + c.credits, 0)
+      while (sumCredits() + origCourse.credits > loadCap) {
+        const freeIdx = targetSem.courses.findLastIndex((c) => /^FREE \d{3}$/.test(normalizeCode(c.code)))
+        if (freeIdx < 0) break
+        targetSem.courses.splice(freeIdx, 1)
+      }
+      targetSem.courses.push(origCourse)
+      preserved.push({ strategyId: s.id, code, term: origTerm, leaveConflict: false })
+    }
+
+    semesters.sort((a, b) => compareTerms(a.term, b.term))
+    return { ...s, semesters }
+  })
+
+  return { strategies, preserved }
 }
 
 export type RevisionResult =
@@ -579,11 +725,28 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   }
   const now = opts.now ?? Date.now
   const startedAt = now()
-  const merged: Strategy[] = mergeRevision(prev.response.strategies, res.data)
-  // a user edit does not have to restore the number of strategies
   const ko = wantsKorean(prev.goal, prev.lang)
+  const lang2: 'ko' | 'en' = ko ? 'ko' : 'en'
   const constraints = constraintsForRequest(prev.constraints, request, { asOf: prev.context.asOf, nextTerm: prev.context.standing.nextTerm, currentTerm: prev.context.standing.currentTerm ?? undefined })
-  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints, studentCampus: studentCampusOf(profile), minStrategies: 1, lang: ko ? 'ko' : 'en' }
+  const studentCampus = studentCampusOf(profile)
+  const validateCtx: ValidateContext = { programId: prev.context.student.programId, earliestTerm: prev.context.standing.nextTerm, constraints, studentCampus, minStrategies: 1, lang: lang2 }
+
+  const rawMerged = mergeRevision(prev.response.strategies, res.data)
+  const protect = (list: readonly Strategy[]) =>
+    preserveRegisteredCourses(
+      prev.validation.strategies.map((v) => v.strategy),
+      list,
+      prev.constraints.registered ?? constraints.registered ?? [],
+      request,
+      constraints,
+      prev.context.standing.nextTerm,
+      studentCampus,
+      lang2,
+      target,
+    )
+  const protectedRes = protect(rawMerged)
+  const merged = protectedRes.strategies
+
   let validation = validateStrategies(profile, merged, validateCtx)
   let meta = res.meta
   let repaired = false
@@ -593,6 +756,7 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
     const out = await repairLoop({
       profile, goal: prev.goal, lang: prev.lang, context: prev.context, constraints, validation, validateCtx, transport, allowNew: validation.strategies.length >= 2,
       turnstileToken: opts.turnstileToken, maxRounds: opts.maxRepairRounds ?? 2, budgetMs: opts.repairBudgetMs ?? 90_000, startedAt, now, sleep: opts.sleep, onCall: opts.onCall,
+      preserve: (list) => protect(list).strategies,
     })
     repairRoundsUsed = out.rounds
     if (out.accepted) {
@@ -602,10 +766,14 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
       if (out.recommendation) data = { ...data, recommendation: out.recommendation }
     }
   }
+  const forced = forceCampusRules(validation, constraints, prev.lang)
+  if (forced.some((s, i) => s !== validation.strategies[i]?.strategy)) {
+    validation = validateStrategies(profile, forced, validateCtx)
+  }
   // same trust and language checks as the first answer (no extra model call)
   const verification: Verification = { ...(prev.verification ?? emptyVerification()) }
   {
-    const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints, prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map, studentCampus: validateCtx.studentCampus ?? null, lang: ko ? 'ko' : 'en' })
+    const done = completeStrategies(validation.strategies.map((v) => v.strategy), { profile, constraints, prereqs: validateCtx.prereqs ?? prereqMapFor(prev.context.student.programId).map, studentCampus: validateCtx.studentCampus ?? null, lang: lang2 })
     verification.completion = done.reports
     validation = validateStrategies(profile, done.strategies, validateCtx)
   }
@@ -627,12 +795,53 @@ export async function runRevision(profile: AcademicProfile, prev: AnalysisState,
   })
   verification.dropped = [...verification.dropped, ...ver.dropped]
   verification.downgraded += ver.downgraded
-  validation = validateStrategies(profile, addLastTermNotes(validateStrategies(profile, ver.strategies, validateCtx).strategies, ko ? 'ko' : 'en'), validateCtx)
+
+  let finalStrategies = addLastTermNotes(validateStrategies(profile, ver.strategies, validateCtx).strategies, lang2)
+  if (protectedRes.preserved.length > 0) {
+    finalStrategies = finalStrategies.map((s) => {
+      const items = protectedRes.preserved.filter((p) => p.strategyId === s.id)
+      if (items.length === 0) return s
+      const codes = items.map((p) => p.code).join(', ')
+      const hasConflict = items.some((p) => p.leaveConflict)
+      const note = hasConflict
+        ? (ko ? `${items[0]!.term} 휴학 요청과 이미 등록한 과목(${codes})이 겹쳐 확인이 필요해요.` : `Requested leave in ${items[0]!.term} conflicts with already-registered course(s) (${codes}); confirm before dropping.`)
+        : (ko ? `이미 등록한 과목(${codes})은 삭제 요청이 없어 계획에 그대로 유지했어요.` : `Preserved already-registered course(s) (${codes}) because removal was not requested.`)
+      return s.risks.some((r) => r.text === note) ? s : { ...s, risks: [...s.risks, { text: note, basis: 'confirm' as const }] }
+    })
+  }
+  validation = validateStrategies(profile, finalStrategies, validateCtx)
+  if (protectedRes.preserved.length > 0) {
+    let extraWarnings = 0
+    const annotated = validation.strategies.map((v) => {
+      const items = protectedRes.preserved.filter((p) => p.strategyId === v.strategy.id)
+      if (items.length === 0) return v
+      const added: StrategyIssue[] = items.map((p) => ({
+        severity: 'warning',
+        kind: p.leaveConflict ? 'registered_leave_conflict' : 'registered_course_preserved',
+        term: p.term,
+        code: p.code,
+        message: p.leaveConflict
+          ? `${p.code} is registered in ${p.term}, which was requested as leave.`
+          : `${p.code} is already registered and was preserved in ${p.term} because removal was not requested.`,
+      }))
+      extraWarnings += added.length
+      return { ...v, issues: [...v.issues, ...added] }
+    })
+    validation = { ...validation, strategies: annotated, warnings: validation.warnings + extraWarnings }
+  }
+
+  const validIds = new Set(validation.strategies.map((v) => v.strategy.id))
+  const rec = validIds.has(data.recommendation.strategyId)
+    ? data.recommendation
+    : validIds.has(prev.response.recommendation.strategyId)
+      ? prev.response.recommendation
+      : { strategyId: validation.strategies[0]?.strategy.id ?? '', why: '' }
+
   const response: StrategyResponse = {
     ...prev.response,
     understanding: data.understanding,
     strategies: validation.strategies.map((v) => v.strategy),
-    recommendation: data.recommendation,
+    recommendation: rec,
     nextActions: data.nextActions.length ? data.nextActions : prev.response.nextActions,
     advisorQuestions: data.advisorQuestions.length ? data.advisorQuestions : prev.response.advisorQuestions,
   }

@@ -168,3 +168,105 @@ test('when the differentiation does not help the warning stays and nothing else 
   expect(res.state.validation.strategies[1]?.issues.some((i) => i.kind === 'near_duplicate_strategy')).toBe(true)
   expect(res.state.validation.severe).toEqual([])
 })
+
+/* ---------- T25: deterministic validation & registered-course protection ---------- */
+
+test('restoreState preserves registered and noFairfax constraints even when omitted from goal text', () => {
+  const restored = restoreState(profile, '계획 수정해줘', [good('A')], {
+    ...OPTS,
+    constraints: { leaveTerms: ['Fall 2027'], fairfaxTerms: [], noFairfax: true, registered: ['ECON 311', 'ECON 330'] },
+  })
+  expect(restored.constraints.noFairfax).toBe(true)
+  expect(restored.constraints.lastN).toBeUndefined()
+  expect(restored.constraints.registered).toEqual(['ECON 311', 'ECON 330'])
+})
+
+test('T25: AI chat revision never silently drops already-registered courses when removal was not requested', async () => {
+  const base = good('A')
+  base.semesters[0]!.courses[0] = { code: 'ECON 345', credits: 3, why: '이미 등록한 과목', satisfies: [] }
+  base.semesters[0]!.courses[1] = { code: 'ECON 330', credits: 3, why: '이미 등록한 과목', satisfies: [] }
+  const prev = restoreState(profile, GOAL, [base], {
+    ...OPTS,
+    constraints: { leaveTerms: ['Fall 2027'], fairfaxTerms: [], lastN: { n: 2, campus: 'Fairfax' }, registered: ['ECON 345', 'ECON 330'] },
+  })
+
+  // AI tries to silently drop ECON 345 from Spring 2027 while fulfilling an unrelated request
+  const aiDropped = good('A')
+  aiDropped.semesters[0]!.courses = [
+    { code: 'ECON 330', credits: 3, why: '이미 등록한 과목', satisfies: [] },
+    ...freeCodes(4).slice(0, 4).map((c) => ({ code: c, credits: 3, why: '', satisfies: [] })),
+  ]
+  const { transport } = fake([reviseOf([aiDropped])])
+  const res = await runRevision(profile, prev, 'Spring 2028 학점을 조금 조정해줘', transport, { ...OPTS, targetId: 'A' })
+  expect(res.ok).toBe(true)
+  if (!res.ok) return
+
+  const a = res.state.response.strategies[0]!
+  const spring27 = a.semesters.find((m) => m.term === 'Spring 2027')!
+  expect(spring27.courses.map((c) => c.code)).toContain('ECON 345')
+  expect(spring27.courses.map((c) => c.code)).toContain('ECON 330')
+  expect(res.diffs[0]?.removed).not.toContain('ECON 345 @ Spring 2027')
+  expect(res.state.validation.strategies[0]?.issues.some((i) => i.kind === 'registered_course_preserved' && i.code === 'ECON 345')).toBe(true)
+  expect(a.risks.some((r) => r.text.includes('ECON 345') && r.basis === 'confirm')).toBe(true)
+  expect(res.state.validation.severe).toEqual([])
+})
+
+test('T25: AI chat revision allows dropping a registered course when the user explicitly requests removing or replacing it', async () => {
+  const base = good('A')
+  base.semesters[0]!.courses[0] = { code: 'ECON 345', credits: 3, why: '이미 등록한 과목', satisfies: [] }
+  base.semesters[0]!.courses[1] = { code: 'ECON 330', credits: 3, why: '이미 등록한 과목', satisfies: [] }
+  const prev = restoreState(profile, GOAL, [base], {
+    ...OPTS,
+    constraints: { leaveTerms: ['Fall 2027'], fairfaxTerms: [], lastN: { n: 2, campus: 'Fairfax' }, registered: ['ECON 345', 'ECON 330'] },
+  })
+
+  const aiReplaced = good('A')
+  aiReplaced.semesters[0]!.courses[0] = { code: 'ECON 395', credits: 3, why: 'replacement', satisfies: [] }
+  aiReplaced.semesters[0]!.courses[1] = { code: 'ECON 330', credits: 3, why: '이미 등록한 과목', satisfies: [] }
+  const { transport } = fake([reviseOf([aiReplaced])])
+  const res = await runRevision(profile, prev, 'ECON 345 빼고 ECON 395 넣어줘', transport, { ...OPTS, targetId: 'A' })
+  expect(res.ok).toBe(true)
+  if (!res.ok) return
+
+  const a = res.state.response.strategies[0]!
+  expect(a.semesters.flatMap((m) => m.courses.map((c) => c.code))).not.toContain('ECON 345')
+  expect(a.semesters[0]!.courses.map((c) => c.code)).toContain('ECON 330')
+  expect(res.diffs[0]?.removed).toContain('ECON 345 @ Spring 2027')
+  expect(res.state.constraints.registered).toEqual(['ECON 330'])
+  expect(res.state.validation.severe).toEqual([])
+})
+
+test('AI chat revision enforces 120/45 totals, no duplicate passed courses, Fairfax campus rule, and prereq minGrade', async () => {
+  const prev = restoreState(profile, GOAL, [good('A')], OPTS)
+  // AI returns a broken revision: drops Fall 2029 Fairfax campus, schedules already-passed ECON 104, and drops upper credits
+  const broken = good('A')
+  broken.semesters[0]!.courses[0] = { code: 'ECON 104', credits: 3, why: '', satisfies: [] } // already passed B+
+  broken.semesters.find((m) => m.term === 'Fall 2029')!.campus = 'Songdo'
+  broken.semesters.pop() // short of 120/45
+
+  const { transport } = fake([reviseOf([broken])])
+  // Even with repair disabled, deterministic completion + validation enforce all invariants
+  const res = await runRevision(profile, prev, '조정해줘', transport, { ...OPTS, targetId: 'A', repair: false })
+  expect(res.ok).toBe(true)
+  if (!res.ok) return
+
+  const v = res.state.validation.strategies[0]!
+  expect(v.computed.projectedTotalCredits).toBeGreaterThanOrEqual(120)
+  expect(v.computed.projectedUpperCredits).toBeGreaterThanOrEqual(45)
+  expect(v.strategy.semesters.flatMap((m) => m.courses.map((c) => c.code))).not.toContain('ECON 104')
+  expect(v.strategy.semesters.find((m) => m.term === 'Fall 2029')?.campus).toBe('Fairfax')
+  expect(v.strategy.semesters.find((m) => m.term === 'Spring 2030')?.campus).toBe('Fairfax')
+  expect(res.state.validation.severe).toEqual([])
+
+  // Verify prereq minGrade violation is surfaced as a severe validation issue when repair doesn't fix it
+  const prereqBad = good('A')
+  // CDS 403 requires CDS 230 (min C), MATH 203 (min C), CDS 303 (min C) -> not met in synthetic profile
+  prereqBad.semesters[0]!.courses[0] = { code: 'CDS 403', credits: 3, why: '', satisfies: [] }
+  const prevCds = restoreState({ ...profile, student: { ...profile.student, program: ['BS Computational&Data Sciences'], majors: ['Computational & Data Sciences'] } }, GOAL, [good('A')], OPTS)
+  const { transport: t2 } = fake([reviseOf([prereqBad])])
+  const res2 = await runRevision({ ...profile, student: { ...profile.student, program: ['BS Computational&Data Sciences'], majors: ['Computational & Data Sciences'] } }, prevCds, 'CDS 403 바로 넣어줘', t2, { ...OPTS, targetId: 'A', repair: false })
+  expect(res2.ok).toBe(true)
+  if (!res2.ok) return
+  expect(res2.state.validation.strategies[0]?.issues.some((i) => i.kind === 'prereq' && i.code === 'CDS 403' && i.severity === 'error')).toBe(true)
+  expect(res2.state.validation.severe.some((s) => s.includes('CDS 403'))).toBe(true)
+})

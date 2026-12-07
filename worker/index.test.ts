@@ -173,3 +173,22 @@ test('a consent-refused call spends no daily budget', async () => {
   for (let i = 0; i < 3; i++) expect((await handle(post('/api/analyze', body(), '198.51.100.8'), env, { callChain: run })).status).toBe(403)
   expect((await handle(post('/api/analyze', body({ consent: true }), '198.51.100.8'), env, { callChain: run })).status).toBe(503)
 })
+
+test('/api/advise validates candidates, respects consent gating, and forwards advise schema', async () => {
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai' }
+  const bad = await handle(post('/api/advise', { ...body(), candidates: [] }, '198.51.100.11'), env, { callChain: okChain() as unknown as typeof callChain })
+  expect(bad.status).toBe(400)
+
+  const advisePayload = {
+    ...body(),
+    candidates: [{ id: 'standard', name: 'Steady pace', graduationTerm: 'Fall 2029', terms: 6, summers: 0, maxLoad: 15, openCredits: 30, semesters: [] }],
+  }
+  const gated = await handle(post('/api/advise', advisePayload, '198.51.100.12'), freeGemini, { callChain: okChain() as unknown as typeof callChain })
+  expect(gated.status).toBe(403)
+
+  const run = okChain()
+  const okRes = await handle(post('/api/advise', advisePayload, '198.51.100.13'), env, { callChain: run as unknown as typeof callChain })
+  expect(okRes.status).toBe(503)
+  expect(run).toHaveBeenCalledTimes(1)
+  expect(run.mock.calls[0]?.[1]).toMatchObject({ schemaName: 'advise_response' })
+})

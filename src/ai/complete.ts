@@ -168,6 +168,7 @@ export function completeStrategy(input: Strategy, o: CompleteOptions): { strateg
   const level = (c: StrategyCourse): number => Number(/\d{3}/.exec(normalizeCode(c.code))?.[0] ?? 0)
   // placeholders first, then courses that fill no named requirement, then lower-level, then the rest
   const priority = (c: StrategyCourse): number => (FREE_RE.test(normalizeCode(c.code)) ? 0 : c.satisfies.length === 0 ? 1 : level(c) < 300 ? 2 : 3)
+  const pinnedCodes = new Set((o.constraints.registered ?? []).map(normalizeCode))
   const place = (course: StrategyCourse, after: string): void => {
     const target = sorted().find((r) => compareTerms(r.term, after) > 0 && !isOff(r) && credits(r) + course.credits <= loadLimit(r)) ?? appendRow()
     target.courses.push(course)
@@ -176,7 +177,7 @@ export function completeStrategy(input: Strategy, o: CompleteOptions): { strateg
   for (const row of [...sorted()]) {
     if (isOff(row)) continue
     while (credits(row) > loadLimit(row)) {
-      const movable = row.courses.filter((c) => !needed.has(normalizeCode(c.code))).sort((a, b) => priority(a) - priority(b) || b.credits - a.credits)
+      const movable = row.courses.filter((c) => !needed.has(normalizeCode(c.code)) && !pinnedCodes.has(normalizeCode(c.code))).sort((a, b) => priority(a) - priority(b) || b.credits - a.credits)
       const pick = movable[0]
       if (!pick) {
         report.stuck.push(row.term)

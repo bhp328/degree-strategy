@@ -157,7 +157,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const notedNext0 = addNextTermLeaveNote(constraints, req.context.standing.nextTerm, lang2, noted)
   const core = Object.entries(resolveProgram(profile.student)?.keyCourses ?? {}).filter(([k]) => /core/i.test(k)).flatMap(([, v]) => (Array.isArray(v) ? v : [v]).filter((x) => !/\bor\b/i.test(x)).flatMap(codesIn))
   const st = req.context.standing
-  const notedNext = addPlanTotals(Math.max(st.creditsToGraduate, st.upperToGraduate), lang2, addCoreCrossCheck(profile, core, lang2, addFairfaxRules(constraints, lang2, notedNext0)))
+  const notedNext = addPlanTotals(Math.max(st.creditsToGraduate, st.upperToGraduate), lang2, addCoreCrossCheck(profile, core, lang2, addFairfaxRules(constraints, lang2, notedNext0, profile)))
   validation = validateStrategies(profile, addLastTermNotes(validateStrategies(profile, notedNext.strategies, validateCtx).strategies, lang2), validateCtx)
 
   const strategies = validation.strategies.map((v) => v.strategy)

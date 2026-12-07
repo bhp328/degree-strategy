@@ -1,6 +1,7 @@
 import type { GoalConstraints } from './constraints.ts'
 import { regularTermsFrom } from './constraints.ts'
 import type { AiFinding, Claim, Strategy } from './schema.ts'
+import { compareTerms, parseTerm, termIndex } from '../lib/terms.ts'
 import type { AcademicProfile } from '../lib/types.ts'
 import type { ValidatedStrategy } from './validate.ts'
 
@@ -110,8 +111,23 @@ function addOnce(parts: Parts, f: AiFinding | null, q: string | null, claim?: (s
   }
 }
 
+function countRegularTermsDone(attempts: readonly { term: string; status: string }[]): number {
+  const seen = new Set<number>()
+  for (const a of attempts) {
+    if (a.status !== 'completed' && a.status !== 'in_progress' && a.status !== 'taken') continue
+    const t = parseTerm(a.term)
+    if (t && t.season !== 'Summer') seen.add(termIndex(t))
+  }
+  return seen.size
+}
+
 /** A student who asks for Fairfax terms is on the Mason Korea track: state the transition rules (official policy). */
-export function addFairfaxRules(c: GoalConstraints, lang: Lang, parts: Parts): ReturnType<typeof addOnce> {
+export function addFairfaxRules(
+  c: GoalConstraints,
+  lang: Lang,
+  parts: Parts,
+  opts?: { regularTermsDone?: number } | Pick<AcademicProfile, 'attempts'>,
+): ReturnType<typeof addOnce> {
   if (c.lastN?.campus !== 'Fairfax' && c.fairfaxTerms.length === 0) return addOnce(parts, null, null)
   const ko = lang === 'ko'
   const f: AiFinding = {
@@ -130,7 +146,42 @@ export function addFairfaxRules(c: GoalConstraints, lang: Lang, parts: Parts): R
     : ko
       ? '저는 6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition Application 마감은 언제인가요?'
       : 'Am I on the 6-7 or 7-8 plan, and when is the Fairfax Transition Application due?'
-  return addOnce(parts, f, q)
+  const base = addOnce(parts, f, q)
+
+  const done = opts ? ('attempts' in opts ? countRegularTermsDone(opts.attempts) : opts.regularTermsDone) : undefined
+  if (done === undefined) return base
+
+  const earlySummaries: string[] = []
+  const strategies = base.strategies.map((s) => {
+    let semOrdinal = done
+    const early: { term: string; semOrdinal: number }[] = []
+    for (const m of [...s.semesters].sort((a, b) => compareTerms(a.term, b.term))) {
+      const t = parseTerm(m.term)
+      if (m.kind === 'study' && t && t.season !== 'Summer' && m.courses.length > 0) {
+        semOrdinal++
+        if (m.campus === 'Fairfax' && semOrdinal < 6) early.push({ term: m.term, semOrdinal })
+      }
+    }
+    if (early.length === 0) return s
+    const termsLabel = early.map((e) => (ko ? `${e.term}(${e.semOrdinal}학기째)` : `${e.term} (semester ${e.semOrdinal})`)).join(', ')
+    earlySummaries.push(`${s.name || s.id}: ${termsLabel}`)
+    const note = ko
+      ? `${termsLabel}가 6학기보다 빨라요. Mason Korea 4년 계획은 보통 1–5학기(6–7 계획) 또는 1–6학기(7–8 계획) 이수와 GPA 2.0 이상 후 Fairfax 전환을 진행하므로 확인이 필요해요.`
+      : `${termsLabel} is earlier than semester 6: Mason Korea four-year plans normally require completing semesters 1–5 (6–7 plan) or 1–6 (7–8 plan) with GPA >= 2.0 before Fairfax transition (confirm eligibility).`
+    return s.risks.some((r) => r.text === note) ? s : { ...s, risks: [{ text: note, basis: 'confirm' as const }, ...s.risks] }
+  })
+
+  if (earlySummaries.length === 0) return { ...base, strategies }
+
+  const earlyTitle = ko ? 'Fairfax 전환 학기가 6학기보다 빠름 (확인 필요)' : 'Fairfax transition earlier than semester 6 (confirm)'
+  const earlyDetail = ko
+    ? `${earlySummaries.join(' / ')} — Mason Korea 4년 계획은 보통 1–5학기(6–7 계획) 또는 1–6학기(7–8 계획)를 마치고 GPA 2.0 이상일 때 Fairfax로 전환하므로 조기 전환 가능 여부를 확인하세요.`
+    : `${earlySummaries.join(' / ')} — Mason Korea four-year plans normally require completing semesters 1–5 (6–7 plan) or 1–6 (7–8 plan) with GPA >= 2.0 before Fairfax transition; confirm early transition eligibility.`
+  const findings = base.findings.some((x) => x.title === earlyTitle)
+    ? base.findings
+    : [...base.findings, { kind: 'risk' as const, title: earlyTitle, detail: earlyDetail, basis: 'confirm' as const, severity: 'high' as const }]
+
+  return { ...base, findings, strategies }
 }
 
 /** Program core courses that are neither taken nor anywhere in the audit: the audit may be incomplete or the rule changed. */

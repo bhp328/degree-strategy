@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { CONTEXT_TOKEN_BUDGET, buildAnalyzeRequest, estimateTokens, renderContext } from './context'
-import { ADVISE_SYSTEM_PROMPT, REVISE_SYSTEM_PROMPT, SYSTEM_PROMPT, buildAnalyzeMessages, buildReviseMessages } from './prompt'
+import { ADVISE_SYSTEM_PROMPT, REVISE_SYSTEM_PROMPT, SYSTEM_PROMPT, buildAdviseMessages, buildAnalyzeMessages, buildReviseMessages } from './prompt'
 import { buildRepairRequest } from './repair'
 import { parseGoalConstraints } from './constraints'
 import { completePlan, strat, sem, freeCodes, syntheticProfile } from './testkit'
@@ -55,10 +55,34 @@ test('the system prompt requires strategies that differ in term structure, and t
   expect(estimateTokens(SYSTEM_PROMPT)).toBeLessThanOrEqual(2500)
 })
 
-test('ADVISE_SYSTEM_PROMPT covers financial trade-offs and waitlist/backup actions', () => {
+test('ADVISE_SYSTEM_PROMPT covers grounded reasoning, trade-offs, uncertainties, and fits token budget', () => {
+  expect(estimateTokens(ADVISE_SYSTEM_PROMPT)).toBeLessThanOrEqual(2000)
+  const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-06', lang: 'ko' })
+  const m = buildAdviseMessages({
+    goal: req.goal,
+    lang: req.lang,
+    context: req.context,
+    candidates: [{ id: 'standard', name: '표준 속도', graduationTerm: 'Fall 2029', terms: 6, summers: 0, maxLoad: 15, openCredits: 30, semesters: [] }],
+  })
+  expect(estimateTokens(m.system) + estimateTokens(m.user)).toBeLessThanOrEqual(5300)
+
+  // Why this plan & these courses (GPA, prerequisites, registered courses, goals)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/GPA/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/prerequisites/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/registered courses/i)
+  // Trade-offs & opportunity cost (graduation shift, Songdo >16 vs Fairfax >15, summer, 3rd+ Fairfax, GPA/workload risk)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/opportunity cost/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/graduation term shift/i)
   expect(ADVISE_SYSTEM_PROMPT).toMatch(/17-18 cr/)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/Songdo >16 cr/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/Fairfax >15 cr/i)
   expect(ADVISE_SYSTEM_PROMPT).toMatch(/summer/i)
   expect(ADVISE_SYSTEM_PROMPT).toMatch(/3rd\+ regular Fairfax/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/GPA\/workload risk/i)
+  // Explicit uncertainties & waitlist/backup actions
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/unconfirmed/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/in-progress.*conditional/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/waitlisted courses are NOT enrolled/i)
   expect(ADVISE_SYSTEM_PROMPT).toMatch(/waitlist/i)
   expect(ADVISE_SYSTEM_PROMPT).toMatch(/backup/i)
 })

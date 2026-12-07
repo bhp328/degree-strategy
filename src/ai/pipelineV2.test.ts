@@ -77,3 +77,33 @@ test('auditor B1/B8 regressions: ignores unmentioned echoed constraints and drop
   expect(r.state.response.nextActions).toEqual(['Check Mason email daily for 48h waitlist overrides'])
   expect(r.state.response.advisorQuestions).not.toContain('Should I take FAKE 404?')
 })
+
+test('Fairfax timing annotation: flags confirm note when Fairfax regular semesters fall earlier than semester 6, and stays quiet at semester 6+', async () => {
+  // syntheticProfile() has 3 regular terms done (Fall 2024, Spring 2025, Fall 2025).
+  // Asking for Spring 2027 (semester 4) and Fall 2027 (semester 5) at Fairfax places Fairfax earlier than semester 6.
+  const early = await runAnalysisV2(
+    syntheticProfile(),
+    'Spring 2027와 Fall 2027을 Fairfax에서 듣고 싶어요.',
+    fake(),
+    { asOf: '2026-12-06', lang: 'ko' },
+  )
+  expect(early.ok).toBe(true)
+  if (!early.ok) return
+  const earlyFinding = early.state.response.findings.find((f) => f.title === 'Fairfax 전환 학기가 6학기보다 빠름 (확인 필요)')
+  expect(earlyFinding).toBeDefined()
+  expect(earlyFinding?.basis).toBe('confirm')
+  expect(earlyFinding?.detail).toMatch(/1–5학기\(6–7 계획\)/)
+  expect(earlyFinding?.detail).toMatch(/GPA 2\.0/)
+  expect(early.state.response.strategies.every((s) => s.risks.some((r) => r.basis === 'confirm' && r.text.includes('6학기보다 빨라요')))).toBe(true)
+
+  // Asking for Spring 2028 (sem 6) and Fall 2028 (sem 7) is 6+ -> no early-Fairfax confirm warning
+  const onTime = await runAnalysisV2(
+    syntheticProfile(),
+    'I want Spring 2028 and Fall 2028 at Fairfax.',
+    fake(),
+    { asOf: '2026-12-06', lang: 'en' },
+  )
+  expect(onTime.ok).toBe(true)
+  if (!onTime.ok) return
+  expect(onTime.state.response.findings.some((f) => f.title === 'Fairfax transition earlier than semester 6 (confirm)')).toBe(false)
+})

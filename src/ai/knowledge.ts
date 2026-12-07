@@ -67,9 +67,11 @@ const ALWAYS = ['degree-minimums', 'prerequisite-min-grades', 'fairfax-two-semes
 
 const TOPICS: { re: RegExp; ids: string[] }[] = [
   { re: /leave|loa\b|military|army|enlist|conscript|service|sabbatical|gap|intern|휴학|군|입대|입영|인턴|복학/i, ids: ['leave-of-absence', 'military-leave', 'military-delayed-enlistment', 're-enrollment'] },
+  { re: /\bcpt\b|\bopt\b|f-1|visa|work auth|미국\s*(?:인턴|취업)|비자/i, ids: ['cpt-oips-two-semester'] },
   { re: /fairfax|transition|main campus|페어팩스|편입학|교환|송도|songdo|campus/i, ids: ['fairfax-application', 'fairfax-plan-semesters', 'fairfax-eligibility', 'fairfax-two-semester-rule'] },
   { re: /repeat|retake|re-take|replace|improve|redo|재수강|다시 ?듣|성적 ?(?:개선|올)/i, ids: ['repeat-policy', 'gpa-calculation'] },
   { re: /gpa|grade|probation|warning|standing|protect|dean|평점|학점 ?(?:관리|보호)|학사경고|성적/i, ids: ['gpa-calculation', 'academic-standing', 'credit-load-restricted', 'grade-points'] },
+  { re: /merit|scholar|장학/i, ids: ['deans-merit-conditional'] },
   { re: /summer|여름|계절/i, ids: ['summer-term-mason-korea', 'credit-load', 'tuition-credit-band'] },
   { re: /overload|heavy|credits? (?:per|a) (?:term|semester)|\b1[5-9]\b ?(?:credits|cr)|too many|load|부담|과부하|초과|많이 ?듣/i, ids: ['credit-load', 'credit-load-restricted', 'tuition-credit-band'] },
   { re: /tuition|cost|fee|money|budget|pay|bill|학비|등록금|돈|비용/i, ids: ['tuition-credit-band', 'fairfax-tuition-cliff'] },
