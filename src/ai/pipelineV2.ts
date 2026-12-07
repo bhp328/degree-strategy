@@ -62,9 +62,17 @@ export function unionConstraints(preset: GoalConstraints, parsed: GoalConstraint
     ...(preset.lastN ?? parsed.lastN ? { lastN: preset.lastN ?? parsed.lastN } : {}),
     ...(preset.perTermCredits ?? parsed.perTermCredits ? { perTermCredits: preset.perTermCredits ?? parsed.perTermCredits } : {}),
     ...(preset.military ?? parsed.military ? { military: preset.military ?? parsed.military } : {}),
+    ...(preset.noFairfax ? { noFairfax: true } : {}),
     ...(preset.registered?.length || parsed.registered?.length ? { registered: uniq([...(preset.registered ?? []), ...(parsed.registered ?? [])]) } : {}),
   }
 }
+
+/**
+ * Every Mason Korea student must spend two regular semesters at Fairfax (knowledge: fairfax-two-semester-rule),
+ * normally the last two. Without a stated choice, plans put them there; "not going" or named terms win.
+ */
+export const withFairfaxDefault = (c: GoalConstraints, campus: string | null): GoalConstraints =>
+  campus === 'Songdo' && !c.lastN && c.fairfaxTerms.length === 0 && !c.noFairfax ? { ...c, lastN: { n: 2, campus: 'Fairfax' } } : c
 
 /** A term with a credit ceiling (internship with classes) is a study term, whatever the goal text or model said. */
 const withoutCapped = (c: GoalConstraints, caps?: Record<string, number>): GoalConstraints =>
@@ -85,7 +93,7 @@ export function codePlans(profile: AcademicProfile, goal: string, opts: V2Option
   const prereqs = prereqMapFor(programId).map
   const studentCampus = studentCampusOf(profile)
   const parsed = parseGoalConstraints(goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms })
-  const constraints = withoutCapped(opts.preset ? unionConstraints(opts.preset, parsed) : parsed, opts.termCaps)
+  const constraints = withFairfaxDefault(withoutCapped(opts.preset ? unionConstraints(opts.preset, parsed) : parsed, opts.termCaps), studentCampus)
   const list = plans({ profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints, termCaps: opts.termCaps })
   const validation = validateStrategies(profile, list.map((c) => c.strategy), { programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus, lang: ko ? 'ko' : 'en', prereqs })
   return { nextTerm: req.context.standing.nextTerm, constraints, candidates: list, validation }
@@ -102,7 +110,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const studentCampus = studentCampusOf(profile)
   const hints = { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }
   const parsedGoal = parseGoalConstraints(req.goal, hints)
-  const fromGoal = withoutCapped(opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal, opts.termCaps)
+  const fromGoal = withFairfaxDefault(withoutCapped(opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal, opts.termCaps), studentCampus)
   const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId), termCaps: opts.termCaps }
   let constraints = fromGoal
   let list = plans({ ...base, constraints })

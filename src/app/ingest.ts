@@ -96,8 +96,8 @@ export async function ingestFiles(files: File[], gpaWarn: (a: string, b: string)
   return { profile, docs }
 }
 
-/** Loads the synthetic sample documents (lazy: fixtures are test data and stay out of the main bundle). */
+/** Loads the synthetic sample student: a typical Mason Korea CDS sophomore (lazy, out of the main bundle). */
 export async function sampleProfile(): Promise<AcademicProfile> {
-  const fx = await import('../lib/fixtures')
-  return buildProfile({ transcriptText: fx.TRANSCRIPT_TEXT, auditText: fx.AUDIT_TEXT })
+  const fx = await import('../lib/sampleKorea')
+  return buildProfile({ transcriptText: fx.SAMPLE_TRANSCRIPT, auditText: fx.SAMPLE_AUDIT })
 }

@@ -28,6 +28,8 @@ export interface Slot {
   major: boolean
   /** Human note on why it is in the plan (requirement text for open slots). */
   note: string
+  /** For open slots: the rule they stand for (lets a planned course with the right attribute fill it). */
+  rule?: StillNeededOption
 }
 
 export interface ScheduleInput {
@@ -251,10 +253,25 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
       const what = [...o.patterns, ...o.attributes].join(', ') || b.title
       while (need > 0) {
         const upper = levelOfPool(o) >= 3
-        slots.push({ code: freeCode(upper), credits: DEFAULT_CREDITS, satisfies: [b.title], kind: 'open', major, note: ko ? `${b.title}: ${what} 중 1과목 (직접 선택)` : `${b.title}: one course from ${what} (your choice)` })
+        slots.push({ code: freeCode(upper), credits: DEFAULT_CREDITS, satisfies: [b.title], kind: 'open', major, rule: o, note: ko ? `${b.title}: ${what} 중 1과목 (직접 선택)` : `${b.title}: one course from ${what} (your choice)` })
         need -= o.unit === 'courses' ? 1 : DEFAULT_CREDITS
       }
     }
+  }
+
+  // attribute checks overlay other requirements (Writing Intensive: CDS 302 is both a major course and the WI
+  // course): an open slot goes when a named course already in the plan carries the attribute or the code
+  const named = () => [...registered, ...slots.filter((x) => x.kind === 'named' || x.kind === 'pool').map((x) => x.code)]
+  // one planned course fills one open slot per rule (two slots of one rule need two courses)
+  const used = new Map<StillNeededOption, Set<string>>()
+  for (const sl of [...slots]) {
+    const o = sl.rule
+    if (sl.kind !== 'open' || !o) continue
+    const taken = used.get(o) ?? new Set<string>()
+    const hit = named().find((c) => !taken.has(c) && fits(c, o, attrs))
+    if (!hit) continue
+    used.set(o, taken.add(hit))
+    slots.splice(slots.indexOf(sl), 1)
   }
 
   // prerequisites that neither the record nor the plan covers yet

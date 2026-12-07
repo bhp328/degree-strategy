@@ -62,6 +62,7 @@ export function toConstraints(a: QuickAnswers, nextTerm: string): GoalConstraint
     if (a.next === 'military') c.military = { terms: n, assumed: a.awayTerms === undefined, start }
   }
   if (a.fairfax === 'lastTwo') c.lastN = { n: 2, campus: 'Fairfax' }
+  if (a.fairfax === 'no') c.noFairfax = true
   if (a.fairfax === 'term' && a.fairfaxTerm && !c.leaveTerms.includes(a.fairfaxTerm)) c.fairfaxTerms = [a.fairfaxTerm]
   if (a.load) c.perTermCredits = a.load
   return c

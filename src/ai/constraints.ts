@@ -11,6 +11,8 @@ export interface GoalConstraints {
   /** Terms the student will not attend classes (leave, military, internship). "Season YYYY". */
   leaveTerms: string[]
   /** Terms that must be on the Fairfax campus. */
+  /** The student said they will not go to Fairfax (no default last-two-terms placement). */
+  noFairfax?: boolean
   fairfaxTerms: string[]
   /** The last N regular study terms (up to graduation) must be on this campus. */
   lastN?: { n: number; campus: RuleCampus }
