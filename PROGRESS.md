@@ -2,9 +2,10 @@
 
 - **남은 일 (중요)**
   - **PatriotAI 키를 2027-03-07까지 교체한다.** `npx wrangler secret put PATRIOTAI_API_KEY`로 새 키만 넣으면 된다.
-  - 배포: 사용자가 docs/DEPLOY.md대로 직접 실행 (Turnstile 위젯 만들기 → 비밀 값 넣기 → 배포). 마감 2026-12-11.
+  - 배포: 사용자 승인 후 `scripts/deploy-beta.sh --go` (Cloudflare 로그인 확인됨, Worker·D1 아직 없음, 주소 degree-strategy.reclaim-evidence.workers.dev). 마감 2026-12-11.
   - 휴대폰 실기기 흐름 확인 (390px 에뮬레이션은 통과).
-  - 블라인드 비교: 한국어 사례는 모두 승, 영어 2사례(Fairfax·여름 가속)는 9번 중 2승. 남은 약점은 빈칸 선택과목이 많은 것과 여름 상한 6학점 가정 (docs/research/model-eval-2026-12-07.md).
+  - 블라인드 비교: 한국어 사례 모두 승. 영어 2사례는 수정 후 4번 모두 승. 남은 약점은 빈칸 선택과목이 많은 것과 여름 상한 6학점 가정 (docs/research/model-eval-2026-12-07.md).
+  - 학습용 저장 동의를 필수로 할지는 사용자 결정 대기 (DIRECTIVES #13). AI 전송 동의는 필수로 구현됨.
   - OpenRouter 키는 아직 없다 (무료 계정, 결제수단 등록 없이). 없으면 그 단계만 건너뛴다.
   - CDS 외 전공은 "준비 중(베타)"로 표시. 실제 Audit로 검증 안 됨.
 - **확인된 상태**
