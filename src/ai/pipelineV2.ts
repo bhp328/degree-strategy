@@ -40,11 +40,15 @@ function plans(inp: ScheduleInput): Candidate[] {
   return buildCandidates(inp).map((c) => ({ ...c, strategy: { ...c.strategy, id: c.policy } }))
 }
 
-function merge(list: readonly Candidate[], advice: AdviseResponse | null): Strategy[] {
+const HANGUL = /[가-힯]/
+function merge(list: readonly Candidate[], advice: AdviseResponse | null, lang: 'ko' | 'en' = 'ko'): Strategy[] {
+  // an English answer keeps only English prose (the model sometimes slips into Korean)
+  const fits = (text: string): boolean => lang === 'ko' || !HANGUL.test(text)
   return list.map((c) => {
     const a = advice?.options.find((o) => o.id === c.strategy.id)
     if (!a) return c.strategy
-    return { ...c.strategy, thesis: a.thesis || c.strategy.thesis, pros: a.pros, cons: a.cons, risks: [...a.risks, ...c.strategy.risks] }
+    const keep = <T extends { text: string }>(xs: T[]): T[] => xs.filter((x) => fits(x.text))
+    return { ...c.strategy, thesis: a.thesis && fits(a.thesis) ? a.thesis : c.strategy.thesis, pros: keep(a.pros), cons: keep(a.cons), risks: [...keep(a.risks), ...c.strategy.risks] }
   })
 }
 
@@ -118,7 +122,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   }
 
   const validateCtx: ValidateContext = { programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus, lang: lang2, prereqs }
-  let validation = validateStrategies(profile, merge(list, advice), validateCtx)
+  let validation = validateStrategies(profile, merge(list, advice, lang2), validateCtx)
   const ver = verifyAiText({ profile, findings: advice.findings, strategies: validation.strategies.map((v) => v.strategy), policyIds: req.context.policyIds, programId, prereqs, probeTerm: req.context.standing.nextTerm })
   const verification = { ...emptyVerification(), dropped: ver.dropped, downgraded: ver.downgraded }
   const noted = addMilitaryAssumption(constraints, lang2, { findings: ver.findings, advisorQuestions: advice.advisorQuestions, strategies: ver.strategies })

@@ -109,7 +109,7 @@ export function buildAdviseMessages(req: AdviseRequest): ChatMessages {
 
 const langLine = (lang: string | undefined, goal: string): string => {
   const ko = lang ? lang.startsWith('ko') : /[가-힯]/.test(goal)
-  return ko ? 'Answer in Korean.' : 'Answer in the same language as the goal.'
+  return ko ? 'Answer in Korean.' : /[가-힯]/.test(goal) ? 'Answer in the same language as the goal.' : 'Answer in English: every name, thesis, pro, con, risk and note.'
 }
 
 /** Strips characters that could break out of the delimiters or hide text. */

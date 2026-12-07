@@ -99,3 +99,10 @@ test('a stated load is a ceiling for every plan, not just the goal plan', () => 
     for (const m of c.strategy.semesters.filter((x) => x.kind !== 'summer')) expect(credits([m]), `${c.policy} ${m.term}`).toBeLessThanOrEqual(15)
   }
 })
+
+test('a Fairfax request makes the other terms Songdo, even if the record says Fairfax', () => {
+  const rows = schedule({ ...input({ lastN: { n: 2, campus: 'Fairfax' } }), studentCampus: 'Fairfax' }, POLICIES.standard)
+  const regular = rows.filter((m) => m.kind === 'study' && m.courses.length > 0)
+  expect(regular.slice(-2).every((m) => m.campus === 'Fairfax')).toBe(true)
+  expect(regular.slice(0, -2).every((m) => m.campus === 'Songdo')).toBe(true)
+})

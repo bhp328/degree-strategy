@@ -236,7 +236,10 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
   const have = passedOrTaking(inp.profile)
   const left = [...order]
   const semesters: StrategySemester[] = []
-  const home: RuleCampus = inp.studentCampus ?? 'Fairfax'
+  // asking to go to Fairfax for some terms only makes sense for a Mason Korea student: the other terms are Songdo,
+  // even when the record's campus field says Fairfax (transcripts often show the main campus)
+  const wantsFairfaxLater = c.lastN?.campus === 'Fairfax' || c.fairfaxTerms.length > 0
+  const home: RuleCampus = wantsFairfaxLater ? 'Songdo' : inp.studentCampus ?? 'Fairfax'
   let t = parseTerm(inp.startTerm)
   for (let i = 0; t && left.length > 0 && i < MAX_TERMS; i++, t = nextTerm(t, { includeSummer: true })) {
     const term = formatTerm(t)
