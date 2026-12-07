@@ -1,4 +1,4 @@
-import { computeStanding, isUpperLevel, validatePlan, type PrereqExpr, type PrereqMap } from '../lib/engine.ts'
+import { computeStanding, courseNumber, isUpperLevel, validatePlan, type PrereqExpr, type PrereqMap } from '../lib/engine.ts'
 import { gradePoints, isPassingGrade, meetsMinGrade } from '../lib/grades.ts'
 import { matchesOption, matchesPattern } from '../lib/match.ts'
 import { compareTerms, formatTerm, nextTerm, parseTerm } from '../lib/terms.ts'
@@ -181,10 +181,12 @@ export function auditCredits(profile: AcademicProfile, code: string): number {
     return undefined
   }
   // a course the audit lists but the student has not taken: "CDS 151 | Data Ethics … | 1 CREDITS"
+  // parseAudit stores untaken listed courses in block.rules[].text / stillNeeded.options[].text (and/or rawLines)
   const listed = (bs: readonly RequirementBlock[]): number | undefined => {
     for (const b of bs) {
-      for (const l of b.rawLines) {
-        const m = l.startsWith(code + ' |') ? /\|\s*(\d+)\s*CREDITS/i.exec(l) : null
+      const lines = [...b.rawLines, ...b.rules.map((r) => r.text), ...b.stillNeeded.options.map((o) => o.text)]
+      for (const l of lines) {
+        const m = l.startsWith(code + ' |') ? /\|\s*(\d+(?:\.\d+)?)\s*CREDITS?/i.exec(l) : null
         if (m) return Number(m[1])
       }
       const deeper = listed(b.children)
@@ -196,6 +198,25 @@ export function auditCredits(profile: AcademicProfile, code: string): number {
 }
 
 const bracket = (a: string): string => /\[([A-Z0-9]+)\]\s*$/.exec(a)?.[1] ?? a
+
+const isApexRule = (title: string, o: StillNeededOption): boolean =>
+  /mason\s*apex/i.test(title) || o.attributes.some((a) => bracket(a) === 'UAPX')
+
+function openSlotNote(title: string, o: StillNeededOption, credits: number, ko: boolean): string {
+  if (isApexRule(title, o)) {
+    return ko ? `Mason Apex · ${credits}학점 (승인 과목 확인 필요)` : `Mason Apex · ${credits} cr (confirm approved course)`
+  }
+  if (/science or engineering/i.test(title)) {
+    return ko ? `Science or Engineering · ${credits}학점 (속성 확인 필요)` : `Science or Engineering · ${credits} cr (confirm attribute)`
+  }
+  if (/global context/i.test(title) || o.attributes.some((a) => bracket(a) === 'UGCX')) {
+    return ko ? `Global Contexts · ${credits}학점 (후보 미정)` : `Global Contexts · ${credits} cr (course TBD)`
+  }
+  if (/^arts$/i.test(title.trim()) || o.attributes.some((a) => bracket(a) === 'UFA')) {
+    return ko ? `Arts · ${credits}학점 (후보 미정)` : `Arts · ${credits} cr (course TBD)`
+  }
+  return ko ? `${title} · ${credits}학점 (후보 미정)` : `${title} · ${credits} cr (course TBD)`
+}
 
 /**
  * Mason Core attributes of courses the student registered for or is taking, so a registered ENGH 201 fills
@@ -267,10 +288,9 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
         need -= o.unit === 'courses' ? 1 : cr
       }
       // what code cannot pick (attribute rules, pools without known courses): an open slot the student fills in
-      const what = [...o.patterns, ...o.attributes].join(', ') || b.title
       while (need > 0) {
-        const upper = levelOfPool(o) >= 3
-        slots.push({ code: freeCode(upper), credits: DEFAULT_CREDITS, satisfies: [b.title], kind: 'open', major, rule: o, note: ko ? `${b.title}: ${what} 중 1과목 (직접 선택)` : `${b.title}: one course from ${what} (your choice)` })
+        const upper = levelOfPool(o) >= 3 || isApexRule(b.title, o)
+        slots.push({ code: freeCode(upper), credits: DEFAULT_CREDITS, satisfies: [b.title], kind: 'open', major, rule: o, note: openSlotNote(b.title, o, DEFAULT_CREDITS, ko) })
         need -= o.unit === 'courses' ? 1 : DEFAULT_CREDITS
       }
     }
@@ -363,20 +383,86 @@ function satisfied(e: PrereqExpr, have: ReadonlyMap<string, string | null>, same
 
 const KIND_RANK: Record<Slot['kind'], number> = { prereq: 0, named: 1, pool: 2, open: 3, upper: 4, free: 5 }
 
+function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
+  const out: T[] = []
+  const n = Math.max(a.length, b.length)
+  for (let i = 0; i < n; i++) {
+    if (i < a.length) out.push(a[i] as T)
+    if (i < b.length) out.push(b[i] as T)
+  }
+  return out
+}
+
+function slotLevel(s: Slot): number {
+  if (s.kind === 'open') {
+    if (s.rule && isApexRule(s.satisfies[0] ?? '', s.rule)) return 400
+    return isUpperLevel(s.code) ? 300 : 150
+  }
+  if (s.kind === 'upper') return 350
+  if (s.kind === 'free') return 100
+  return courseNumber(s.code) || 100
+}
+
+/**
+ * Orders slots into realistic term phases:
+ *  - `majorFirst`: front-loads prerequisites and major courses ahead of Mason Core / electives.
+ *  - Balanced (`standard`, `fast`, `light`, `goal`): places prerequisite bottlenecks and 100/200 courses
+ *    interleaved with lower-level Mason Core first, then 300-level courses, and leaves 400-level major
+ *    courses, Mason Apex, and upper-level electives for later regular terms (including Fairfax).
+ */
+function orderSlots(slots: readonly Slot[], depth: ReadonlyMap<string, number>, policy: Policy): Slot[] {
+  if (policy.majorFirst) {
+    return [...slots].sort(
+      (a, b) =>
+        (depth.get(b.code) ?? 0) - (depth.get(a.code) ?? 0) ||
+        Number(b.major) - Number(a.major) ||
+        KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
+        slotLevel(a) - slotLevel(b) ||
+        a.code.localeCompare(b.code),
+    )
+  }
+
+  const byLevel = (a: Slot, b: Slot) => slotLevel(a) - slotLevel(b) || KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.code.localeCompare(b.code)
+  const bottlenecks = slots
+    .filter((s) => (depth.get(s.code) ?? 0) > 0 || s.kind === 'prereq')
+    .sort((a, b) => (depth.get(b.code) ?? 0) - (depth.get(a.code) ?? 0) || byLevel(a, b))
+
+  const rest = slots.filter((s) => !bottlenecks.includes(s))
+  const earlyConcrete = rest.filter((s) => (s.kind === 'named' || s.kind === 'pool') && slotLevel(s) < 300).sort(byLevel)
+  const earlyOpen = rest.filter((s) => s.kind === 'open' && slotLevel(s) < 300).sort((a, b) => a.code.localeCompare(b.code))
+
+  const midConcrete = rest.filter((s) => (s.kind === 'named' || s.kind === 'pool') && slotLevel(s) >= 300 && slotLevel(s) < 400).sort(byLevel)
+  const midOpen = rest.filter((s) => s.kind === 'open' && slotLevel(s) >= 300 && slotLevel(s) < 400).sort((a, b) => a.code.localeCompare(b.code))
+
+  const lateConcrete = rest.filter((s) => (s.kind === 'named' || s.kind === 'pool') && slotLevel(s) >= 400).sort(byLevel)
+  const lateOpen = rest.filter((s) => s.kind === 'open' && slotLevel(s) >= 400).sort((a, b) => a.code.localeCompare(b.code))
+
+  const uppers = rest.filter((s) => s.kind === 'upper').sort((a, b) => a.code.localeCompare(b.code))
+  const frees = rest.filter((s) => s.kind === 'free').sort((a, b) => a.code.localeCompare(b.code))
+  const midUpperCount = Math.floor(uppers.length / 3)
+  const midUppers = uppers.slice(0, midUpperCount)
+  const lateUppers = uppers.slice(midUpperCount)
+
+  // Place lower-level free electives before the final senior/Fairfax 400+ & Apex terms so the last terms focus on upper-division & capstone work.
+  const midFill = [...frees, ...midUppers]
+  // Put lateConcrete (e.g., CDS 403/411) across the transition terms and Mason Apex at the end with late upper electives.
+  const lateSequence = [...lateConcrete, ...lateUppers.slice(0, Math.ceil(lateUppers.length / 2)), ...lateOpen, ...lateUppers.slice(Math.ceil(lateUppers.length / 2))]
+
+  return [
+    ...bottlenecks,
+    ...interleave(earlyConcrete, earlyOpen),
+    ...interleave([...midConcrete, ...midOpen], midFill),
+    ...lateSequence,
+  ]
+}
+
 export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slot[] = requirementSlots(inp)): StrategySemester[] {
   const c = inp.constraints
   // a stated per-term load is a ceiling for every plan (the goal plan uses it exactly)
   const stated = c.perTermCredits ? Math.max(6, Math.min(18, c.perTermCredits)) : undefined
   const load = stated === undefined ? policy.load : policy.id === 'goal' ? stated : Math.min(policy.load, stated)
   const depth = downstream(slots, inp.prereqs)
-  const order = [...slots].sort(
-    (a, b) =>
-      (depth.get(b.code) ?? 0) - (depth.get(a.code) ?? 0) ||
-      (policy.majorFirst ? Number(b.major) - Number(a.major) : 0) ||
-      KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
-      // lower-level free credits before upper-level ones keeps early terms realistic
-      a.code.localeCompare(b.code),
-  )
+  const order = orderSlots(slots, depth, policy)
   const have = passedOrTaking(inp.profile)
   const left = [...order]
   const pinned = [...(c.registered ?? [])]
@@ -420,6 +506,29 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
       sameTerm.add(s.code)
       credits += s.credits
       left.splice(left.indexOf(s), 1)
+    }
+    // Avoid an unnecessary non-final 10-credit part-time term when a 1-credit course (e.g. CDS 151) sits in a 12-cr policy
+    if (!summer && cap >= 12 && credits > 0 && credits < 12 && left.length > 0) {
+      const oneIdx = taken.findIndex((x) => x.credits === 1 && !c.registered?.includes(x.code))
+      if (oneIdx >= 0) {
+        const swap = left.find((s) => {
+          if (s.credits <= 1 || credits - 1 + s.credits > cap || credits - 1 + s.credits < 12) return false
+          const e = inp.prereqs[s.code]
+          return !e || satisfied(e, have, sameTerm)
+        })
+        if (swap) {
+          const [putBack] = taken.splice(oneIdx, 1)
+          if (putBack) {
+            sameTerm.delete(putBack.code)
+            credits -= putBack.credits
+            left.unshift({ code: putBack.code, credits: putBack.credits, satisfies: putBack.satisfies, kind: 'named', major: true, note: putBack.why })
+          }
+          taken.push({ code: swap.code, credits: swap.credits, why: swap.note, satisfies: swap.satisfies, ...(swap.kind === 'open' || swap.kind === 'upper' || swap.kind === 'free' ? { source: 'code-fill' as const } : {}) })
+          sameTerm.add(swap.code)
+          credits += swap.credits
+          left.splice(left.indexOf(swap), 1)
+        }
+      }
     }
     if (taken.length === 0) {
       // every remaining slot waits on a prerequisite that cannot be met: place the next one anyway (flagged by validation)

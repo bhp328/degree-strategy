@@ -7,9 +7,10 @@ import type { Semester as AppSemester } from '../app/model.ts'
 export type Lang = 'ko' | 'en'
 type SemesterLike = Pick<AppSemester, 'term' | 'kind' | 'campus'> & { courses: readonly { code: string; credits: number; satisfies?: readonly string[]; source?: string }[] }
 
-/** Regular-semester flat-rate tuition upper bound (Mason Korea: 12–16 cr). */
+/** Regular-semester flat-rate tuition upper bound (Mason Korea Songdo: 12–16 cr; Fairfax MK-rate: 12–15 cr). */
 export const FLAT_TUITION_MIN_CREDITS = 12
 export const FLAT_TUITION_MAX_CREDITS = 16
+export const FAIRFAX_FLAT_TUITION_MAX_CREDITS = 15
 /** Number of regular Fairfax transition semesters covered by the Mason Korea flat tuition rate. */
 export const FAIRFAX_MK_RATE_SEMESTERS = 2
 
@@ -17,10 +18,11 @@ export interface CostTerm {
   term: string
   credits: number
   campus: string | undefined
+  extraCredits?: number
 }
 
 export interface CostSignals {
-  /** Regular study terms exceeding 16 credits (extra per-credit tuition above the 12–16 cr flat band). */
+  /** Regular study terms exceeding the campus flat-rate cap (Songdo >16 cr; Fairfax >15 cr). */
   overloadTerms: CostTerm[]
   /** Summer terms with planned courses (billed separately per credit). */
   summerTerms: CostTerm[]
@@ -72,7 +74,8 @@ const isOpenSlot = (code: string, source?: string): boolean => source === 'code-
 
 /**
  * Computes factual tuition and billing signals for a semester plan based on Mason Korea / GMU policy:
- *  - 12–16 cr flat-rate band (>16 cr incurs per-credit overload tuition)
+ *  - Songdo 12–16 cr flat-rate band (>16 cr incurs per-credit overload tuition)
+ *  - Fairfax MK-rate 12–15 cr flat-rate band (>15 cr incurs per-credit overload tuition)
  *  - Summer courses billed separately per credit
  *  - First 2 regular Fairfax semesters pay Mason Korea flat rate; 3rd+ pays standard Fairfax out-of-state tuition
  *  - Non-final regular study terms under 12 cr trigger part-time per-credit billing & full-time/visa checks
@@ -94,8 +97,9 @@ export function costSignalsOf(semesters: readonly SemesterLike[], lang: Lang = '
     if (m.kind === 'study') {
       regularStudy.push({ sem: m, credits: cr })
     }
-    if (m.kind !== 'leave' && cr > FLAT_TUITION_MAX_CREDITS) {
-      overloadTerms.push({ term: m.term, credits: cr, campus: m.campus })
+    const bandMax = m.campus === 'Fairfax' ? FAIRFAX_FLAT_TUITION_MAX_CREDITS : FLAT_TUITION_MAX_CREDITS
+    if (m.kind !== 'leave' && cr > bandMax) {
+      overloadTerms.push({ term: m.term, credits: cr, campus: m.campus, extraCredits: Math.max(0, cr - bandMax) })
     }
   }
 
@@ -114,10 +118,11 @@ export function costSignalsOf(semesters: readonly SemesterLike[], lang: Lang = '
     tags.push(lang === 'ko' ? 'Fairfax 3학기+ 본교 학비' : '3rd+ Fairfax: full US tuition')
   }
   if (overloadTerms.length > 0) {
+    const extraTotal = overloadTerms.reduce((n, t) => n + (t.extraCredits ?? 0), 0)
     tags.push(
       lang === 'ko'
-        ? `17–18학점 추가 학비 (${overloadTerms.length}학기)`
-        : `Extra tuition >16cr (${overloadTerms.length})`,
+        ? `정액 초과 추가 학비 +${extraTotal}학점 (${overloadTerms.length}학기)`
+        : `Extra tuition +${extraTotal}cr (${overloadTerms.length})`,
     )
   }
   if (summerTerms.length > 0) {

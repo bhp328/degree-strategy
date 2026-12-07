@@ -194,3 +194,22 @@ test('a Fairfax request makes the other terms Songdo, even if the record says Fa
   expect(regular.slice(-2).every((m) => m.campus === 'Fairfax')).toBe(true)
   expect(regular.slice(0, -2).every((m) => m.campus === 'Songdo')).toBe(true)
 })
+
+describe('requirement-named open slots & balanced interleaving', () => {
+  test('open slots use clear requirement labels and never fabricate Apex or fake codes', () => {
+    const apex = blk('Mason Apex', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Mason Apex [UAPX]'] })] } as RequirementBlock['stillNeeded'] })
+    const arts = blk('Arts', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Arts [UFA]'] })] } as RequirementBlock['stillNeeded'] })
+    const gc = blk('Global Context Course', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Global Contexts [UGCX]'] })] } as RequirementBlock['stillNeeded'] })
+    const sci = blk('Science or Engineering', { remaining: 1, stillNeeded: { options: [opt({ attributes: ['Natural Science Overview [UNSO]'] })] } as RequirementBlock['stillNeeded'] })
+    const p = withBlocks([blk('Mason Core', { children: [arts, gc, apex] }), sci])
+    const slots = requirementSlots({ profile: p, prereqs: {}, lang: 'ko' })
+    const notes = slots.map((s) => s.note)
+    expect(notes).toContain('Arts · 3학점 (후보 미정)')
+    expect(notes).toContain('Global Contexts · 3학점 (후보 미정)')
+    expect(notes).toContain('Mason Apex · 3학점 (승인 과목 확인 필요)')
+    expect(notes).toContain('Science or Engineering · 3학점 (속성 확인 필요)')
+    const apexSlot = slots.find((s) => s.satisfies[0] === 'Mason Apex')
+    expect(apexSlot?.code).toMatch(/^FREE 3\d{2}$/)
+    expect(slots.some((s) => s.code === 'CDS 492')).toBe(false)
+  })
+})

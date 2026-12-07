@@ -416,5 +416,27 @@
     "catalogYear": "2026-2027",
     "checked": "2026-12-07",
     "confidence": "official"
+  },
+  {
+    "id": "cpt-oips-two-semester",
+    "title": "Curricular Practical Training (CPT) eligibility & two-semester rule",
+    "rule": "F-1 CPT requires completing at least two full-time regular F-1 semesters in the US before US internship authorization (Fairfax transition semesters). Summer terms, online classes, and Songdo semesters do not count toward the two-semester F-1 clock. Post-graduation CPT is not available; requires an internship offer, major-related credit enrollment, and prior OIPS authorization (confirm eligibility with OIPS).",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://oips.gmu.edu/cpt/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-07",
+    "confidence": "partial",
+    "partialReason": "Individual F-1 visa status, exact semester completion dates, major-related credit enrollment, and OIPS authorization are conditional and must be confirmed with OIPS."
+  },
+  {
+    "id": "deans-merit-conditional",
+    "title": "Dean's Merit Scholarship (conditional eligibility)",
+    "rule": "Mason Korea Dean's Merit Scholarship ($2,000/semester; application deadline 2026-12-13 23:55 KST) generally requires cumulative GPA >= 3.50, 30+ credits at disbursement/award, and full-time enrollment. A student with 15 earned credits and 16 in-progress credits (projected 31) may be conditionally eligible to apply, NOT guaranteed an award; stacking with entrance scholarships, disbursement rules, and leave-of-absence retention must be confirmed with Mason Korea Financial Aid and the official award letter. Fairfax Patriot Access ($3,000/term, up to 2 terms) is also conditional.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/scholarships-detail/scholarships-overview",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-07",
+    "confidence": "partial",
+    "partialReason": "Award selection, stacking limits with entrance scholarships, disbursement credit timing, and leave-of-absence retention depend on the official award letter and Mason Korea Financial Aid confirmation."
   }
 ]

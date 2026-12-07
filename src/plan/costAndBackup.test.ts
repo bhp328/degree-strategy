@@ -62,9 +62,9 @@ describe('costSignalsOf', () => {
     ]
 
     const ko = costSignalsOf(semesters, 'ko')
-    expect(ko.overloadTerms.map((t) => [t.term, t.credits])).toEqual([
-      ['Spring 2027', 18],
-      ['Fall 2028', 17],
+    expect(ko.overloadTerms.map((t) => [t.term, t.credits, t.extraCredits])).toEqual([
+      ['Spring 2027', 18, 2],
+      ['Fall 2028', 17, 2],
     ])
     expect(ko.summerTerms.map((t) => [t.term, t.credits])).toEqual([['Summer 2027', 6]])
     expect(ko.fairfaxRegularCount).toBe(3)
@@ -73,7 +73,7 @@ describe('costSignalsOf', () => {
     expect(ko.hasFlags).toBe(true)
     expect(ko.tags).toEqual([
       'Fairfax 3학기+ 본교 학비',
-      '17–18학점 추가 학비 (2학기)',
+      '정액 초과 추가 학비 +4학점 (2학기)',
       '여름 별도 학비 (1회)',
       '12학점 미만 파트타임 (1학기)',
     ])
@@ -81,10 +81,32 @@ describe('costSignalsOf', () => {
     const en = costSignalsOf(semesters, 'en')
     expect(en.tags).toEqual([
       '3rd+ Fairfax: full US tuition',
-      'Extra tuition >16cr (2)',
+      'Extra tuition +4cr (2)',
       'Separate summer tuition (1)',
       'Part-time <12cr (1)',
     ])
+  })
+
+  test('separates Songdo 12-16 cr band from Fairfax 12-15 cr MK-rate band (T18)', () => {
+    const songdo16 = costSignalsOf([sem('Fall 2027', 'Songdo', 'study', [course('CDS 230', 4), course('CDS 301'), course('CDS 302'), course('CDS 303'), course('ENGH 201')])], 'en')
+    expect(songdo16.overloadTerms).toEqual([])
+
+    const songdo17 = costSignalsOf([sem('Fall 2027', 'Songdo', 'study', [course('CDS 230', 4), course('CDS 301'), course('CDS 302'), course('CDS 303'), course('ENGH 201'), course('CDS 151', 1)])], 'en')
+    expect(songdo17.overloadTerms).toEqual([{ term: 'Fall 2027', credits: 17, campus: 'Songdo', extraCredits: 1 }])
+    expect(songdo17.tags).toEqual(['Extra tuition +1cr (1)'])
+
+    const fairfax16 = costSignalsOf([
+      sem('Fall 2030', 'Fairfax', 'study', [course('CDS 403', 4), course('CDS 411'), course('CDS 421'), course('FREE 301'), course('FREE 302')]),
+      sem('Spring 2031', 'Fairfax', 'study', [course('FREE 303'), course('FREE 304'), course('FREE 305'), course('FREE 306')]),
+    ], 'en')
+    expect(fairfax16.overloadTerms).toEqual([{ term: 'Fall 2030', credits: 16, campus: 'Fairfax', extraCredits: 1 }])
+
+    const fairfax17 = costSignalsOf([
+      sem('Fall 2030', 'Fairfax', 'study', [course('CDS 403', 4), course('CDS 411'), course('CDS 421'), course('FREE 301'), course('FREE 302'), course('CDS 151', 1)]),
+      sem('Spring 2031', 'Fairfax', 'study', [course('FREE 303'), course('FREE 304'), course('FREE 305'), course('FREE 306')]),
+    ], 'en')
+    expect(fairfax17.overloadTerms).toEqual([{ term: 'Fall 2030', credits: 17, campus: 'Fairfax', extraCredits: 2 }])
+    expect(fairfax17.tags).toEqual(['Extra tuition +2cr (1)'])
   })
 
   test('Fairfax summer with courses counts as summer tuition but not as a regular Fairfax semester', () => {
@@ -216,6 +238,15 @@ describe('verified GMU/Mason Korea policies & Patriot Web help i18n', () => {
     )
     expect(selectPolicyIds('수강신청 마감 대기 걸렸어요')).toContain('waitlist-closed-class')
     expect(selectPolicyIds('What if a class is closed or full with a waitlist?')).toContain('waitlist-closed-class')
+  })
+
+  test('conditional CPT two-semester and Dean\'s Merit entries exist and are marked confirm/partial', () => {
+    for (const id of ['cpt-oips-two-semester', 'deans-merit-conditional']) {
+      const p = getPolicy(id)
+      expect(p, id).toBeDefined()
+      expect(p?.checked).toBe('2026-12-07')
+      expect(p?.confidence).toBe('partial')
+    }
   })
 
   test('Patriot Web help paths reflect current Ellucian Student Dashboard navigation in KO and EN', () => {
