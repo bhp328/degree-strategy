@@ -126,7 +126,22 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
 
 export const analyze = (req: AnalyzeRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/analyze', req, signal)
 export const revise = (req: ReviseRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/revise', req, signal)
-export const advise = (req: AdviseRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/advise', req, signal)
+/**
+ * Same request, same answer: successful advice is kept in memory for this page (never on disk or a server), so pressing
+ * "AI 상담 받기" again with unchanged answers spends no free-tier quota. Cleared by "내 데이터 지우기".
+ */
+const adviseCache = new Map<string, ApiData>()
+const ADVISE_CACHE_MAX = 20
+export const clearAdviseCache = (): void => adviseCache.clear()
+export async function advise(req: AdviseRequest, signal?: AbortSignal): Promise<ApiData> {
+  const key = JSON.stringify({ ...req, turnstileToken: undefined })
+  const hit = adviseCache.get(key)
+  if (hit) return hit
+  const out = await post('/api/advise', req, signal)
+  if (adviseCache.size >= ADVISE_CACHE_MAX) adviseCache.delete(adviseCache.keys().next().value as string)
+  adviseCache.set(key, out)
+  return out
+}
 
 export async function health(): Promise<{ ok: boolean; provider?: string }> {
   try {

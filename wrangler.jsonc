@@ -14,16 +14,22 @@
     "run_worker_first": ["/api/*"]
   },
 
-  // Non-secret settings. Secrets (GEMINI_API_KEY, GROQ_API_KEY, TURNSTILE_SECRET) are NOT here:
+  // Non-secret settings. Secrets (PATRIOTAI_ENDPOINT, PATRIOTAI_API_KEY, TURNSTILE_SECRET, and optional
+  // GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY) are NOT here (owner steps: docs/DEPLOY.md):
   //   production:  npx wrangler secret put GEMINI_API_KEY   (etc.)
   //   local dev:   put them in .dev.vars (git-ignored); wrangler dev loads it.
   //
-  // PROVIDER_ORDER is the PUBLIC default and must stay privacy-safe: providers whose terms keep inputs out of
-  // training come first. Gemini is last and, while GEMINI_TIER is "free", runs only for students who ticked the
-  // consent box (worker/providers.ts). Set GEMINI_TIER to "paid" only after the key belongs to a billed project.
-  // Local dev may override order at launch (e.g. `--var PROVIDER_ORDER:gemini,groq`); the owner then ticks consent.
+  // PROVIDER_ORDER (owner decision 2026-12-07, docs/DIRECTIVES.md #9): PatriotAI (Mason's service) runs without
+  // consent; Gemini free tier, Groq and OpenRouter free models run only for students who chose free mode
+  // (worker/providers.ts). With none available the app still shows the code-built plans.
+  // Set GEMINI_TIER to "paid" only after the key belongs to a billed project.
+  // PatriotAI key must be rotated by 2027-03-07 (wrangler secret put PATRIOTAI_API_KEY).
   "vars": {
-    "PROVIDER_ORDER": "workers-ai,groq,gemini",
+    "PROVIDER_ORDER": "patriotai,gemini,groq,openrouter",
+    "PATRIOTAI_MODEL": "gpt-5.4,claude-sonnet-4-6",
+    "PATRIOTAI_TIMEOUT_MS": "60000",
+    "OPENROUTER_MODEL": "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free",
+    "TURNSTILE_REQUIRED": "1",
     "GEMINI_TIER": "free",
     "GEMINI_MODEL": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     "GEMINI_THINKING_LEVEL": "low",

@@ -113,7 +113,7 @@ export function buildContextPayload(profile: AcademicProfile, goal: string, opts
   for (const c of have) want.delete(c)
   const chains = renderChains(program?.id, want, 24).lines
 
-  const findings: Finding[] = computeFindings(profile, { prereqs, lang: opts.lang ?? 'ko' })
+  const findings: Finding[] = computeFindings(profile, { prereqs, lang: opts.lang ?? 'ko', startTerm: terms.next })
   const codeFindings = findings.slice(0, 6).map((f) => `[${f.severity}|${f.basis}] ${f.title}`.slice(0, 150))
 
   const mainBlock = (() => {
@@ -211,7 +211,7 @@ export function renderContext(c: ContextPayload): string {
       const n = Math.ceil(need / perTerm)
       return n <= 1 ? formatTerm(start) : formatTerm(nextTerms(start, n - 1, { includeSummer: false }).at(-1) ?? start)
     }
-    lines.push(`PLAN LENGTH (computed by code): ${need} cr still needed = ${Math.ceil(need / 15)} regular terms at 15 cr, ending ${finish(15)} (${finish(18)} at the 18 cr maximum). A plan that ends earlier is incomplete; leave terms add to the length.`)
+    lines.push(`PLAN LENGTH (computed by code): ${need} cr still needed = ${Math.ceil(need / 15)} regular terms at 15 cr, ending ${finish(15)} (${finish(18)} at the 18 cr maximum), fall/spring only; summers can end it earlier. A plan short of ${need} cr is incomplete; leave terms add to the length.`)
   }
   if (c.completed.length) lines.push(`COMPLETED (code grade term): ${c.completed.join('; ')}`)
   if (c.inProgress.length) lines.push(`IN PROGRESS: ${c.inProgress.join('; ')}`)

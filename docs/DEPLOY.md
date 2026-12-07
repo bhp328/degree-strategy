@@ -36,7 +36,7 @@ npx wrangler secret put PATRIOTAI_API_KEY
 npx wrangler secret put TURNSTILE_SECRET
 ```
 
-선택 (예비 공급자): `GROQ_API_KEY`, `GEMINI_API_KEY`도 같은 방식. Gemini 무료 키는 학생이 동의할 때만 쓰인다.
+선택 (무료 모드 예비): `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`도 같은 방식. 셋 다 학생이 무료 모드에 동의할 때만 쓰인다. 결제수단 등록은 하지 않는다.
 
 ## 배포
 
@@ -65,15 +65,17 @@ curl -s https://degree-strategy.<계정>.workers.dev/api/health
 
 | 이름 | 값 | 이유 |
 |---|---|---|
-| `PROVIDER_ORDER` | `patriotai,workers-ai,groq,gemini` | PatriotAI 1순위 (교수 허가, 학습 미사용 계약). 나머지는 장애 시 예비 |
+| `PROVIDER_ORDER` | `patriotai,gemini,groq,openrouter` | 사용자 결정(2026-12-07). PatriotAI만 동의 없이, 나머지는 무료 모드 동의 시. 모두 안 되면 AI 없는 코드 계획 |
+| `TURNSTILE_REQUIRED` | `1` | Turnstile 비밀 값이 빠지면 AI 요청을 막는다 (조용히 꺼지지 않게) |
+| `OPENROUTER_MODEL` | Gemma 4 무료 2개 | 무료 모델 목록은 자주 바뀜. 안 되면 openrouter.ai/models에서 `:free` 모델로 교체 |
 | `PATRIOTAI_MODEL` | `gpt-5.4,claude-sonnet-4-6` | 2026-12-07 평가: v2에서 GPT 20–30초, Claude 54–80초. 둘 다 심각 오류 0 → 빠른 GPT 먼저 |
 | `PATRIOTAI_TIMEOUT_MS` | `60000` | 브라우저 대기 한도 100초 안에 예비 공급자까지 시도할 여유 |
 | `USER_DAILY_UNITS` | `32` | 1인 일일 한도 (IP 해시 기준) |
 | `DAILY_CALL_CAP` | `400` | 전체 일일 호출 상한. PatriotAI 분당 5만 토큰 한도 고려 |
 
-## 배포 전에 확인할 결정
+## 메모
 
-- PatriotAI 사용 허가가 **공개 베타의 실제 학생 데이터(식별 정보 제거본)**까지 포함하는지. 포함하지 않으면 `PROVIDER_ORDER`에서 `patriotai`를 빼고 배포한다.
+- 공개 베타에서 비식별 학점 정보를 PatriotAI로 보내는 것은 사용자가 "허용"했다 (docs/DIRECTIVES.md, 2026-12-07).
 - PatriotAI 키는 **2027-03-07까지 교체**한다: 새 키로 `npx wrangler secret put PATRIOTAI_API_KEY`만 다시 실행하면 된다 (재배포 불필요).
 
 ## 되돌리기

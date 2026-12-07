@@ -47,10 +47,15 @@ export interface Env {
   GEMINI_API_KEY?: string
   GROQ_API_KEY?: string
   TURNSTILE_SECRET?: string
+  PATRIOTAI_ENDPOINT?: string
+  PATRIOTAI_API_KEY?: string
+  OPENROUTER_API_KEY?: string
 
   /* plain vars (wrangler.jsonc "vars") */
-  /** Comma list from: gemini, workers-ai, groq. Unconfigured providers are skipped. */
+  /** Comma list from: patriotai, gemini, groq, openrouter, workers-ai. Unconfigured providers are skipped. */
   PROVIDER_ORDER?: string
+  /** "1" = production must have TURNSTILE_SECRET; without it AI requests are refused (fail closed). */
+  TURNSTILE_REQUIRED?: string
   /** 'paid' when GEMINI_API_KEY belongs to a billed project (no training). Anything else = free tier: Gemini then needs the student's consent. */
   GEMINI_TIER?: string
   /** Comma list of Gemini models tried in order (same key, separate quotas). */

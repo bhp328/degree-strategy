@@ -48,7 +48,7 @@ test('GEMINI_TIER defaults to free: any value except "paid" is gated', async () 
 })
 
 test('all open providers failing returns ai_unavailable with consentAvailable', async () => {
-  const env: Env = { GEMINI_API_KEY: 'AIzaFake', GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq,gemini' }
+  const env: Env = { GEMINI_API_KEY: 'AIzaFake', PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai,gemini' }
   const res = await handle(post('/api/analyze', body()), env, { callChain: fail })
   expect(res.status).toBe(503)
   expect(await res.json()).toMatchObject({ error: 'ai_unavailable', consentAvailable: true })
@@ -62,17 +62,17 @@ test('a request without consent only reaches no-train providers', async () => {
     seen.push(String(url))
     return Response.json({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }] })
   }) as unknown as typeof fetch
-  const env: Env = { GEMINI_API_KEY: 'AIzaFake', GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'gemini,groq' }
+  const env: Env = { GEMINI_API_KEY: 'AIzaFake', PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'gemini,patriotai' }
   await handle(post('/api/analyze', body()), env, { fetchFn })
   expect(seen.length).toBeGreaterThan(0)
-  expect(seen.every((u) => String(u).includes('groq.com'))).toBe(true)
+  expect(seen.every((u) => String(u).includes('gw.example.test'))).toBe(true)
 })
 
 test('health reports which providers are consent-gated', async () => {
-  const env: Env = { GEMINI_API_KEY: 'AIzaFake', GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq,gemini' }
+  const env: Env = { GEMINI_API_KEY: 'AIzaFake', PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai,gemini' }
   const j = (await (await handle(new Request('http://localhost/api/health'), env)).json()) as Record<string, unknown>
   expect(j.consentGated).toEqual(['gemini'])
-  expect(j.openChain).toEqual(['groq'])
+  expect(j.openChain).toEqual(['patriotai'])
   expect(j.geminiTier).toBe('free')
   expect(JSON.stringify(j)).not.toContain('AIzaFake')
 })
@@ -80,7 +80,7 @@ test('health reports which providers are consent-gated', async () => {
 /* ---------- per-IP limits ---------- */
 
 test('per-IP daily budget ends in daily_user_limit while other IPs still work', async () => {
-  const env: Env = { GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq', RATE_LIMIT_PER_MIN: '100' }
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai', RATE_LIMIT_PER_MIN: '100' }
   const now = () => 1_800_000_000_000
   const run = okChain() as unknown as typeof callChain
   let last: Response | undefined
@@ -96,7 +96,7 @@ test('per-IP daily budget ends in daily_user_limit while other IPs still work', 
 })
 
 test('USER_DAILY_UNITS is configurable and revise costs less than analyze', async () => {
-  const env: Env = { GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq', RATE_LIMIT_PER_MIN: '100', USER_DAILY_UNITS: '4' }
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai', RATE_LIMIT_PER_MIN: '100', USER_DAILY_UNITS: '4' }
   const run = okChain() as unknown as typeof callChain
   const a = await handle(post('/api/analyze', body(), '198.51.100.3'), env, { callChain: run })
   expect(a.status).toBe(503)
@@ -105,7 +105,7 @@ test('USER_DAILY_UNITS is configurable and revise costs less than analyze', asyn
 })
 
 test('rate limit is per endpoint and per minute', async () => {
-  const env: Env = { GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq', RATE_LIMIT_PER_MIN: '2', USER_DAILY_UNITS: '1000' }
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai', RATE_LIMIT_PER_MIN: '2', USER_DAILY_UNITS: '1000' }
   const run = okChain() as unknown as typeof callChain
   const codes: number[] = []
   for (let i = 0; i < 3; i++) codes.push((await handle(post('/api/analyze', body(), '198.51.100.4'), env, { callChain: run })).status)
@@ -115,7 +115,7 @@ test('rate limit is per endpoint and per minute', async () => {
 })
 
 test('requests without a client IP on a public host share a strict bucket', async () => {
-  const env: Env = { GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq', DAILY_CALL_CAP: '1000', TURNSTILE_SECRET: undefined }
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai', DAILY_CALL_CAP: '1000', TURNSTILE_SECRET: undefined }
   const run = okChain() as unknown as typeof callChain
   const noIp = () => new Request('https://example.test/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body()) })
   // production host without a Durable Object fails closed, so provide a fake one
@@ -144,7 +144,7 @@ test('requests without a client IP on a public host share a strict bucket', asyn
 /* ---------- fail closed ---------- */
 
 test('production without a Durable Object fails closed; local dev falls back to memory', async () => {
-  const env: Env = { GROQ_API_KEY: 'gsk_fake', PROVIDER_ORDER: 'groq' }
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai' }
   const run = okChain()
   const prod = await handle(post('/api/analyze', body(), '198.51.100.5', 'https://degree.example'), env, { callChain: run as unknown as typeof callChain })
   expect(prod.status).toBe(503)
@@ -157,8 +157,8 @@ test('production without a Durable Object fails closed; local dev falls back to 
 
 test('a broken Durable Object also fails closed in production', async () => {
   const env: Env = {
-    GROQ_API_KEY: 'gsk_fake',
-    PROVIDER_ORDER: 'groq',
+    PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1',
+    PROVIDER_ORDER: 'patriotai',
     DAILY_CAP: { idFromName: (n: string) => n, get: () => ({ fetch: async () => { throw new Error('down') } }) },
   }
   const run = okChain()

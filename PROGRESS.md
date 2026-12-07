@@ -1,3 +1,22 @@
+# 2026-12-07 베타 준비 (rebuild, 미배포)
+
+- **남은 일 (중요)**
+  - **PatriotAI 키를 2027-03-07까지 교체한다.** `npx wrangler secret put PATRIOTAI_API_KEY`로 새 키만 넣으면 된다.
+  - 배포: 사용자가 docs/DEPLOY.md대로 직접 실행 (Turnstile 위젯 만들기 → 비밀 값 넣기 → 배포). 마감 2026-12-11.
+  - 휴대폰 실기기 흐름 확인 (390px 에뮬레이션은 통과).
+  - 블라인드 비교에서 진 사례 원인 (학기당 학점 상한, 여름학기 계산) 수정 후 재실행.
+  - OpenRouter 키는 아직 없다 (무료 계정, 결제수단 등록 없이). 없으면 그 단계만 건너뛴다.
+  - CDS 외 전공은 "준비 중(베타)"로 표시. 실제 Audit로 검증 안 됨.
+- **확인된 상태**
+  - v2 파이프라인: 코드가 후보 계획 3–5개를 만들고 AI는 상담 1회. 모델 비교는 docs/research/model-eval-2026-12-07.md (v2: GPT-5.4 6/6, 심각 오류 0, 20–30초).
+  - 공급자 순서 (사용자 승인 2026-12-07): PatriotAI → (동의 시) Gemini 무료 → Groq → OpenRouter 무료 → AI 없는 코드 계획. 같은 입력의 상담 결과는 브라우저 메모리에 캐시.
+  - 사용자 결정: 공개 베타에서 비식별 학점 정보를 PatriotAI로 보내는 것 "허용" (docs/DIRECTIVES.md).
+  - 탭 질문 → 즉시 코드 계획 → 선택적 AI 상담, 계획 파일 저장/불러오기 (로그인 없음), 위험 신호 시 advisor·상담센터 링크, BETA 표시.
+- **결정**
+  - 학생이 말한 학기당 학점은 모든 후보 계획의 상한이다 (목표 맞춤 계획만이 아니라).
+  - 결과 캐시는 서버가 아니라 브라우저 메모리에만 둔다 (학생 자료를 서버에 남기지 않기 위해).
+- 브랜치 `rebuild`. 푸시·배포·유료 설정 없음.
+
 # 2026-12-06 개인정보 공백 보완 (Worker·클라이언트)
 
 - 동의 모드: Gemini 무료 키(GEMINI_TIER 기본 free)는 요청에 consent:true가 있을 때만 호출. Workers AI·Groq·유료 Gemini는 무동의 허용. 공개 기본 PROVIDER_ORDER는 workers-ai,groq,gemini. 무동의로 쓸 수 있는 공급자가 없으면 403 consent_required, 전부 실패하면 503 ai_unavailable(consentAvailable). /api/health에 consentGated·openChain 표시.

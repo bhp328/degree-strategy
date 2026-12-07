@@ -68,7 +68,7 @@ function health(env: Env): Response {
     consentGated: consentGated(env),
     geminiTier: geminiTier(env),
     /** Providers that can run without consent. Empty means every AI call needs consent (or AI is off). */
-    openChain: providerChain(env).map((s) => s.provider),
+    openChain: [...new Set(providerChain(env).map((s) => s.provider))],
     turnstile: Boolean(env.TURNSTILE_SECRET),
     rateLimit: env.RATE_LIMITER ? 'binding' : 'memory',
     dailyCap: { limit: dailyLimit(env), userUnits: userDailyUnits(env), backend: env.DAILY_CAP ? 'durable-object' : 'memory (local only; production fails closed)' },

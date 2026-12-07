@@ -7,7 +7,7 @@ import type { Env } from './env.ts'
  * Nothing here logs or stores prompts or responses.
  */
 
-export type ProviderId = 'gemini' | 'workers-ai' | 'groq' | 'patriotai'
+export type ProviderId = 'gemini' | 'workers-ai' | 'groq' | 'patriotai' | 'openrouter'
 
 /**
  * PatriotAI: Mason's Azure API Management gateway (institutional access granted to the owner).
@@ -17,18 +17,26 @@ export type ProviderId = 'gemini' | 'workers-ai' | 'groq' | 'patriotai'
 interface PatriotEnv {
   PATRIOTAI_ENDPOINT?: string
   PATRIOTAI_API_KEY?: string
-  /** Comma list, tried in order. Default: claude-sonnet-4-6,gpt-5.4 */
+  /** Comma list, tried in order. Default: gpt-5.4,claude-sonnet-4-6 (GPT is 2-3x faster in docs/research/model-eval-2026-12-07.md) */
   PATRIOTAI_MODEL?: string
   /** Per-attempt timeout in ms (default 55000; these models write the full plan in one go). */
   PATRIOTAI_TIMEOUT_MS?: string
 }
 const penv = (env: Env): PatriotEnv => env as unknown as PatriotEnv
 
+/** OpenRouter (OpenAI-compatible). Free ":free" models only; consent-gated. */
+interface OpenRouterEnv {
+  OPENROUTER_API_KEY?: string
+  /** Comma list, tried in order. */
+  OPENROUTER_MODEL?: string
+}
+const oenv = (env: Env): OpenRouterEnv => env as unknown as OpenRouterEnv
+
 /**
- * What the provider may do with the request (docs/research/ai-providers.md):
- *  - 'no-train'   terms exclude training on API inputs: Workers AI, Groq (keep its zero-retention toggle on), Gemini with a PAID key.
- *  - 'free-train' inputs may be used to improve products and read by human reviewers: Gemini with a FREE-tier key.
- * 'free-train' providers run only when the request carries consent:true.
+ * Whether the student must agree first (owner decision 2026-12-07, docs/DIRECTIVES.md #9):
+ *  - 'no-train'   runs without consent: PatriotAI (Mason's service), Workers AI, Gemini with a PAID key.
+ *  - 'free-train' free-mode services, run only when the request carries consent:true: Gemini FREE tier (inputs may
+ *                 train and be read by reviewers), Groq and OpenRouter free models (third-party free tiers).
  */
 export type DataClass = 'no-train' | 'free-train'
 
@@ -61,10 +69,12 @@ export interface FailedAttempt {
   retryAfterSeconds?: number
 }
 
-export const DEFAULT_ORDER: ProviderId[] = ['workers-ai', 'groq', 'gemini']
+export const DEFAULT_ORDER: ProviderId[] = ['patriotai', 'gemini', 'groq', 'openrouter']
 export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
-export const DEFAULT_PATRIOTAI_MODELS = ['claude-sonnet-4-6', 'gpt-5.4']
+export const DEFAULT_PATRIOTAI_MODELS = ['gpt-5.4', 'claude-sonnet-4-6']
+/** OpenRouter free models (checked 2026-12-07 at openrouter.ai/api/v1/models; the free list changes, override with OPENROUTER_MODEL). */
+export const DEFAULT_OPENROUTER_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free']
 export const DEFAULT_PATRIOTAI_TIMEOUT_MS = 55_000
 export const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 export const DEFAULT_TIMEOUT_MS = 25_000
@@ -88,7 +98,7 @@ function parseOrder(raw: string | undefined): ProviderId[] {
   const out: ProviderId[] = []
   for (const part of (raw ?? '').split(',')) {
     const p = part.trim().toLowerCase()
-    const id: ProviderId | null = p === 'gemini' ? 'gemini' : p === 'groq' ? 'groq' : p === 'patriotai' || p === 'patriot' ? 'patriotai' : p === 'workers-ai' || p === 'workersai' || p === 'cloudflare' ? 'workers-ai' : null
+    const id: ProviderId | null = p === 'gemini' ? 'gemini' : p === 'groq' ? 'groq' : p === 'openrouter' ? 'openrouter' : p === 'patriotai' || p === 'patriot' ? 'patriotai' : p === 'workers-ai' || p === 'workersai' || p === 'cloudflare' ? 'workers-ai' : null
     if (id && !out.includes(id)) out.push(id)
   }
   return out.length > 0 ? out : DEFAULT_ORDER
@@ -105,6 +115,7 @@ export function configured(env: Env): Record<ProviderId, boolean> {
   return {
     gemini: usableKey(env.GEMINI_API_KEY),
     groq: usableKey(env.GROQ_API_KEY),
+    openrouter: usableKey(oenv(env).OPENROUTER_API_KEY),
     'workers-ai': Boolean(env.AI),
     patriotai: usableKey(pe.PATRIOTAI_API_KEY) && /^https:\/\/[^\s]+$/.test(pe.PATRIOTAI_ENDPOINT?.trim() ?? ''),
   }
@@ -120,6 +131,7 @@ export function providerChain(env: Env, consent = false): Slot[] {
     if (id === 'gemini') for (const m of models(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS)) slots.push({ provider: id, model: m })
     else if (id === 'patriotai') for (const m of models(penv(env).PATRIOTAI_MODEL, DEFAULT_PATRIOTAI_MODELS)) slots.push({ provider: id, model: m })
     else if (id === 'groq') slots.push({ provider: id, model: env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL })
+    else if (id === 'openrouter') for (const m of models(oenv(env).OPENROUTER_MODEL, DEFAULT_OPENROUTER_MODELS)) slots.push({ provider: id, model: m })
     else slots.push({ provider: id, model: env.WORKERS_AI_MODEL?.trim() || DEFAULT_WORKERS_AI_MODEL })
   }
   return slots
@@ -131,6 +143,7 @@ export function geminiTier(env: Env): 'free' | 'paid' {
 }
 
 export function dataClassOf(env: Env, id: ProviderId): DataClass {
+  if (id === 'groq' || id === 'openrouter') return 'free-train'
   return id === 'gemini' && geminiTier(env) !== 'paid' ? 'free-train' : 'no-train'
 }
 
@@ -204,16 +217,22 @@ interface OpenAiResponse {
   usage?: { prompt_tokens?: number; completion_tokens?: number }
 }
 
-async function callGroq(env: Env, model: string, req: LlmRequest, fetchFn: typeof fetch): Promise<LlmOutput> {
+const OPENAI_COMPAT = {
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: (env: Env) => env.GROQ_API_KEY ?? '' },
+  openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', key: (env: Env) => oenv(env).OPENROUTER_API_KEY ?? '' },
+} as const
+
+async function callOpenAiCompat(provider: keyof typeof OPENAI_COMPAT, env: Env, model: string, req: LlmRequest, fetchFn: typeof fetch): Promise<LlmOutput> {
+  const api = OPENAI_COMPAT[provider]
   const variants: Record<string, unknown>[] = [
     { response_format: { type: 'json_schema', json_schema: { name: req.schemaName, strict: false, schema: req.schema } }, ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}) },
     { response_format: { type: 'json_object' } },
   ]
   let lastStatus: number | undefined
   for (const extra of variants) {
-    const res = await fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+    const res = await fetchFn(api.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GROQ_API_KEY ?? ''}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${api.key(env)}` },
       body: JSON.stringify({
         model,
         messages: [
@@ -240,7 +259,7 @@ async function callGroq(env: Env, model: string, req: LlmRequest, fetchFn: typeo
     const text = choice?.message?.content ?? ''
     if (!text.trim()) throw new ProviderError(`empty_${choice?.finish_reason ?? 'output'}`)
     if (choice?.finish_reason === 'length') throw new ProviderError('truncated')
-    return { text, provider: 'groq', model, inputTokens: j.usage?.prompt_tokens, outputTokens: j.usage?.completion_tokens }
+    return { text, provider, model, inputTokens: j.usage?.prompt_tokens, outputTokens: j.usage?.completion_tokens }
   }
   throw new ProviderError(`http_${lastStatus ?? 400}`, lastStatus)
 }
@@ -416,7 +435,9 @@ export async function callChain<T>(env: Env, req: LlmRequest, accept: Accept<T>,
           ? await callPatriot(env, slot.model, req, fetchFn)
           : slot.provider === 'gemini'
             ? await callGemini(env, slot.model, req, fetchFn)
-            : slot.provider === 'groq' ? await callGroq(env, slot.model, req, fetchFn) : await callWorkersAi(env, slot.model, req)
+            : slot.provider === 'groq' || slot.provider === 'openrouter'
+              ? await callOpenAiCompat(slot.provider, env, slot.model, req, fetchFn)
+              : await callWorkersAi(env, slot.model, req)
       const parsed = accept(out.text)
       if (parsed.ok) return { ok: true, data: parsed.data, output: out, latencyMs: now() - started, failed }
       failed.push({ provider: slot.provider, model: slot.model, reason: `invalid_output: ${parsed.error}`.slice(0, 120) })

@@ -198,9 +198,13 @@ export function isLocalHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname.endsWith('.localhost')
 }
 
-/** Verifies a Turnstile token. Skipped (true) when no secret is set or the request is on a local host. */
+/**
+ * Verifies a Turnstile token. Skipped (true) on a local host, or when no secret is set and TURNSTILE_REQUIRED is not "1".
+ * With TURNSTILE_REQUIRED=1 (the public beta) a missing secret fails closed instead of silently turning the check off.
+ */
 export async function verifyTurnstile(env: Env, token: string | undefined, ip: string, hostname: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
-  if (!env.TURNSTILE_SECRET || isLocalHost(hostname)) return true
+  if (isLocalHost(hostname)) return true
+  if (!env.TURNSTILE_SECRET) return env.TURNSTILE_REQUIRED?.trim() !== '1'
   if (!token) return false
   try {
     const form = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token })

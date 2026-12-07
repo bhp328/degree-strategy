@@ -254,10 +254,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return m
   }, [profile, strategies, prereqs])
   const selected = strategies.find((s) => s.id === selectedId) ?? strategies[0]
+  const nextTerm = useMemo(() => (profile ? codePlans(profile, '', { lang }).nextTerm : ''), [profile, lang])
   const localFindings = useMemo<Finding[]>(() => {
     if (!profile) return []
     try {
-      return orderFindings(computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined }).map((f) => ({
+      return orderFindings(computeFindings(profile, { prereqs, lang, plan: selected ? toPlan(selected) : undefined, startTerm: nextTerm || undefined }).map((f) => ({
         id: `local:${f.id}`,
         kind: f.kind,
         title: f.title,
@@ -269,7 +270,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch {
       return []
     }
-  }, [profile, prereqs, lang, selected])
+  }, [profile, prereqs, lang, selected, nextTerm])
 
   /* ---------- helpers ---------- */
   const pushUndo = useCallback(
@@ -408,7 +409,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   /* ---------- v2: tap answers -> code plans (instant) -> optional AI advice ---------- */
-  const nextTerm = useMemo(() => (profile ? codePlans(profile, '', { lang }).nextTerm : ''), [profile, lang])
   const preset = useMemo(() => toConstraints(quick, nextTerm), [quick, nextTerm])
   const termCaps = useMemo(() => toTermCaps(quick, nextTerm), [quick, nextTerm])
   const preview = useMemo(() => {
@@ -661,6 +661,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
     clearConsent()
+    api.clearAdviseCache()
     reset()
     setProfileState(null)
     setIsSample(false)

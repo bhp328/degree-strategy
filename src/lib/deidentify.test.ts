@@ -65,3 +65,12 @@ describe('buildAiContext', () => {
     expect(e.dataQualityNotes.length).toBeGreaterThan(0)
   })
 })
+
+describe('Korean phone numbers', () => {
+  it('masks mobile and landline formats but keeps course codes, credits and years', () => {
+    for (const p of ['010-1234-5678', '01012345678', '010 1234 5678', '+82 10-1234-5678', '+821012345678', '02-123-4567', '032-1234-5678', '070-1234-5678']) {
+      expect(scrubText(`연락처 ${p} 입니다`)).toBe('연락처 [phone] 입니다')
+    }
+    expect(scrubText('ECON 345, 2027년 Spring, 120학점 중 78학점, 학번 아님 2026')).toBe('ECON 345, 2027년 Spring, 120학점 중 78학점, 학번 아님 2026')
+  })
+})

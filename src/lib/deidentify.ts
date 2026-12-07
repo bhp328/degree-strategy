@@ -40,6 +40,8 @@ export function sanitizeField(s: string | undefined | null, maxLen = 120): strin
 const G_NUMBER_RE = /\bG\s?\d{8}\b/gi
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi
 const PHONE_RE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g
+/** Korean mobile and landline numbers: 010-1234-5678, 01012345678, +82 10 1234 5678, 02-123-4567, 032 1234 5678. */
+const KR_PHONE_RE = /(?<![\d+])(?:\+82[\s.-]?|0)(?:1[016789]|2|[3-6][1-5]|70)[\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)/g
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -62,7 +64,7 @@ function nameVariants(name: string): string[] {
 
 /** Removes name, G-number, emails, phones and advisor names from any string. */
 export function scrubText(text: string, pii?: Partial<PiiBag>): string {
-  let out = text.replace(G_NUMBER_RE, '[id]').replace(EMAIL_RE, '[email]').replace(PHONE_RE, '[phone]')
+  let out = text.replace(G_NUMBER_RE, '[id]').replace(EMAIL_RE, '[email]').replace(PHONE_RE, '[phone]').replace(KR_PHONE_RE, '[phone]')
   const names = [...(pii?.names ?? []), ...(pii?.advisors ?? [])]
   for (const n of names) {
     for (const v of nameVariants(n)) {

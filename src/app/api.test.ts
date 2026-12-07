@@ -37,3 +37,19 @@ test('does not retry a daily or long provider limit', async () => {
   await expect(analyze(req)).rejects.toMatchObject({kind:'quota'})
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('same advise request is answered from memory; failures and cleared cache go to the server', async () => {
+  const { advise, clearAdviseCache } = await import('./api')
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ok: false, error: 'ai_unavailable' }, { status: 503 })).mockResolvedValue(Response.json({ ok: true, data: { n: 1 } }))
+  vi.stubGlobal('fetch', fetch)
+  const r = { goal: 'g' } as unknown as Parameters<typeof advise>[0]
+  await expect(advise(r)).rejects.toBeTruthy()
+  expect((await advise(r)).data).toEqual({ n: 1 })
+  expect((await advise(r)).data).toEqual({ n: 1 })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await advise({ goal: 'other' } as unknown as Parameters<typeof advise>[0])
+  expect(fetch).toHaveBeenCalledTimes(3)
+  clearAdviseCache()
+  await advise(r)
+  expect(fetch).toHaveBeenCalledTimes(4)
+})

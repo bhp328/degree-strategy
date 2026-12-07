@@ -41,6 +41,8 @@ export interface FindingsOptions {
   lang?: 'ko' | 'en'
   /** Student is on the Mason Korea track (Fairfax gate applies). Default: inferred from campus text. */
   korea?: boolean
+  /** First term the planner schedules (standing.nextTerm). The pace estimate counts from it, so it matches the plans. */
+  startTerm?: string
 }
 
 const SEV: Record<Severity, number> = { high: 0, medium: 1, low: 2 }
@@ -418,9 +420,10 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
   }
   const need = Math.max(summary.creditsRemaining, summary.upperRemaining)
   const lastKnown = inProg.map((a) => a.term).filter(Boolean).sort().at(-1) ?? standing.lastCompletedTerm
-  if (need > 0 && lastKnown && parseTerm(lastKnown)) {
+  const start = opts.startTerm ? parseTerm(opts.startTerm) : null
+  if (need > 0 && (start || (lastKnown && parseTerm(lastKnown)))) {
     const regular = (n: number): string => {
-      const terms = nextTerms(lastKnown, n * 2 + 2, { includeSummer: false })
+      const terms = start ? [start, ...nextTerms(start, n * 2 + 2, { includeSummer: false })] : nextTerms(lastKnown!, n * 2 + 2, { includeSummer: false })
       return formatTerm(terms[n - 1] ?? terms.at(-1) ?? { season: 'Fall', year: 2099 })
     }
     const n15 = Math.ceil(need / 15)
