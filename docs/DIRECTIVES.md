@@ -18,7 +18,7 @@
 | 6 | 계획 파일 내보내기/불러오기, 로그인 없음 | 완료 cd1caf0 |
 | 7 | 배포 준비: Turnstile, 1인 한도, Gemini 무료는 동의 시만, PRIVACY 게시, DEPLOY.md(사용자 클릭 3단계 이내), 390px | 진행 중 (DEPLOY.md·390px 완료, 실기기는 사용자) |
 | 8 | PatriotAI 키 교체 기한 2027-03-07 PROGRESS에 기록 | 완료 PROGRESS.md |
-| 9 | 공급자 순서(2026-12-07 사용자 승인): PatriotAI(기본) → Gemini 무료(동의 시) → Groq(동의 시) → OpenRouter 무료 모델(동의 시) → AI 없는 코드 계획. 같은 입력 결과 캐시로 무료 한도 절약. NVIDIA NIM·Cerebras 제외 | 진행 중 |
+| 9 | 공급자 순서(2026-12-07 사용자 승인): PatriotAI(기본) → Gemini 무료(동의 시) → Groq(동의 시) → OpenRouter 무료 모델(동의 시) → AI 없는 코드 계획. 같은 입력 결과 캐시로 무료 한도 절약. NVIDIA NIM·Cerebras 제외 | 완료 532b0c2 (OpenRouter 키는 소유자가 발급 시 추가) |
 
 ## 개발 방식 개선 (2026-12-07)
 - 끼어들기 대신 이 대기열. 메인은 단위 작업 끝마다 확인.
