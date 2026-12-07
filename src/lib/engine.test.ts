@@ -163,6 +163,11 @@ describe('validatePlan', () => {
     // duplicates add no credits: 3 (ECON 330) once
     expect(v.plannedCredits).toBe(3)
   })
+  it('graduation is the last planned term even when 120/45 is reached earlier (required courses still left)', () => {
+    const many = Array.from({ length: 30 }, (_, i) => [`ZZZ ${300 + i}`, 4] as [string, number])
+    const v = validatePlan(profile, [mk('Fall 2026', ...many.slice(0, 15)), mk('Spring 2027', ...many.slice(15)), mk('Fall 2027', ['ECON 499'])])
+    expect(v.projectedGraduationTerm).toBe('Fall 2027')
+  })
   it('a failed or low-grade course is a retake warning, not an error', () => {
     const p = buildProfile({ transcriptText: TRANSCRIPT_TEXT })
     const psyc = p.attempts.find((a) => a.code === 'PSYC 100')

@@ -312,7 +312,8 @@ export function validateStrategy(profile: AcademicProfile, original: Strategy, c
   if (korea) {
     const ffx = strategy.semesters.filter((m) => m.campus === 'Fairfax')
     const regular = ffx.filter((m) => parseTerm(m.term)?.season !== 'Summer' && m.kind === 'study')
-    if (ffx.some((m) => parseTerm(m.term)?.season === 'Summer')) issues.push({ severity: 'warning', kind: 'fairfax_summer', message: 'A Fairfax summer term cannot replace the two required regular Fairfax semesters.' })
+    // a Fairfax summer only matters when it is standing in for a missing regular term
+    if (regular.length < 2 && ffx.some((m) => parseTerm(m.term)?.season === 'Summer')) issues.push({ severity: 'warning', kind: 'fairfax_summer', message: 'A Fairfax summer term cannot replace the two required regular Fairfax semesters.' })
     if (ffx.length > 0 && regular.length < 2) issues.push({ severity: 'warning', kind: 'fairfax_two_semesters', message: `Only ${regular.length} regular Fairfax semester(s) planned; Mason Korea requires two (confirm what you already completed).` })
   }
 

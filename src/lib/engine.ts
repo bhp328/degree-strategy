@@ -520,6 +520,7 @@ export function validatePlan(
   let projectedGraduationTerm: string | null =
     cum >= required && cumUpper >= upperRequired ? (lastInProgressTerm ?? standing.lastCompletedTerm ?? null) : null
   const prereqUnchecked: string[] = []
+  let lastPlannedTerm: string | null = null
 
   for (const { pt, t } of sortedTerms) {
     const termName = formatTerm(t)
@@ -603,7 +604,11 @@ export function validatePlan(
     plannedCredits += termCredits
     terms.push({ term: termName, credits: round2(termCredits), upperCredits: round2(termUpper), cumulativeCredits: round2(cum), cumulativeUpper: round2(cumUpper) })
     if (projectedGraduationTerm === null && cum >= required && cumUpper >= upperRequired) projectedGraduationTerm = termName
+    if (termCredits > 0) lastPlannedTerm = termName
   }
+  // credits can reach 120/45 before the planned courses end (transfer or extra electives, required courses still
+  // left): the student finishes with the last planned term, not when the count first passes 120
+  if (projectedGraduationTerm !== null && lastPlannedTerm !== null && compareTerms(lastPlannedTerm, projectedGraduationTerm) > 0) projectedGraduationTerm = lastPlannedTerm
 
   return {
     issues,

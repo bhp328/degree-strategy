@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints } from './constraints'
 
 test('Korean goal: leave term, last two semesters at Fairfax', () => {
@@ -157,4 +157,26 @@ test('registered next-term courses are read from the note; waitlisted ones are n
   expect(c.registered).toEqual(['MATH 203', 'ENGH 201', 'CDS 302'])
   expect(parseGoalConstraints('I enrolled in STAT 250 and CS 110', { asOf: '2026-12-07' }).registered).toEqual(['STAT 250', 'CS 110'])
   expect(parseGoalConstraints('CDS 302 듣고 싶어요', { asOf: '2026-12-07' }).registered ?? []).toEqual([])
+})
+
+describe('quick answers joined with commas stay separate', () => {
+  const at = { asOf: '2026-12-08', nextTerm: 'Spring 2027' }
+  test('"Fairfax 갈 계획 없음" does not make the next term a Fairfax term', () => {
+    expect(parseGoalConstraints('Spring 2027에 평소대로 수강, Fairfax 갈 계획 없음.', at).fairfaxTerms).toEqual([])
+    expect(parseGoalConstraints('Spring 2027 is normal, no plan to go to Fairfax.', at).fairfaxTerms).toEqual([])
+  })
+  test('a Fairfax term in its own clause is the only Fairfax term', () => {
+    expect(parseGoalConstraints('Spring 2027에 평소대로 수강, Fall 2029에 Fairfax.', at).fairfaxTerms).toEqual(['Fall 2029'])
+    expect(parseGoalConstraints('Fall 2029, Spring 2030에 Fairfax', at).fairfaxTerms).toEqual(['Fall 2029', 'Spring 2030'])
+  })
+  test('a leave and a later Fairfax term are not read as one long leave', () => {
+    const c = parseGoalConstraints('Spring 2027부터 2학기 휴학, Fall 2029에 Fairfax.', at)
+    expect(c.leaveTerms).toEqual(['Spring 2027'])
+    expect(c.fairfaxTerms).toEqual(['Fall 2029'])
+  })
+  test('military service and a later Fairfax term', () => {
+    const c = parseGoalConstraints('Fall 2027부터 군복무로 3학기 휴학, Fall 2029에 Fairfax.', at)
+    expect(c.leaveTerms).toEqual(['Fall 2027', 'Spring 2028', 'Fall 2028'])
+    expect(c.fairfaxTerms).toEqual(['Fall 2029'])
+  })
 })

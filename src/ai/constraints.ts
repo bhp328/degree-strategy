@@ -160,6 +160,37 @@ export function militaryTermsFrom(sent: string): number | null {
   return null
 }
 
+/** "Fairfax 갈 계획 없음", "Fairfax는 안 가요", "no plan to go to Fairfax": a campus mention that is a no. */
+const NO_FAIRFAX = /(?:fairfax|페어팩스|페어펙스|훼어팩스)\S*\s*(?:\S+\s*){0,2}?(?:안\s*가|않|없|못\s*가|안\s*감)|(?:no plan|not going|won't go|will not go|never)\b[^,]{0,20}fairfax/i
+
+/**
+ * Terms tied to a keyword (Fairfax, 휴학, 군복무) at index `at`: the comma clause that holds it, plus neighbouring
+ * clauses that hold only terms ("Fall 2029, Spring 2030에 Fairfax"). The quick answers are joined with commas
+ * ("Spring 2027부터 2학기 휴학, Fall 2029에 Fairfax"), so a term in another clause belongs to another answer.
+ */
+function clauseTerms<T extends { start: number; end: number }>(sent: string, found: readonly T[], at: number): T[] {
+  const cuts = [-1, ...[...sent.matchAll(/[,，]/g)].map((m) => m.index ?? 0), sent.length]
+  const k = cuts.findIndex((x, i) => i > 0 && at < x) - 1
+  if (k < 0) return [...found]
+  const termOnly = (i: number): boolean => {
+    const a = cuts[i] as number
+    const b = cuts[i + 1] as number
+    const inClause = found.filter((f) => f.start > a && f.end <= b)
+    let rest = sent.slice(a + 1, b)
+    for (const f of [...inClause].reverse()) rest = rest.slice(0, f.start - a - 1) + rest.slice(f.end - a - 1)
+    return inClause.length > 0 && rest.replace(/와|과|및|and|&|\s/gi, '') === ''
+  }
+  let lo = k
+  while (lo > 0 && termOnly(lo - 1)) lo--
+  let hi = k
+  while (hi + 2 < cuts.length && termOnly(hi + 1)) hi++
+  const from = cuts[lo] as number
+  const to = cuts[hi + 1] as number
+  const near = found.filter((f) => f.start > from && f.end <= to)
+  // the keyword's clause names no term ("Going to the army, after Spring 2027 ends"): the terms elsewhere are its own
+  return near.length > 0 ? near : [...found]
+}
+
 const sentences = (goal: string): string[] => goal.split(/[.!?。\n;]+/).map((s) => s.trim()).filter(Boolean)
 
 /** Minimal, conservative parse of the goal text. Unknown phrasing yields no constraint, never a guess. */
@@ -187,8 +218,11 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
         usedLast = true
       }
     }
-    const found = termsIn(sent, { baseYear, nextTerm: opts.nextTerm, currentTerm: opts.currentTerm })
-    if (MILITARY_WORDS.test(sent) && !c.military) {
+    const all = termsIn(sent, { baseYear, nextTerm: opts.nextTerm, currentTerm: opts.currentTerm })
+    const isMilitary = MILITARY_WORDS.test(sent) && !c.military
+    const isLeave = !isMilitary && LEAVE_WORDS.test(sent)
+    const found = isMilitary ? clauseTerms(sent, all, MILITARY_WORDS.exec(sent)?.index ?? 0) : isLeave ? clauseTerms(sent, all, LEAVE_WORDS.exec(sent)?.index ?? 0) : all
+    if (isMilitary) {
       const stated = militaryTermsFrom(sent) ?? (opts.militaryTerms && opts.militaryTerms >= 1 && opts.militaryTerms <= 6 ? Math.round(opts.militaryTerms) : null)
       const range = found.length >= 2 && /부터|까지|from|through|until|~|–/i.test(sent.slice(found[0]!.end, found[1]!.start))
       if (range) {
@@ -205,13 +239,14 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
         c.military = { terms: n, assumed: stated === null, ...(start ? { start } : {}) }
         if (start) for (const t of regularTermsFrom(start, n)) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
       }
-    } else if (LEAVE_WORDS.test(sent) && found.length > 0) {
+    } else if (isLeave && found.length > 0) {
       const returnAt = RETURN_WORDS.exec(sent)?.index ?? Infinity
       const kept = found.filter((f) => !RETURN_WORDS.test(sent.slice(f.end, f.end + 8)) && f.start < returnAt)
       const terms = kept.length === 2 && /부터|까지|from|through|until|\bto\b|~|–|-/i.test(sent.slice(kept[0]!.end, kept[1]!.start)) ? regularRange(kept[0]!.term, kept[1]!.term) : kept.map((f) => (f.after ? termAfter(f.term) : f.term))
       for (const t of terms) if (!c.leaveTerms.includes(t)) c.leaveTerms.push(t)
-    } else if (!usedLast && FAIRFAX.test(sent) && !SONGDO.test(sent) && found.length > 0) {
-      for (const f of found) if (!c.fairfaxTerms.includes(f.term)) c.fairfaxTerms.push(f.term)
+    }
+    if (!usedLast && FAIRFAX.test(sent) && !SONGDO.test(sent) && all.length > 0 && !NO_FAIRFAX.test(sent) && (!(isMilitary || isLeave) || clauseTerms(sent, all, FAIRFAX.exec(sent)?.index ?? 0).every((f) => !found.includes(f)))) {
+      for (const f of clauseTerms(sent, all, FAIRFAX.exec(sent)?.index ?? 0)) if (!c.fairfaxTerms.includes(f.term)) c.fairfaxTerms.push(f.term)
     }
     const per = /(?:학기당|한 학기에|per (?:term|semester)|a (?:term|semester)|each (?:term|semester)|per regular term)\D{0,12}?(\d{1,2})\s*(?:학점|credits?|cr)/i.exec(sent) ?? /(\d{1,2})\s*(?:학점|credits?)\s*(?:씩|per|a|each|\/)/i.exec(sent)
     const perN = per ? Number(per[1]) : 0
