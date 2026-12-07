@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Degree Strategy · 디자인 비교 갤러리</title>
+<style>
+  /* Palette strictly aligned with design/COLOR.md (Radix slate + indigo, cool-neutral) */
+  :root {
+    --bg: #ffffff;
+    --bg-sub: #f9f9fb;
+    --surface: #ffffff;
+    --gray-1: #f9f9fb;
+    --gray-2: #f0f0f3;
+    --gray-3: #e8e8ec;
+    --gray-4: #e0e1e6;
+    --gray-5: #d9d9e0;
+    --gray-6: #cdced6;
+    --gray-7: #b9bbc6;
+    --gray-8: #8b8d98;
+    --gray-9: #60646c;
+    --gray-10: #1c2024;
+    --text: #1c2024;
+    --text-2: #60646c;
+    --text-3: #6b6f78;
+    --border: #d9d9e0;
+    --border-strong: #8b8d98;
+    --accent: #3e63dd;
+    --accent-hover: #3358d4;
+    --accent-subtle: #edf2fe;
+    --accent-text: #3a5bc7;
+    --danger: #ce2c31;
+    --danger-subtle: #feebec;
+    --success: #218358;
+    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+    --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif;
+    --mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--bg-sub);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  button, a {
+    font: inherit;
+    color: inherit;
+  }
+  button:focus-visible, a:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* Top Switcher Chrome */
+  .chrome {
+    flex: none;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    z-index: 20;
+  }
+
+  .bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    min-height: 54px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    font-weight: 750;
+    font-size: 14.5px;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+  .brand-mark {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--accent);
+    flex: none;
+  }
+  .brand-tag {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: var(--gray-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 7px;
+  }
+
+  /* 3 Design Tabs */
+  .tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    min-width: 0;
+  }
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 550;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .tab:hover:not([aria-selected="true"]) {
+    color: var(--text);
+    background: var(--gray-2);
+  }
+  .tab[aria-selected="true"] {
+    background: var(--accent-subtle);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+  .tab-key {
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    padding: 0 5px;
+    line-height: 17px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-3);
+  }
+  .tab[aria-selected="true"] .tab-key {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  /* Right Controls: Viewport Toggle + Open in New Tab */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+  .vp-group {
+    display: inline-flex;
+    background: var(--bg-sub);
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .vp-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .vp-btn:hover:not([aria-pressed="true"]) {
+    color: var(--text);
+    background: var(--gray-2);
+  }
+  .vp-btn[aria-pressed="true"] {
+    background: var(--gray-10);
+    color: var(--bg);
+    font-weight: 650;
+  }
+  .vp-btn svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  .open-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+  .open-link:hover {
+    border-color: var(--accent);
+    color: var(--accent-text);
+    background: var(--accent-subtle);
+  }
+  .open-link svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+
+  /* Sub-bar: 1-line design summary + status */
+  .bar-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 16px;
+    background: var(--bg-sub);
+    border-top: 1px solid var(--gray-3);
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .summary-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .summary-label {
+    flex: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent-text);
+    background: var(--accent-subtle);
+    padding: 1px 7px;
+    border-radius: 5px;
+  }
+  .summary-text {
+    color: var(--text);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .meta-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    font-size: 12px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .file-badge {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--text);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .file-badge.show { display: inline-flex; }
+
+  /* Preview Stage */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    background: var(--bg-sub);
+    overflow: hidden;
+    transition: padding 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stage.mobile {
+    overflow: auto;
+    align-items: flex-start;
+    padding: 24px 16px 36px;
+  }
+
+  /* Frame Shell (Full Desktop <-> 390x844 Phone Bezel) */
+  .device {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    transition:
+      width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      padding 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .stage.mobile .device {
+    width: 414px; /* 390px viewport + 12px bezel left/right */
+    height: 904px; /* 844px viewport + top/bottom bezel */
+    flex: none;
+    padding: 12px;
+    border-radius: 44px;
+    background: var(--gray-10);
+    border: 1px solid var(--gray-7);
+    box-shadow: 0 18px 44px rgba(28, 32, 36, 0.14);
+  }
+
+  .bezel-top {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    flex: none;
+    background: var(--bg);
+    border-radius: 32px 32px 0 0;
+    border-bottom: 1px solid var(--gray-2);
+  }
+  .bezel-pill {
+    width: 76px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--gray-10);
+  }
+  .bezel-bottom {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    height: 14px;
+    flex: none;
+    background: var(--bg);
+    border-radius: 0 0 32px 32px;
+  }
+  .bezel-home {
+    width: 112px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--gray-6);
+  }
+
+  .stage.mobile .bezel-top,
+  .stage.mobile .bezel-bottom {
+    display: flex;
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .stage.mobile .viewport {
+    width: 390px;
+    height: 844px;
+    flex: none;
+  }
+
+  .preview-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--bg);
+    display: none;
+  }
+  .preview-frame.active {
+    display: block;
+  }
+
+  /* Graceful file:// Fallback Panel */
+  .fallback {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: var(--bg-sub);
+    padding: 28px 20px;
+    overflow: auto;
+    align-items: center;
+    justify-content: center;
+  }
+  .fallback.active {
+    display: flex;
+  }
+  .fallback-card {
+    width: 100%;
+    max-width: 520px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    display: grid;
+    gap: 14px;
+  }
+  .fallback-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    border: 1px solid var(--text);
+    border-radius: 6px;
+    padding: 2px 8px;
+  }
+  .fallback-card h1 {
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+  .fallback-card p {
+    font-size: 13.5px;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .cmd-box {
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text);
+    overflow-x: auto;
+  }
+  .cmd-box small {
+    font-family: var(--font);
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .fallback-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 4px;
+  }
+  .fb-btn {
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .fb-btn:hover {
+    background: var(--gray-2);
+  }
+  .fb-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+  .fb-btn.primary:hover {
+    background: var(--accent-hover);
+  }
+
+  /* Responsive: Tablet & Narrow Desktop */
+  @media (max-width: 1060px) {
+    .bar-top {
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 10px 14px;
+    }
+    .tabs {
+      order: 3;
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 1 0 auto; justify-content: center; }
+  }
+
+  /* Responsive: Mobile (e.g., 390px) */
+  @media (max-width: 600px) {
+    .brand-tag,
+    .tab-key,
+    .meta-right,
+    .vp-label-long {
+      display: none;
+    }
+    .bar-top {
+      padding: 8px 12px;
+    }
+    .bar-sub {
+      padding: 6px 12px;
+    }
+    .summary-text {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .tab {
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .vp-btn {
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .open-link {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .stage.mobile {
+      padding: 10px 0 20px;
+    }
+    .stage.mobile .device {
+      width: min(390px, 100vw);
+      height: 844px;
+      padding: 0;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+      background: var(--bg);
+      box-shadow: none;
+    }
+    .stage.mobile .bezel-top,
+    .stage.mobile .bezel-bottom {
+      display: none;
+    }
+    .stage.mobile .viewport {
+      width: 100%;
+      height: 844px;
+    }
+  }
+</style>
+</head>
+<body>
+  <header class="chrome">
+    <div class="bar-top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Degree Strategy</span>
+        <span class="brand-tag">디자인 비교</span>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="디자인 시안 선택">
+        <button class="tab" role="tab" id="tab-live" data-id="live" aria-selected="true">
+          <span class="tab-key">1</span>
+          <span>현재 통합 리파인 (라이브 앱)</span>
+        </button>
+        <button class="tab" role="tab" id="tab-editorial" data-id="editorial" aria-selected="false">
+          <span class="tab-key">2</span>
+          <span>시안 A · 에디토리얼 원페이지</span>
+        </button>
+        <button class="tab" role="tab" id="tab-board" data-id="board" aria-selected="false">
+          <span class="tab-key">3</span>
+          <span>시안 B · 학기 보드 플래너</span>
+        </button>
+      </nav>
+
+      <div class="actions">
+        <div class="vp-group" role="group" aria-label="화면 크기 전환">
+          <button class="vp-btn" id="vp-desktop" data-vp="desktop" aria-pressed="true" title="데스크톱 전체 폭 (단축키 D)">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="9" rx="1.5"></rect>
+              <path d="M5.5 13.5h5M8 11.5v2" stroke-linecap="round"></path>
+            </svg>
+            <span>데스크톱<span class="vp-label-long"> (전체 폭)</span></span>
+          </button>
+          <button class="vp-btn" id="vp-mobile" data-vp="mobile" aria-pressed="false" title="모바일 390px 프레임 (단축키 M)">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="4" y="1.5" width="8" height="13" rx="1.8"></rect>
+              <path d="M7 12.2h2" stroke-linecap="round"></path>
+            </svg>
+            <span>모바일<span class="vp-label-long"> (390px)</span></span>
+          </button>
+        </div>
+
+        <a class="open-link" id="open-new-tab" href="/" target="_blank" rel="noopener noreferrer">
+          <span>새 탭으로 열기</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M6 3.5h6.5V10M12.5 3.5L5.5 10.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="bar-sub">
+      <div class="summary-wrap">
+        <span class="summary-label" id="summary-tag">핵심 차이</span>
+        <span class="summary-text" id="summary-text"></span>
+      </div>
+      <div class="meta-right">
+        <span class="file-badge" id="file-badge">로컬 파일 모드 (file://)</span>
+        <span id="vp-indicator">데스크톱 · 전체 폭</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="device" id="device">
+      <div class="bezel-top" aria-hidden="true"><div class="bezel-pill"></div></div>
+
+      <div class="viewport" id="viewport">
+        <iframe class="preview-frame" id="frame-live" title="현재 통합 리파인 (라이브 앱)"></iframe>
+        <iframe class="preview-frame" id="frame-editorial" title="시안 A · 에디토리얼 원페이지"></iframe>
+        <iframe class="preview-frame" id="frame-board" title="시안 B · 학기 보드 플래너"></iframe>
+
+        <section class="fallback" id="file-fallback" aria-live="polite">
+          <div class="fallback-card">
+            <span class="fallback-eyebrow">! 로컬 파일 모드 안내</span>
+            <h1>라이브 앱은 Vite 개발 서버에서 바로 볼 수 있어요</h1>
+            <p>
+              이 페이지를 <code>file://</code>로 직접 열면 정적 시안(<strong>시안 A</strong>, <strong>시안 B</strong>)은 바로 확인할 수 있지만,
+              실제 앱(<code>/</code>)은 로컬 개발 서버가 켜져 있어야 표시됩니다.
+            </p>
+            <div class="cmd-box">
+              <small>로컬 개발 서버 실행 후 아래 주소로 열기 (Start Degree Strategy.command는 5182 포트)</small>
+              <span>npm run dev</span>
+              <span>http://127.0.0.1:5173/design/mockups/index.html</span>
+            </div>
+            <div class="fallback-btns">
+              <button class="fb-btn primary" type="button" data-jump="editorial">시안 A 바로 보기</button>
+              <button class="fb-btn" type="button" data-jump="board">시안 B 바로 보기</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="bezel-bottom" aria-hidden="true"><div class="bezel-home"></div></div>
+    </div>
+  </main>
+
+<script>
+(() => {
+  const isFileProtocol = window.location.protocol === 'file:';
+
+  const VIEWS = {
+    live: {
+      id: 'live',
+      url: '/',
+      fallbackHref: 'http://127.0.0.1:5173/',
+      tag: '라이브 앱',
+      summary: '실제 동작하는 현재 통합 버전 — 1/3 PDF 업로드·예시 체험부터 조건 변경, AI 상담, 어드바이저 인쇄까지 바로 테스트',
+      needsServer: true
+    },
+    editorial: {
+      id: 'editorial',
+      url: './r4-editorial-focus.html',
+      fallbackHref: './r4-editorial-focus.html',
+      tag: '시안 A',
+      summary: '2단계(조건) + 3단계(비교·학기표)를 단일 컬럼 원페이지에 통합 — 핵심 졸업 시점과 띠 비교표에 집중한 구조',
+      needsServer: false
+    },
+    board: {
+      id: 'board',
+      url: './r4-canvas-board.html',
+      fallbackHref: './r4-canvas-board.html',
+      tag: '시안 B',
+      summary: '좌측 고정 프로필·조건 레일 + 우측 Songdo/Fairfax 캠퍼스 레인별 학기 카드 보드 — 전체 학기 배치를 한눈에 조망',
+      needsServer: false
+    }
+  };
+
+  const stage = document.getElementById('stage');
+  const summaryTag = document.getElementById('summary-tag');
+  const summaryText = document.getElementById('summary-text');
+  const openLink = document.getElementById('open-new-tab');
+  const vpIndicator = document.getElementById('vp-indicator');
+  const fileBadge = document.getElementById('file-badge');
+  const fileFallback = document.getElementById('file-fallback');
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const vpButtons = Array.from(document.querySelectorAll('.vp-btn'));
+
+  const loaded = new Set();
+
+  function parseHash() {
+    const raw = window.location.hash.replace(/^#/, '');
+    const parts = new URLSearchParams(raw);
+    let view = parts.get('tab') || raw.split('&')[0];
+    if (!VIEWS[view]) view = 'live';
+    const vp = parts.get('vp') === 'mobile' ? 'mobile' : 'desktop';
+    return { view, vp };
+  }
+
+  const initial = parseHash();
+  let activeView = initial.view;
+  let activeVp = initial.vp;
+
+  if (isFileProtocol) {
+    fileBadge.classList.add('show');
+  }
+
+  function syncHash() {
+    const nextHash = `#tab=${activeView}&vp=${activeVp}`;
+    if (window.location.hash !== nextHash) {
+      try {
+        history.replaceState(null, '', nextHash);
+      } catch {
+        window.location.hash = nextHash;
+      }
+    }
+  }
+
+  function render() {
+    const spec = VIEWS[activeView];
+
+    tabs.forEach((btn) => {
+      const on = btn.dataset.id === activeView;
+      btn.setAttribute('aria-selected', String(on));
+    });
+
+    vpButtons.forEach((btn) => {
+      const on = btn.dataset.vp === activeVp;
+      btn.setAttribute('aria-pressed', String(on));
+    });
+
+    stage.classList.toggle('mobile', activeVp === 'mobile');
+    if (activeVp === 'desktop') {
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+    }
+    vpIndicator.textContent = activeVp === 'mobile' ? '모바일 · 390 × 844' : '데스크톱 · 전체 폭';
+
+    summaryTag.textContent = spec.tag;
+    summaryText.textContent = spec.summary;
+
+    const showFileFallback = isFileProtocol && spec.needsServer;
+    openLink.href = showFileFallback ? spec.fallbackHref : spec.url;
+    openLink.title = showFileFallback
+      ? 'Vite 개발 서버(http://127.0.0.1:5173/)가 켜져 있을 때 새 탭에서 열립니다'
+      : `${spec.tag} 새 탭으로 열기`;
+
+    Object.keys(VIEWS).forEach((id) => {
+      const frame = document.getElementById(`frame-${id}`);
+      const isCurrent = id === activeView && !showFileFallback;
+      frame.classList.toggle('active', isCurrent);
+      if (isCurrent && !loaded.has(id)) {
+        frame.src = VIEWS[id].url;
+        loaded.add(id);
+      }
+    });
+
+    fileFallback.classList.toggle('active', showFileFallback);
+    syncHash();
+  }
+
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeView = btn.dataset.id;
+      render();
+    });
+  });
+
+  vpButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeVp = btn.dataset.vp;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeView = btn.dataset.jump;
+      render();
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === '1') { activeView = 'live'; render(); }
+    else if (e.key === '2') { activeView = 'editorial'; render(); }
+    else if (e.key === '3') { activeView = 'board'; render(); }
+    else if (e.key === 'd' || e.key === 'D') { activeVp = 'desktop'; render(); }
+    else if (e.key === 'm' || e.key === 'M') { activeVp = 'mobile'; render(); }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const next = parseHash();
+    activeView = next.view;
+    activeVp = next.vp;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
