@@ -592,3 +592,42 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .main .top .loss { font-weight: 600; margin: 4px 0 0; }
 .main .top .stepbar { margin-bottom: 10px; }
 .consent-fold > summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 2px 0 6px; }
+
+/* R4 (user feedback 2026-12-07): obvious tap targets, change feedback, per-term credits, inputs side by side on desktop */
+.g2 .chip { min-height: 36px; padding: 6px 14px; background: var(--bg, #fff); border: 1.5px solid var(--gray-6, #cdced6); box-shadow: 0 1px 0 rgba(0,0,0,.04); cursor: pointer; font-weight: 500; }
+.g2 .chip:hover:enabled { border-color: var(--accent); color: var(--accent-text); }
+.g2 .chip.on::before { content: "✓ "; }
+.g2 .q-label { font-weight: 600; }
+.g2-answer .ord { margin: 0 0 6px; font-weight: 600; color: var(--accent-text); }
+.g2-answer .change { margin: 0 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--accent-subtle); border-left: 3px solid var(--accent); animation: flash .6s ease-out; }
+@keyframes flash { from { background: var(--accent); color: #fff; } }
+button.g2-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+button.g2-row:hover { background: var(--gray-2, #f5f5f7); }
+button.g2-row.best:hover { background: var(--accent-subtle); }
+button.g2-row.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.g2-row .chev { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: translateY(-2px) rotate(-45deg); transition: transform .15s; }
+.g2-row.sel .chev { transform: translateY(-3px) rotate(45deg); }
+.g2-dist { border-top: 1px solid var(--border); padding: 12px 16px; }
+.g2-dist .label { margin-bottom: 8px; }
+.g2-dist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.g2-dist li { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 3.5rem; gap: 12px; align-items: center; font-size: 13.5px; }
+.g2-dist .t { display: grid; }
+.g2-dist .t small { color: var(--text-2); font-size: 12px; }
+.g2-dist .bar { height: 10px; background: var(--gray-3, #eee); border-radius: 5px; overflow: hidden; }
+.g2-dist .bar i { display: block; height: 100%; background: var(--accent); }
+.g2-dist li.summer .bar i { opacity: .55; }
+.g2-dist li.leave { color: var(--text-3); }
+.g2-dist .c { text-align: right; font-weight: 600; }
+.g2-dist > .muted { margin: 10px 0 0; }
+.g2-inputs { display: grid; gap: 0 28px; }
+.g2 .tell { border: 1.5px solid var(--accent); border-radius: 10px; padding: 14px 16px; background: var(--accent-subtle); }
+.g2 .tell .h2 { margin-top: 0; }
+.g2 .tell textarea { width: 100%; margin-top: 10px; background: var(--bg, #fff); font-size: 15px; }
+@media (min-width: 1000px) {
+  .g2-inputs { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .g2 .g2-inputs .q-row { grid-template-columns: 6.5rem 1fr; }
+  .g2 .g2-inputs .tell { margin-top: 28px; }
+}
+@media (max-width: 640px) {
+  .g2-dist li { grid-template-columns: 1fr 4.5rem 3rem; gap: 8px; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellKind, fastest, lossLine, regularTermsLater, shortTerm, stripColumns, type PreviewPlan } from './planStrip'
+import { cellKind, changeLine, fastest, lossLine, ordinalLabel, ordinals, regularTermsDone, regularTermsLater, shortTerm, stripColumns, type PreviewPlan } from './planStrip'
 
 const plan = (id: string, grad: string, maxLoad: number, terms: [string, string, string][]): PreviewPlan => ({
   id,
@@ -30,5 +30,23 @@ describe('plan strip', () => {
     expect(lossLine([fast, slow], 'ko')).toBe('학기당 최대 12학점으로 가면 Spring 2030, 3학기 늦어져요.')
     expect(lossLine([fast, slow], 'en')).toContain('3 semesters later')
     expect(lossLine([fast], 'ko')).toBe('')
+  })
+  it('numbers each study term as the student\'s nth semester', () => {
+    const done = regularTermsDone([
+      { term: 'Fall 2025', status: 'taken' },
+      { term: 'Spring 2026', status: 'taken' },
+      { term: 'Summer 2026', status: 'taken' },
+      { term: 'Fall 2026', status: 'in_progress' },
+      { term: 'Fall 2026', status: 'in_progress' },
+    ])
+    expect(done).toBe(3)
+    expect(ordinals(slow.strip, done)).toEqual([4, null, 5, 6, 7])
+    expect(ordinalLabel(8, 'ko')).toBe('8학기째 · 4학년 2학기')
+    expect(ordinalLabel(7, 'ko')).toBe('7학기째 · 4학년 1학기')
+  })
+  it('says what a change did to graduation', () => {
+    expect(changeLine('Fall 2030', 'Spring 2031', 'ko')).toBe('Fall 2030 → Spring 2031, 1학기 늦어졌어요.')
+    expect(changeLine('Spring 2031', 'Fall 2030', 'ko')).toBe('Spring 2031 → Fall 2030, 1학기 빨라졌어요.')
+    expect(changeLine('Fall 2030', 'Fall 2030', 'ko')).toContain('그대로')
   })
 })

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { awayLength, upcomingTerms, type Aim, type FairfaxPlan, type NextPlan, type QuickAnswers } from '../quick'
 import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
-import { cellKind, fastest, lossLine, shortTerm, stripColumns } from '../planStrip'
+import { cellKind, changeLine, fastest, lossLine, ordinalLabel, ordinals, regularTermsDone, shortTerm, stripColumns } from '../planStrip'
 import { StepBar, TopBar } from './Chrome'
 import { RingFor } from './ProfileCheck'
 import { FindingList } from './Findings'
@@ -58,11 +58,18 @@ const L = {
     grad: '졸업',
     terms: (n: number, s: number, m: number) => `${n}학기${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
     legend: { study: '송도 학기', fx: 'Fairfax 학기', summer: '여름', leave: '휴학·인턴' },
-    live: '아래 조건을 바꾸면 바로 바뀌어요',
+    live: '줄을 누르면 학기별 학점이 보여요',
+    changed: '방금 바꾼 조건으로',
+    dist: (name: string) => `${name} · 학기별 학점`,
+    distNote: '학기당 학점은 계획마다 자동으로 정해요. 부담이 한 학기에 몰리지 않게 나눴어요.',
+    away: { leave: '휴학', intern: '인턴' } as Record<string, string>,
+    cr: (n: number) => `${n}학점`,
+    summerTag: '여름',
+    yourGrad: (o: string, summer: boolean) => (summer ? `${o} 뒤 여름학기에 졸업` : `${o}에 졸업`),
     findings: '먼저 볼 것',
     none: '자동으로 찾은 문제가 없어요.',
-    ask: '조건',
-    askNote: '고르면 위 표가 다시 계산돼요',
+    ask: '조건 바꿔 보기',
+    askNote: '누르면 위 졸업 시점이 바로 다시 계산돼요',
     next: '다음 학기',
     nextHint: '안 고르면 평소대로',
     nextOpts: { leave: '휴학', military: '군입대', intern: '인턴' } as Record<Exclude<NextPlan, 'study'>, string>,
@@ -75,13 +82,12 @@ const L = {
     fairfax: 'Fairfax',
     ffHint: '안 고르면 아직 모름',
     ffOpts: { no: '안 감', lastTwo: '마지막 2학기', term: '학기 지정' } as Record<Exclude<FairfaxPlan, 'unsure'>, string>,
-    load: '학기당 학점',
-    loadHint: '안 고르면 상관없음',
-    moreAsk: '목표·하고 싶은 말 더 적기',
+    tell: '내 상황 알려주기',
+    tellNote: 'AI가 이 글을 읽고 계획을 고쳐요. 등록한 과목을 적으면 위 표에도 바로 반영돼요.',
     aims: '목표 (여러 개)',
     aimOpts: { fast: '빨리 졸업', gpa: 'GPA 올리기', transfer: '편입', career: '취업·인턴' } as Record<Aim, string>,
     more: '더 적고 싶은 말',
-    morePh: '예: 수학이 약해요, Spring에 등록한 과목, 아직 안 나온 성적',
+    morePh: '예: Spring 2027 등록: MATH 203, CDS 302 / 수학이 약해요 / MATH 114 성적 아직 안 나옴 / 2029년 편입 고민 중',
     advise: 'AI 상담 받기',
     plansOnly: '계획만 보기',
     profile: '프로필 확인',
@@ -99,11 +105,18 @@ const L = {
     grad: 'Graduate',
     terms: (n: number, s: number, m: number) => `${n} terms${s ? ` · ${s} summer` : ''} · max ${m} cr`,
     legend: { study: 'Songdo term', fx: 'Fairfax term', summer: 'Summer', leave: 'Leave/intern' },
-    live: 'Change the answers below and this updates at once',
+    live: 'Tap a row to see credits per term',
+    changed: 'After your change',
+    dist: (name: string) => `${name} · credits per term`,
+    distNote: 'Each plan sets its own credits per term and spreads the load so no term is overloaded.',
+    away: { leave: 'Leave', intern: 'Intern' } as Record<string, string>,
+    cr: (n: number) => `${n} cr`,
+    summerTag: 'Summer',
+    yourGrad: (o: string, summer: boolean) => (summer ? `graduate in the summer after ${o}` : `graduate in ${o}`),
     findings: 'Look at these first',
     none: 'No issues found automatically.',
-    ask: 'Your situation',
-    askNote: 'Picking one recalculates the table above',
+    ask: 'Try other conditions',
+    askNote: 'Tapping one recalculates graduation above at once',
     next: 'Next term',
     nextHint: 'none = study as usual',
     nextOpts: { leave: 'Leave', military: 'Military', intern: 'Internship' } as Record<Exclude<NextPlan, 'study'>, string>,
@@ -116,13 +129,12 @@ const L = {
     fairfax: 'Fairfax',
     ffHint: 'none = not sure',
     ffOpts: { no: 'No', lastTwo: 'Last 2 terms', term: 'A specific term' } as Record<Exclude<FairfaxPlan, 'unsure'>, string>,
-    load: 'Credits per term',
-    loadHint: 'none = any',
-    moreAsk: 'Add goals or a note',
+    tell: 'Tell us your situation',
+    tellNote: 'The AI reads this and adjusts the plan. Courses you registered for show in the table at once.',
     aims: 'Goals (any)',
     aimOpts: { fast: 'Graduate sooner', gpa: 'Raise GPA', transfer: 'Transfer', career: 'Jobs/internships' } as Record<Aim, string>,
     more: 'Anything else',
-    morePh: 'e.g. weak in math, courses registered for spring, pending grades',
+    morePh: 'e.g. Registered for Spring 2027: MATH 203, CDS 302 / weak in math / a grade still pending / thinking of transferring',
     advise: 'Get AI advice',
     plansOnly: 'Just show plans',
     profile: 'Check profile',
@@ -140,10 +152,18 @@ export function GoalStep() {
   const l = L[ko ? 'ko' : 'en']
   const q = s.quick
   const profile = s.profile
-  const [extra, setExtra] = useState(s.goalExtra)
+  const touched = useRef(false)
+  const extra = s.goalExtra
+  const setExtra = (v: string): void => {
+    touched.current = true
+    s.setGoalExtra(v)
+  }
   const running = s.busy?.kind === 'analyze'
   const elapsed = useElapsed(running ? s.busy?.startedAt : undefined)
-  const set = (patch: Partial<QuickAnswers>): void => s.setQuick({ ...q, ...patch })
+  const set = (patch: Partial<QuickAnswers>): void => {
+    touched.current = true
+    s.setQuick({ ...q, ...patch })
+  }
   const [sendOn] = useSendConsent()
   const [storeOn] = useStoreConsent()
   const sendOk = sendOn && storeOn
@@ -156,6 +176,19 @@ export function GoalStep() {
   const openMax = s.preview.reduce((m, p) => Math.max(m, p.openCredits), 0)
   const kinds = new Set(s.preview.flatMap((p) => p.strip.map(cellKind)))
   const phase = l.phases[elapsed < 6 ? 0 : elapsed < 15 ? 1 : elapsed < 30 ? 2 : 3]
+  const done = useMemo(() => (profile ? regularTermsDone(profile.attempts) : 0), [profile])
+  const [pick, setPick] = useState<string | null>(null)
+  const shown = s.preview.find((p) => p.id === pick)
+  const lastOrd = (p: typeof best): number | null => (p ? (ordinals(p.strip, done).filter((x) => x !== null).at(-1) ?? null) : null)
+  const bestOrd = lastOrd(best)
+  // say what the last change did to graduation, right where the answer is
+  const grad = best?.graduationTerm ?? ''
+  const prevGrad = useRef(grad)
+  const [change, setChange] = useState('')
+  useEffect(() => {
+    if (touched.current) setChange(changeLine(prevGrad.current, grad, ko ? 'ko' : 'en'))
+    prevGrad.current = grad
+  }, [grad, q, extra, ko])
   const major = profile ? (resolveProgram(profile.student)?.name ?? profile.student.majors[0] ?? profile.student.program[0] ?? '') : ''
 
   return (
@@ -189,6 +222,12 @@ export function GoalStep() {
                 <p className="big num">
                   {best.graduationTerm} <small>{l.fastest}</small>
                 </p>
+                {bestOrd ? <p className="ord">{l.yourGrad(ordinalLabel(bestOrd, ko ? 'ko' : 'en'), best.strip.filter((m) => (m.credits ?? 0) > 0).at(-1)?.kind === 'summer')}</p> : null}
+                {change ? (
+                  <p className="change" key={change}>
+                    <b>{l.changed}</b> {change}
+                  </p>
+                ) : null}
                 {loss ? <p className="loss">{loss}</p> : null}
                 {openMax > 0 ? <p className="muted small">{l.open(openMax)}</p> : null}
               </section>
@@ -212,9 +251,11 @@ export function GoalStep() {
                 {s.preview.map((p) => {
                   const byTerm = new Map(p.strip.map((m) => [m.term, m]))
                   return (
-                    <div key={p.id} className={`g2-row${p.id === best?.id ? ' best' : ''}`}>
+                    <button type="button" key={p.id} className={`g2-row${p.id === best?.id ? ' best' : ''}${p.id === shown?.id ? ' sel' : ''}`} aria-expanded={p.id === shown?.id} aria-controls="g2-dist" onClick={() => setPick(pick === p.id ? null : p.id)}>
                       <div className="g2-name">
-                        <b>{p.name}</b>
+                        <b>
+                          {p.name} <span className="chev" aria-hidden="true" />
+                        </b>
                         <small className="muted">{l.terms(p.terms, p.summers, p.maxLoad)}</small>
                       </div>
                       <span className="g2-strip" role="img" aria-label={p.strip.map((m) => `${m.term} ${l.legend[cellKind(m) as keyof typeof l.legend] ?? ''}`).join(', ')}>
@@ -223,7 +264,7 @@ export function GoalStep() {
                         ))}
                       </span>
                       <b className="g2-grad num">{p.graduationTerm}</b>
-                    </div>
+                    </button>
                   )
                 })}
                 <div className="g2-legend">
@@ -237,16 +278,37 @@ export function GoalStep() {
                     ))}
                   <span className="live">{l.live}</span>
                 </div>
+                {shown ? (
+                  <div className="g2-dist" id="g2-dist">
+                    <p className="label">{l.dist(shown.name)}</p>
+                    <ol>
+                      {shown.strip.map((m, i) => {
+                        const ord = ordinals(shown.strip, done)[i]
+                        const cr = m.credits ?? 0
+                        return (
+                          <li key={m.term} className={cellKind(m)}>
+                            <span className="t num">
+                              {m.term}
+                              <small>
+                                {ord ? ordinalLabel(ord, ko ? 'ko' : 'en') : m.kind === 'summer' ? l.summerTag : (l.away[m.kind] ?? l.away.leave)}
+                                {m.campus === 'Fairfax' && shown.strip.some((x) => x.campus === 'Songdo') ? ' · Fairfax' : ''}
+                              </small>
+                            </span>
+                            <span className="bar" aria-hidden="true">
+                              <i style={{ width: `${Math.min(100, (cr / 18) * 100)}%` }} />
+                            </span>
+                            <span className="c num">{cr > 0 ? l.cr(cr) : '–'}</span>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                    <p className="muted small">{l.distNote}</p>
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
-            <section className="g2-sec" aria-label={l.findings}>
-              <h2 className="h2">{l.findings}</h2>
-              {s.localFindings.length === 0 ? <p className="muted">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
-            </section>
-
-            <HelpLinks />
-
+            <div className="g2-inputs">
             <section className="g2-sec quick" aria-label={l.ask}>
               <h2 className="h2">
                 {l.ask} <small className="muted">{l.askNote}</small>
@@ -271,13 +333,22 @@ export function GoalStep() {
                   <Chips label={l.from} value={q.fairfaxTerm ?? ''} disabled={running} options={terms.slice(0, 3).map((v) => ({ v, label: v }))} onPick={(v) => set({ fairfaxTerm: v })} />
                 </div>
               ) : null}
-              <Chips label={l.load} hint={l.loadHint} none={null} value={q.load} disabled={running} options={([12, 15, 18] as const).map((v) => ({ v: v as QuickAnswers['load'], label: String(v) }))} onPick={(v) => set({ load: v as QuickAnswers['load'] })} />
-              <details className="q-more" open={extra.length > 0 || q.aims.length > 0}>
-                <summary>{l.moreAsk}</summary>
-                <Chips label={l.aims} value={q.aims} disabled={running} options={(['fast', 'gpa', 'transfer', 'career'] as Aim[]).map((v) => ({ v, label: l.aimOpts[v] }))} onPick={(v) => set({ aims: q.aims.includes(v) ? q.aims.filter((x) => x !== v) : [...q.aims, v] })} />
-                <textarea className="goal-text" rows={3} value={extra} maxLength={2000} disabled={running} placeholder={l.morePh} aria-label={l.more} onChange={(e) => setExtra(e.target.value)} />
-              </details>
             </section>
+
+            <section className="g2-sec tell" aria-label={l.tell}>
+              <h2 className="h2">{l.tell}</h2>
+              <p className="muted small">{l.tellNote}</p>
+              <Chips label={l.aims} value={q.aims} disabled={running} options={(['fast', 'gpa', 'transfer', 'career'] as Aim[]).map((v) => ({ v, label: l.aimOpts[v] }))} onPick={(v) => set({ aims: q.aims.includes(v) ? q.aims.filter((x) => x !== v) : [...q.aims, v] })} />
+              <textarea className="goal-text" rows={5} value={extra} maxLength={2000} disabled={running} placeholder={l.morePh} aria-label={l.more} onChange={(e) => setExtra(e.target.value)} />
+            </section>
+            </div>
+
+            <section className="g2-sec" aria-label={l.findings}>
+              <h2 className="h2">{l.findings}</h2>
+              {s.localFindings.length === 0 ? <p className="muted">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
+            </section>
+
+            <HelpLinks />
 
             <PrivacyNotice profile={s.profile} goal={s.goalFor(extra)} lang={s.lang} />
             <ConsentPrompt lang={s.lang} disabled={running} onContinue={() => void s.runAdvise(extra)} />

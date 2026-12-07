@@ -5,6 +5,7 @@ export interface StripTerm {
   term: string
   kind: string
   campus: string
+  credits?: number
 }
 export interface PreviewPlan {
   id: string
@@ -73,4 +74,37 @@ export function lossLine(plans: readonly PreviewPlan[], lang: 'ko' | 'en'): stri
   return lang === 'ko'
     ? `학기당 최대 ${slow.maxLoad}학점으로 가면 ${slow.graduationTerm}, ${n}학기 늦어져요.`
     : `At up to ${slow.maxLoad} credits a term you finish in ${slow.graduationTerm}, ${n} semester${n > 1 ? 's' : ''} later.`
+}
+
+/** Fall/spring terms the student already finished or is taking (summers don't count as a semester). */
+export function regularTermsDone(attempts: readonly { term: string; status: string }[]): number {
+  const seen = new Set<number>()
+  for (const a of attempts) {
+    if (a.status !== 'taken' && a.status !== 'in_progress' && a.status !== 'completed') continue
+    const t = parseTerm(a.term)
+    if (t && t.season !== 'Summer') seen.add(termIndex(t))
+  }
+  return seen.size
+}
+
+/** "몇 번째 학기" for each study term of a plan: done + regular study terms so far. Summer and away terms get none. */
+export function ordinals(strip: readonly StripTerm[], done: number): (number | null)[] {
+  let n = done
+  return strip.map((m) => (m.kind === 'study' && (m.credits ?? 1) > 0 ? ++n : null))
+}
+
+/** 8 -> "8학기째 · 4학년 2학기" / "semester 8 · year 4". */
+export function ordinalLabel(n: number, lang: 'ko' | 'en'): string {
+  const year = Math.ceil(n / 2)
+  return lang === 'ko' ? `${n}학기째 · ${year}학년 ${n % 2 === 1 ? 1 : 2}학기` : `semester ${n} · year ${year}`
+}
+
+/** What one change did to the earliest graduation: "Fall 2030 → Spring 2031, 1학기 늦어졌어요". */
+export function changeLine(before: string, after: string, lang: 'ko' | 'en'): string {
+  if (!before || !after) return ''
+  if (before === after) return lang === 'ko' ? `졸업 시점은 그대로예요 (${after}).` : `Graduation stays ${after}.`
+  const later = compareTerms(after, before) > 0
+  const n = later ? regularTermsLater(before, after) : regularTermsLater(after, before)
+  if (lang === 'ko') return `${before} → ${after}, ${n}학기 ${later ? '늦어졌어요' : '빨라졌어요'}.`
+  return `${before} → ${after}, ${n} semester${n > 1 ? 's' : ''} ${later ? 'later' : 'sooner'}.`
 }

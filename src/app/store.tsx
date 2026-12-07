@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { MILITARY_WORDS, militaryTermsFrom } from '../ai/constraints'
 import type { GoalConstraints } from '../ai/constraints'
@@ -125,7 +125,8 @@ export interface Store {
   /** First term a plan may use. */
   nextTerm: string
   /** Code-built plans under the current tap answers (instant, no AI). */
-  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number; openCredits: number; strip: { term: string; kind: string; campus: string }[] }[]
+  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number; openCredits: number; strip: { term: string; kind: string; campus: string; credits: number }[] }[]
+  setGoalExtra: (v: string) => void
   /* derived */
   prereqs: PrereqMap
   baseline: Strategy | null
@@ -215,7 +216,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [lastChange, setLastChange] = useState<Change | null>(saved?.lastChange ?? null)
   const [constraints, setConstraints] = useState<GoalConstraints | null>(saved?.constraints ?? null)
   const [militaryTerms, setMilitaryTermsState] = useState<number | null>(saved?.militaryTerms ?? null)
-  const [quick, setQuickState] = useState<QuickAnswers>(saved?.quick ?? defaultAnswers())
+  const [quick, setQuickState] = useState<QuickAnswers>({ ...(saved?.quick ?? defaultAnswers()), load: null })
   const [goalExtra, setGoalExtra] = useState(saved?.goalExtra ?? '')
   const [busy, setBusy] = useState<Busy | null>(null)
   const [error, setError] = useState<AppError | null>(null)
@@ -400,7 +401,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLastChange(f.lastChange ?? null)
     setConstraints(f.constraints ?? null)
     setMilitaryTermsState(f.militaryTerms ?? null)
-    setQuickState(f.quick ?? defaultAnswers())
+    setQuickState({ ...(f.quick ?? defaultAnswers()), load: null })
     setGoalExtra(f.goalExtra ?? '')
     undoStack.current = []
     setUndoCount(0)
@@ -413,14 +414,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   /* ---------- v2: tap answers -> code plans (instant) -> optional AI advice ---------- */
   const preset = useMemo(() => toConstraints(quick, nextTerm), [quick, nextTerm])
   const termCaps = useMemo(() => toTermCaps(quick, nextTerm), [quick, nextTerm])
+  // the note counts too ("Spring 2027 등록: …" pins those courses), read after typing settles
+  const noteForPlans = useDeferredValue(goalExtra)
   const preview = useMemo(() => {
     if (!profile || !nextTerm) return []
     try {
-      return codePlans(profile, '', { lang, preset, termCaps }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics, strip: c.strategy.semesters.map((m) => ({ term: m.term, kind: m.kind, campus: m.campus })) }))
+      return codePlans(profile, noteForPlans, { lang, preset, termCaps }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics, strip: c.strategy.semesters.map((m) => ({ term: m.term, kind: m.kind, campus: m.campus, credits: m.courses.reduce((n, x) => n + x.credits, 0) })) }))
     } catch {
       return []
     }
-  }, [profile, lang, preset, termCaps, nextTerm])
+  }, [profile, lang, preset, termCaps, nextTerm, noteForPlans])
   const setQuick = useCallback((a: QuickAnswers) => setQuickState(a), [])
   const goalFor = useCallback((extra: string) => toGoalText(quick, nextTerm, lang, extra), [quick, nextTerm, lang])
 
@@ -698,6 +701,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     militaryTerms,
     quick,
     goalExtra,
+    setGoalExtra,
     nextTerm,
     preview,
     prereqs,
