@@ -44,7 +44,10 @@ function load(): Promise<TurnstileApi | null> {
 
 let host: HTMLElement | null = null
 let widget: string | null = null
-let pending: { resolve: (t: string | undefined) => void } | null = null
+let pending: { resolve: (t: string | undefined) => void; wait: (ms: number) => void } | null = null
+
+/** A person has to tick the box: give them time instead of sending the request without a token. */
+export const INTERACTIVE_WAIT_MS = 180_000
 
 function settle(token: string | undefined): void {
   const p = pending
@@ -69,8 +72,14 @@ export async function getTurnstileToken(timeoutMs = 20_000): Promise<string | un
     document.body.appendChild(host)
   }
   return new Promise<string | undefined>((resolve) => {
-    const timer = setTimeout(() => settle(undefined), timeoutMs)
-    pending = { resolve: (t) => (clearTimeout(timer), resolve(t)) }
+    let timer = setTimeout(() => settle(undefined), timeoutMs)
+    pending = {
+      resolve: (t) => (clearTimeout(timer), resolve(t)),
+      wait: (ms) => {
+        clearTimeout(timer)
+        timer = setTimeout(() => settle(undefined), ms)
+      },
+    }
     try {
       if (widget === null) {
         widget = api.render(host as HTMLElement, {
@@ -80,6 +89,7 @@ export async function getTurnstileToken(timeoutMs = 20_000): Promise<string | un
           callback: (t: string) => settle(t),
           'error-callback': () => settle(undefined),
           'timeout-callback': () => settle(undefined),
+          'before-interactive-callback': () => pending?.wait(INTERACTIVE_WAIT_MS),
           'expired-callback': () => settle(undefined),
         })
       } else {
