@@ -143,6 +143,10 @@ export interface Store {
   runAnalyze(goal: string): Promise<void>
   showBaseline(goal: string): void
   setQuick(a: QuickAnswers): void
+  /** Plan file (same content as this browser's saved state, names and IDs removed). */
+  exportFile(): { name: string; text: string }
+  /** Loads a plan file; false when it is not one. */
+  importFile(text: string): boolean
   /** Goal text the AI would receive for these answers plus the optional typed text. */
   goalFor(extra: string): string
   /** v2: code plans straight to the workspace (no AI). */
@@ -226,12 +230,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang
   }, [lang])
 
+  const snapshot = (): Saved => ({ v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms, quick, goalExtra })
+
   // persistence: everything stays in this browser
   useEffect(() => {
     const id = setTimeout(() => {
       try {
-        const data: Saved = { v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms, quick, goalExtra }
-        localStorage.setItem(KEY, JSON.stringify(data))
+        localStorage.setItem(KEY, JSON.stringify(snapshot()))
       } catch {
         /* storage full or blocked: the app keeps working in memory */
       }
@@ -366,6 +371,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const showBaseline = useCallback((g: string) => finishWithBaseline(g, null), [finishWithBaseline])
+
+  const exportFile = (): { name: string; text: string } => {
+    const d = new Date()
+    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    return { name: `degree-strategy-${ymd}.json`, text: JSON.stringify({ ...snapshot(), kind: 'degree-strategy-plan' }, null, 1) }
+  }
+  const importFile = (text: string): boolean => {
+    let f: Saved
+    try {
+      f = JSON.parse(text) as Saved
+    } catch {
+      return false
+    }
+    if (!f || f.v !== 1 || !Array.isArray(f.strategies) || !Array.isArray(f.history) || (f.profile !== null && typeof f.profile !== 'object')) return false
+    abort.current?.abort()
+    setProfileState(f.profile ? stripPii(f.profile) : null)
+    setIsSample(!!f.isSample)
+    setGoalState(typeof f.goal === 'string' ? f.goal : '')
+    setStrategies(f.strategies)
+    setSelectedId(f.selectedId ?? null)
+    setAnalysis(f.analysis ?? null)
+    setProvider(f.provider ?? null)
+    setHistory(f.history.slice(-30))
+    setLastChange(f.lastChange ?? null)
+    setConstraints(f.constraints ?? null)
+    setMilitaryTermsState(f.militaryTerms ?? null)
+    setQuickState(f.quick ?? defaultAnswers())
+    setGoalExtra(f.goalExtra ?? '')
+    undoStack.current = []
+    setUndoCount(0)
+    setError(null)
+    setHasSaved(!!f.profile)
+    setStage(f.profile ? (f.strategies.length > 0 ? 'workspace' : 'goal') : 'landing')
+    return true
+  }
 
   /* ---------- v2: tap answers -> code plans (instant) -> optional AI advice ---------- */
   const nextTerm = useMemo(() => (profile ? codePlans(profile, '', { lang }).nextTerm : ''), [profile, lang])
@@ -664,6 +704,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     runAnalyze,
     showBaseline,
     setQuick,
+    exportFile,
+    importFile,
     goalFor,
     showPlans,
     runAdvise,

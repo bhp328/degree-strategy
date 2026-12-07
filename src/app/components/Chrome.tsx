@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import { DeleteStored, FeedbackEntry } from './Feedback'
 import { IconClose } from './Glyphs'
@@ -32,6 +32,7 @@ export function Utility() {
         </details>
       ) : null}
       <FeedbackEntry />
+      <PlanFile />
       <DeleteStored lang={s.lang} />
       <button type="button" className="tbtn" lang={s.lang === 'ko' ? 'en' : 'ko'} aria-label={t('nav.langLabel')} onClick={() => s.setLang(s.lang === 'ko' ? 'en' : 'ko')}>
         {t('nav.lang')}
@@ -53,6 +54,53 @@ export function Utility() {
         </span>
       ) : null}
     </div>
+  )
+}
+
+/** Plan file save/load: the way to move a plan between devices without an account. */
+function PlanFile() {
+  const s = useStore()
+  const ko = s.lang === 'ko'
+  const input = useRef<HTMLInputElement>(null)
+  const [msg, setMsg] = useState('')
+  const save = (): void => {
+    const f = s.exportFile()
+    const url = URL.createObjectURL(new Blob([f.text], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = f.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  return (
+    <details className="plan-file">
+      <summary className="tbtn">{ko ? '파일' : 'File'}</summary>
+      <div className="pf-menu" role="menu">
+        {s.hasSaved ? (
+          <button type="button" className="tbtn" role="menuitem" onClick={save}>
+            {ko ? '계획 파일로 저장' : 'Save plan file'}
+          </button>
+        ) : null}
+        <button type="button" className="tbtn" role="menuitem" onClick={() => input.current?.click()}>
+          {ko ? '계획 파일 불러오기' : 'Open plan file'}
+        </button>
+        <small className="muted">{ko ? '이름·학번은 파일에 넣지 않아요' : 'Names and IDs are not saved'}</small>
+        {msg ? <small role="alert">{msg}</small> : null}
+        <input
+          ref={input}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (!file) return
+            if (file.size > 2_000_000) return setMsg(ko ? '파일이 너무 커요' : 'File too large')
+            setMsg(s.importFile(await file.text()) ? '' : ko ? '계획 파일이 아니에요' : 'Not a plan file')
+          }}
+        />
+      </div>
+    </details>
   )
 }
 

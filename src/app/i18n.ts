@@ -236,7 +236,7 @@ const en: Record<keyof typeof ko, string> = {
   'land.title': 'Start your graduation plan with two PDFs',
   'land.sub': 'Upload your transcript and degree audit to compare three semester-by-semester strategies.',
   'land.step1': 'Upload PDFs',
-  'land.step2': 'Describe your goal',
+  'land.step2': 'Pick a few answers',
   'land.step3': 'Compare strategies',
   'land.drop': 'Drop both PDFs here',
   'land.dropSub': 'or click to choose · transcript and audit are detected automatically',
