@@ -12,7 +12,7 @@ import { IconCheck, IconChev } from './Glyphs'
 const kinds: Semester['kind'][] = ['study', 'leave', 'summer', 'intern']
 
 const isOpenCourse = (c: PCourse): boolean => c.source === 'code-fill' || /^FREE\b/.test(c.code)
-const isUpperOpen = (c: PCourse): boolean => /^FREE [34]/.test(c.code) || /상급|300\+|upper/i.test(c.why ?? '')
+const isUpperOpen = (c: PCourse): boolean => /^FREE [34]/.test(c.code) || /상급|300번대|300\+|upper/i.test(c.why ?? '')
 const hasRegisteredCourse = (term: Semester): boolean =>
   term.courses.some((c) => /이미 등록|already registered|대기|waitlist/i.test(c.why ?? ''))
 
@@ -52,7 +52,7 @@ export function summarizeTermCourses(term: Semester, lang: 'ko' | 'en', t: (k: '
   const openTag =
     openCr > 0
       ? lang === 'ko'
-        ? `과목 미정 ${openCr}학점${hasUpperOpen ? ' (상급 300+ 포함)' : ''}`
+        ? `안 정한 과목 ${openCr}학점${hasUpperOpen ? ' (300번대 이상 포함)' : ''}`
         : `${openCr} cr to choose${hasUpperOpen ? ' (incl. 300+)' : ''}`
       : null
   const shown = named.slice(0, openTag ? 3 : 4).map((c) => c.code)
@@ -65,12 +65,12 @@ function openSlotText(c: PCourse, lang: 'ko' | 'en', t: (k: 'ws.placeholder' | '
   const upper = isUpperOpen(c)
   const note = c.why?.trim() ?? ''
   if (note && !/^졸업 학점 채우기$|^Credits to reach 120$/i.test(note)) {
-    const upperSuffix = upper && !/상급|300\+|upper/i.test(note) ? (lang === 'ko' ? ' · 상급 300+' : ' · 300+ upper') : ''
-    return lang === 'ko' ? `과목 미정 · ${note}${upperSuffix}` : `Open · ${note}${upperSuffix}`
+    const upperSuffix = upper && !/상급|300번대|300\+|upper/i.test(note) ? (lang === 'ko' ? ' · 300번대 이상' : ' · 300+ upper') : ''
+    return lang === 'ko' ? `안 정함 · ${note}${upperSuffix}` : `Open · ${note}${upperSuffix}`
   }
   if (c.source === 'code-fill' || /^FREE\b/.test(c.code)) {
     return lang === 'ko'
-      ? `과목 미정${upper ? ' · 상급 300+' : ''}`
+      ? `안 정함${upper ? ' · 300번대 이상' : ''}`
       : `Open slot${upper ? ' · 300+ upper' : ''}`
   }
   return courseLabel(c, t, false)
@@ -154,7 +154,7 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
                   subParts.push(ko ? (term.kind === 'intern' ? '인턴십 (수강 없음)' : '휴학·군복무 (0학점)') : term.kind === 'intern' ? 'Internship (no classes)' : 'Leave / Military (0 cr)')
                 } else {
                   if (isSummer) {
-                    subParts.push(ko ? '계절학기 (5주)' : 'Summer (5 wk)')
+                    subParts.push(ko ? '여름학기 (5주)' : 'Summer (5 wk)')
                   } else if (term.kind === 'intern') {
                     subParts.push(ko ? '인턴십 병행' : 'Internship')
                   } else if (info?.ord) {

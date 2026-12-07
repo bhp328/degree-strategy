@@ -72,10 +72,10 @@ describe('costSignalsOf', () => {
     expect(ko.partTimeTerms.map((t) => [t.term, t.credits])).toEqual([['Fall 2027', 9]])
     expect(ko.hasFlags).toBe(true)
     expect(ko.tags).toEqual([
-      'Fairfax 3학기+ 본교 학비',
-      '정액 초과 추가 학비 +4학점 (2학기)',
-      '여름 별도 학비 (1회)',
-      '12학점 미만 파트타임 (1학기)',
+      'Fairfax 3학기째부터 본교 학비',
+      '학점 많아 학비 추가 2학기 (+4학점)',
+      '여름학기 학비 따로 (1번)',
+      '12학점 미만 학기 1개',
     ])
 
     const en = costSignalsOf(semesters, 'en')
@@ -194,7 +194,7 @@ describe('backupPlanFor', () => {
     const joinedKo = plan.checklist.join(' ')
     expect(joinedKo).toMatch(/48시간/)
     expect(joinedKo).toMatch(/12학점/)
-    expect(joinedKo).toMatch(/Academic Advisor/)
+    expect(joinedKo).toMatch(/Advisor/)
   })
 
   test('provides English fallback open-elective backup and checklist on a final single-term strategy', () => {

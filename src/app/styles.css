@@ -3313,3 +3313,13 @@ dialog.policy::backdrop {
   justify-self: end;
   min-height: 32px;
 }
+.ai-tag {
+  margin-left: var(--sp-2);
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  vertical-align: middle;
+}

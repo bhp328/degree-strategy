@@ -207,15 +207,15 @@ function openSlotNote(title: string, o: StillNeededOption, credits: number, ko: 
     return ko ? `Mason Apex · ${credits}학점 (승인 과목 확인 필요)` : `Mason Apex · ${credits} cr (confirm approved course)`
   }
   if (/science or engineering/i.test(title)) {
-    return ko ? `Science or Engineering · ${credits}학점 (속성 확인 필요)` : `Science or Engineering · ${credits} cr (confirm attribute)`
+    return ko ? `Science or Engineering (해당 과목인지 확인)` : `Science or Engineering · ${credits} cr (confirm attribute)`
   }
   if (/global context/i.test(title) || o.attributes.some((a) => bracket(a) === 'UGCX')) {
-    return ko ? `Global Contexts · ${credits}학점 (후보 미정)` : `Global Contexts · ${credits} cr (course TBD)`
+    return ko ? `Global Contexts` : `Global Contexts · ${credits} cr (course TBD)`
   }
   if (/^arts$/i.test(title.trim()) || o.attributes.some((a) => bracket(a) === 'UFA')) {
-    return ko ? `Arts · ${credits}학점 (후보 미정)` : `Arts · ${credits} cr (course TBD)`
+    return ko ? `Arts` : `Arts · ${credits} cr (course TBD)`
   }
-  return ko ? `${title} · ${credits}학점 (후보 미정)` : `${title} · ${credits} cr (course TBD)`
+  return ko ? `${title}` : `${title} · ${credits} cr (course TBD)`
 }
 
 /**
@@ -339,7 +339,7 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
   let total = base.projectedTotalCredits + regCredits + slots.reduce((n, s) => n + s.credits, 0)
   let upper = base.projectedUpperCredits + regUpper + slots.filter((s) => isUpperLevel(s.code) || /^FREE 3/.test(s.code)).reduce((n, s) => n + s.credits, 0)
   while (upper < 45) {
-    slots.push({ code: freeCode(true), credits: DEFAULT_CREDITS, satisfies: [], kind: 'upper', major: false, note: ko ? '300·400 단위 선택 과목' : 'upper-level elective' })
+    slots.push({ code: freeCode(true), credits: DEFAULT_CREDITS, satisfies: [], kind: 'upper', major: false, note: ko ? '300번대 이상 선택 과목' : 'upper-level elective' })
     upper += DEFAULT_CREDITS
     total += DEFAULT_CREDITS
   }
@@ -640,7 +640,7 @@ export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
   const heavySummerNote: Claim = {
     text:
       lang === 'ko'
-        ? '여름학기 9~12학점은 5주 단기 세션 기준 부담이 크고 개설 과목이 제한적이에요. (GMU 공식 여름 상한 14학점, 12학점 초과는 Academic Advisor 확인 필요)'
+        ? '여름 9~12학점은 5주 안에 듣는 거라 힘들고, 열리는 과목도 적어요. 12학점 넘게 들으려면 Advisor 승인이 필요해요.'
         : 'Taking 9-12 credits in a 5-week summer session is intensive and offerings are limited (GMU official summer max is 14 credits; confirm above 12 with your academic advisor).',
     basis: 'confirm',
   }

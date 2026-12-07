@@ -70,7 +70,7 @@ export function Workspace() {
               <dd>{gpa === null ? '—' : gpa.toFixed(2)}</dd>
             </div>
             <div>
-              <dt>{ko ? '상급 (300+)' : 'Upper (300+)'}</dt>
+              <dt>{ko ? '300번대 이상' : 'Upper (300+)'}</dt>
               <dd>
                 {standing.upperLevelCredits} / 45{ko ? '학점' : ' cr'}
               </dd>
@@ -163,7 +163,7 @@ export function Workspace() {
             </button>
           </p>
           <details className="calc-basis">
-            <summary>{ko ? '계산 기준' : 'How this is calculated'}</summary>
+            <summary>{ko ? '학칙 기준 자동 계산 · 2026년 12월 기준' : 'Calculated from catalog rules · as of Dec 2026'}</summary>
             <p>
               {t('ws.validated')}
               {undecided > 0 ? ` · ${t('ws.codeFillLine', { n: undecided })}` : ''}
@@ -261,7 +261,10 @@ export function Workspace() {
 
             <section className="lower" aria-label={ko ? '계획 분석과 실행 계획' : 'Insights and next steps'}>
               <article className="panel">
-                <h3>{ko ? '계획 분석' : 'Plan analysis'}</h3>
+                <h3>
+                  {ko ? '계획 분석' : 'Plan analysis'}
+                  {s.provider ? <span className="ai-tag">{ko ? 'AI 상담' : 'AI advice'}</span> : null}
+                </h3>
                 {rec && s.analysis?.recommendWhy ? (
                   <p className="rec-why">
                     <b>

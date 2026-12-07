@@ -5,13 +5,13 @@ import type { Lang } from './apiTypes'
 export function issueText(i: ValidationIssue, lang: Lang): string {
   const c = i.code ?? ''
   if (i.kind === 'prereq_assumes_in_progress') {
-    const need = /in-progress (.+) being passed/.exec(i.message)?.[1] ?? (lang === 'en' ? 'your current course' : '지금 듣는 선수과목')
+    const need = /in-progress (.+) being passed/.exec(i.message)?.[1] ?? (lang === 'en' ? 'your current course' : '먼저 들어야 하는 과목')
     return lang === 'en' ? `${c}: OK to take once you pass ${need}.` : `${c}: ${need}을(를) 먼저 통과하면 수강 가능해요.`
   }
   if (lang === 'en') return i.message
   switch (i.kind) {
     case 'duplicate_passed':
-      return `${c}는 이미 이수했어요. 빼거나 재수강인지 확인하세요.`
+      return `${c}는 이미 들었어요. 빼거나, 다시 듣는 거라면 그대로 두세요.`
     case 'duplicate_in_progress':
       return `${c}는 이미 수강 중이에요.`
     case 'duplicate_in_plan':
@@ -26,7 +26,7 @@ export function issueText(i: ValidationIssue, lang: Lang): string {
     }
     case 'prereq': {
       const m = /requires (.+) before/.exec(i.message)
-      return `${c}는 먼저 ${m?.[1] ?? '선수과목'}이(가) 필요해요.`
+      return `${c} 전에 ${m?.[1] ?? '먼저 들어야 하는 과목'}을(를) 들어야 해요.`
     }
     case 'term_unrecognized':
       return `학기 이름을 알 수 없어요 (예: Fall 2027).`

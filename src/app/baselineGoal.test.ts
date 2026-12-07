@@ -36,8 +36,8 @@ test('without constraints the draft keeps its own thesis and stays complete', ()
 
 test('code-filled slots are labelled as remaining requirements, not as courses', () => {
   const t = makeT('ko')
-  expect(courseLabel({ code: 'FREE 301', credits: 3, source: 'code-fill' }, t)).toBe('남은 요건 3학점 · 상급 300+ (과목 미정)')
-  expect(courseLabel({ code: 'FREE 101', credits: 3, source: 'code-fill' }, t)).toBe('남은 요건 3학점 (과목 미정)')
+  expect(courseLabel({ code: 'FREE 301', credits: 3, source: 'code-fill' }, t)).toBe('아직 안 정한 300번대 이상 과목 3학점')
+  expect(courseLabel({ code: 'FREE 101', credits: 3, source: 'code-fill' }, t)).toBe('아직 안 정한 과목 3학점')
   expect(courseLabel({ code: 'ECON 306', credits: 3 }, t)).toBe('ECON 306')
   expect(courseLabel({ code: 'FREE 100', credits: 3 }, t)).toBe('자유 선택 과목 3학점')
 })

@@ -202,7 +202,7 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
         add({
           id: `already-satisfied:${code}`,
           kind: 'risk',
-          title: t(`${code}: 이미 충족된 요건에만 적용`, `${code}: only fills an already-complete requirement`),
+          title: t(`${code}: 이미 채운 조건에만 들어가요`, `${code}: only fills an already-complete requirement`),
           detail: t(
             `${where}인 ${code}는 Audit상 완료된 요건(${blocks.map((b) => b.title).slice(0, 2).join(', ')})에만 적용됩니다. 남은 요건에는 도움이 되지 않고 총 학점(일반 선택)으로만 계산될 수 있습니다.`,
             `${code} (${where}) only applies to requirements the audit shows as complete (${blocks.map((b) => b.title).slice(0, 2).join(', ')}). It does not reduce remaining requirements; it may count only as general electives.`,
@@ -215,7 +215,7 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
         add({
           id: `no-requirement:${code}`,
           kind: 'risk',
-          title: t(`${code}: 남은 요건 어디에도 적용 안 됨`, `${code}: applies to no remaining requirement`),
+          title: t(`${code}: 남은 졸업 조건 어디에도 안 들어가요`, `${code}: applies to no remaining requirement`),
           detail: t(
             `${where}인 ${code}는 Audit의 남은 요건 어디에도 적용되지 않습니다. 총 학점(일반 선택)으로만 계산될 수 있으니 필요한 과목인지 확인하세요.`,
             `${code} (${where}) matches no remaining audit requirement. It may count only toward total credits (free electives); confirm it is worth taking.`,
@@ -228,7 +228,7 @@ export function computeFindings(profile: AcademicProfile, opts: FindingsOptions 
         add({
           id: `unclear:${code}`,
           kind: 'risk',
-          title: t(`${code}: 적용 요건 불확실`, `${code}: unclear which requirement it fills`),
+          title: t(`${code}: 어느 조건에 들어가는지 불확실`, `${code}: unclear which requirement it fills`),
           detail: t(
             `${code}가 Audit의 남은 요건(교양 속성 등)에 적용되는지 코드로 판정할 수 없습니다. 속성 요건은 Audit의 "Planned View"나 advisor에게 확인하세요.`,
             `Cannot tell whether ${code} fills a remaining attribute-based requirement. Check the audit's Planned View or ask your advisor.`,

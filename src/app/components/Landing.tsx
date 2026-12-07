@@ -39,10 +39,10 @@ export function Landing() {
         uploadSub: '성적표 · Degree Audit (끌어놓기 가능)',
         safe: '이름·학번은 외부로 전송하지 않아요',
         manual: 'PDF 없이 직접 입력',
-        manualSub: '이수한 과목을 직접 입력해 시작해요',
+        manualSub: '들은 과목을 직접 넣어 시작해요',
         resume: '저장된 계획 이어서 보기',
         resumeSub: '이 기기에 저장된 계획 불러오기',
-        beta: '베타 · Computational and Data Sciences (BS) 실제 Audit로 검증 · 2026년 12월 업데이트',
+        beta: '베타 · CDS(BS) 전공은 실제 Audit로 확인했어요 · 2026년 12월 업데이트',
       }
     : {
         title: 'When can you graduate?',

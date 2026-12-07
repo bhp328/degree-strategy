@@ -115,27 +115,27 @@ export function costSignalsOf(semesters: readonly SemesterLike[], lang: Lang = '
 
   const tags: string[] = []
   if (fairfaxExtraCost) {
-    tags.push(lang === 'ko' ? 'Fairfax 3학기+ 본교 학비' : '3rd+ Fairfax: full US tuition')
+    tags.push(lang === 'ko' ? 'Fairfax 3학기째부터 본교 학비' : '3rd+ Fairfax: full US tuition')
   }
   if (overloadTerms.length > 0) {
     const extraTotal = overloadTerms.reduce((n, t) => n + (t.extraCredits ?? 0), 0)
     tags.push(
       lang === 'ko'
-        ? `정액 초과 추가 학비 +${extraTotal}학점 (${overloadTerms.length}학기)`
+        ? `학점 많아 학비 추가 ${overloadTerms.length}학기 (+${extraTotal}학점)`
         : `Extra tuition +${extraTotal}cr (${overloadTerms.length})`,
     )
   }
   if (summerTerms.length > 0) {
     tags.push(
       lang === 'ko'
-        ? `여름 별도 학비 (${summerTerms.length}회)`
+        ? `여름학기 학비 따로 (${summerTerms.length}번)`
         : `Separate summer tuition (${summerTerms.length})`,
     )
   }
   if (partTimeTerms.length > 0) {
     tags.push(
       lang === 'ko'
-        ? `12학점 미만 파트타임 (${partTimeTerms.length}학기)`
+        ? `12학점 미만 학기 ${partTimeTerms.length}개`
         : `Part-time <12cr (${partTimeTerms.length})`,
     )
   }
@@ -239,9 +239,9 @@ function waitlistChecklist(lang: Lang): string[] {
   if (lang === 'ko') {
     return [
       '대기(Waitlist)는 자동 등록되지 않아요. 자리가 나면 Mason 이메일로 오는 48시간 오버라이드 알림을 매일 확인하고 기한 안에 직접 등록하세요.',
-      '대기 중에도 12학점 풀타임 기준(비자·장학금·학비)을 지키기 위해 대체 과목을 먼저 등록해 두고, 여석이 보여도 대기 등록을 임의로 취소하지 마세요.',
+      '대기 중에도 12학점(비자·장학금 기준)을 지키도록 다른 과목을 먼저 넣어 두세요. 자리가 보여도 대기는 취소하지 마세요.',
       '등록 보류(Hold)가 있으면 48시간 기한이 지나도 등록이 막혀요. 수강신청 전에 Patriot Web에서 Hold 여부를 먼저 확인하세요.',
-      '선수과목 병목 과목이 마감되면 학과/담당 교수님께 Closed Course Override를 요청하고, Academic Advisor와 대체 순서를 확인하세요.',
+      '꼭 먼저 들어야 하는 과목이 마감되면 학과나 교수님께 Closed Course Override를 요청하고, Advisor와 다른 순서를 정하세요.',
     ]
   }
   return [
@@ -331,14 +331,14 @@ export function backupPlanFor(
         seenBackup.add(dedupKey)
         const reason = label
           ? lang === 'ko'
-            ? `${label} 요건 대체 과목 (${m.term}에서 앞당김)`
+            ? `${label} 대신 들을 수 있어요 (${m.term} 과목을 당겨옴)`
             : `${label} requirement swap (pull forward from ${m.term})`
           : isUpperLevel(code)
             ? lang === 'ko'
-              ? `상급(300+) 자유 선택 과목으로 대체 (${m.term}에서 앞당김)`
+              ? `300번대 이상 자유 선택으로 대신 (${m.term} 과목을 당겨옴)`
               : `Upper-level (300+) elective swap (pull forward from ${m.term})`
             : lang === 'ko'
-              ? `자유 선택·Mason Core 과목으로 대체 (${m.term}에서 앞당김)`
+              ? `자유 선택·Mason Core로 대신 (${m.term} 과목을 당겨옴)`
               : `Open elective / Mason Core swap (pull forward from ${m.term})`
         openBackups.push({
           code,
@@ -365,7 +365,7 @@ export function backupPlanFor(
         satisfies: [...(c.satisfies ?? [])],
         reason:
           lang === 'ko'
-            ? `${m.term}에서 앞당겨 수강 가능 (선수과목 충족)`
+            ? `${m.term} 과목인데 지금 들어도 돼요`
             : `Can pull forward from ${m.term} (prerequisites met)`,
       })
     }
@@ -381,7 +381,7 @@ export function backupPlanFor(
       satisfies: [],
       reason:
         lang === 'ko'
-          ? '대기(Waitlist) 중 12학점 풀타임 유지를 위한 임시 대체 과목'
+          ? '대기 중에 12학점을 맞추려고 잠시 넣는 과목'
           : 'Temporary swap to protect 12-credit full-time status while waitlisted',
     })
   }
