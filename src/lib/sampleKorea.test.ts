@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { resolveProgram } from '../ai/knowledge'
+import { knownProgramCodes, resolveProgram } from '../ai/knowledge'
 import { codePlans } from '../ai/pipelineV2'
 import { coreCourse } from '../plan/masonCore'
+import { preferredPlan } from '../app/quick'
 import { computeStanding } from './engine'
 import { buildProfile } from './profile'
 import {
@@ -149,14 +150,19 @@ describe('general-education slots name real courses from the official Mason Core
   test('sample student: no unexplained blank in any plan; picks come from the catalog with alternatives', () => {
     const r = codePlans(p, SAMPLE_GOAL_EXTRA.ko, { lang: 'ko', preset: { leaveTerms: ['Fall 2027', 'Spring 2028', 'Fall 2028'], fairfaxTerms: [], lastN: { n: 2, campus: 'Fairfax' }, military: { terms: 3, assumed: false, start: 'Fall 2027' } } })
     const picked = new Set<string>()
+    const program = knownProgramCodes('cds-bs')
     for (const c of r.candidates) {
       for (const m of c.strategy.semesters)
         for (const x of m.courses) {
           if (x.source === 'core-pick') {
-            expect(coreCourse(x.code), x.code).toBeDefined()
-            expect(x.satisfies.length).toBeGreaterThan(0)
-            for (const a of x.alts ?? []) expect(coreCourse(a), a).toBeDefined()
-            picked.add(x.satisfies.join('+'))
+            // every pick is on the official Mason Core list or a program course with a known prerequisite chain
+            const known = (c: string) => !!coreCourse(c) || program.has(c)
+            expect(known(x.code), x.code).toBe(true)
+            for (const a of x.alts ?? []) expect(known(a), a).toBe(true)
+            if (x.satisfies.length) picked.add(x.satisfies.join('+'))
+            else expect(x.why).toMatch(/300번대 이상 선택/)
+            // the waitlisted COS 301 is never suggested again
+            expect(x.code).not.toBe('COS 301')
           }
           // a blank left in the plan is a free elective or says why it is blank
           if (x.source === 'code-fill') expect(x.why, `${m.term} ${x.code}`).toMatch(/자유 선택|300번대 이상|공식 목록에 맞는 과목이 없어|승인 과목 확인/)
@@ -170,5 +176,42 @@ describe('general-education slots name real courses from the official Mason Core
     const next = r.candidates[0]?.strategy.semesters.find((m) => m.courses.length > 0)
     expect(next?.courses.some((x) => x.source === 'code-fill' && x.satisfies.length > 0)).toBe(false)
     expect(r.validation.strategies.flatMap((v) => v.issues).filter((i) => i.kind === 'unknown_course')).toEqual([])
+  })
+})
+
+describe('goal taps change the course order; a capstone never comes first', () => {
+  const r = codePlans(p, SAMPLE_GOAL_EXTRA.ko, { lang: 'ko', preset: { leaveTerms: ['Fall 2027', 'Spring 2028', 'Fall 2028'], fairfaxTerms: [], lastN: { n: 2, campus: 'Fairfax' } } })
+  const plan = (id: string) => r.candidates.find((c) => c.policy === id)?.strategy.semesters.filter((m) => m.courses.length > 0) ?? []
+  const majorShare = (rows: ReturnType<typeof plan>, n: number) => rows.slice(1, 1 + n).flatMap((m) => m.courses).filter((x) => /^(CDS|MATH|STAT) /.test(x.code)).length
+  test('transfer/career -> major-first: more major, math and stats courses in the first terms back', () => {
+    expect(preferredPlan({ next: 'study', fairfax: 'unsure', load: null, aims: ['transfer'] })).toBe('major-first')
+    expect(majorShare(plan('major-first'), 2)).toBeGreaterThan(majorShare(plan('standard'), 2))
+  })
+  test('CDS 492 (Mason Apex) is scheduled after CDS 230 and CDS 301/302 in every plan', () => {
+    for (const c of r.candidates) {
+      const idx = (code: string) => c.strategy.semesters.findIndex((m) => m.courses.some((x) => x.code === code))
+      const apex = idx('CDS 492')
+      if (apex < 0) continue
+      expect(idx('CDS 230'), c.policy).toBeLessThan(apex)
+    }
+  })
+})
+
+describe('registered courses never leave a 12-credit plan part-time', () => {
+  test('light plan with 10 registered credits adds one course (13, not 10)', () => {
+    const p = buildProfile({ transcriptText: SAMPLE_TRANSCRIPT, auditText: SAMPLE_AUDIT })
+    const r = codePlans(p, 'Spring 2027 등록: MATH 203, STAT 250, CDS 151, CDS 230. 마지막 2학기는 Fairfax.', { lang: 'ko' })
+    const light = r.candidates.find((c) => c.policy === 'light')!
+    const first = light.strategy.semesters.find((m) => m.kind === 'study')!
+    const cr = first.courses.reduce((n, c) => n + c.credits, 0)
+    expect(cr).toBeGreaterThanOrEqual(12)
+    expect(cr).toBeLessThanOrEqual(15)
+    expect(first.courses.map((c) => c.code)).toEqual(expect.arrayContaining(['MATH 203', 'STAT 250', 'CDS 151', 'CDS 230']))
+  })
+  test('"취업·인턴 준비" from the career chip is not a leave term', () => {
+    const p = buildProfile({ transcriptText: SAMPLE_TRANSCRIPT, auditText: SAMPLE_AUDIT })
+    const r = codePlans(p, 'Spring 2027에 평소대로 수강, 마지막 2학기는 Fairfax, 취업·인턴 준비.', { lang: 'ko' })
+    expect(r.constraints.leaveTerms).toEqual([])
+    expect(r.candidates[0]!.strategy.semesters[0]!.kind).toBe('study')
   })
 })

@@ -6,7 +6,7 @@ import { KNOWN_ATTRIBUTES } from '../knowledge/attributes.ts'
 import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
 import type { GoalConstraints, RuleCampus } from '../ai/constraints.ts'
 import type { Claim, Strategy, StrategyCourse, StrategySemester } from '../ai/schema.ts'
-import { coreCat, MAJOR_ONLY, pickCore } from './masonCore.ts'
+import { coreCat, MAJOR_ONLY, MASON_CORE, pickCore, recentlyAtSongdo } from './masonCore.ts'
 import { FAIRFAX_FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MAX_CREDITS, FLAT_TUITION_MIN_CREDITS } from './tuitionBands.ts'
 
 const summerTerm = (term: string): boolean => /^Summer\b/.test(term)
@@ -51,6 +51,8 @@ export interface ScheduleInput {
   profile: AcademicProfile
   constraints: GoalConstraints
   prereqs: PrereqMap
+  /** Recommended prerequisites: a course goes after them when they are also planned (CDS 492 after CDS 230). */
+  orderAfter?: PrereqMap
   /** First term that may hold planned courses ("Fall 2026"). */
   startTerm: string
   studentCampus: RuleCampus | null
@@ -369,7 +371,8 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
     slots.splice(slots.indexOf(sl), 1)
   }
 
-  pickCoreCourses(slots, { exclude: new Set([...have.keys(), ...planned]), prefer: inp.programCodes ?? new Set(), ko })
+  const waitlisted = inp.constraints?.waitlisted ?? []
+  pickCoreCourses(slots, { exclude: new Set([...have.keys(), ...planned, ...waitlisted]), prefer: inp.programCodes ?? new Set(), ko })
 
   // prerequisites that neither the record nor the plan covers yet
   for (let round = 0; round < 4; round++) {
@@ -407,7 +410,42 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
     slots.push({ code: freeCode(false), credits: DEFAULT_CREDITS, satisfies: [], kind: 'free', major: false, note: ko ? '자유 선택 과목' : 'free elective' })
     total += DEFAULT_CREDITS
   }
+  pickUpperElectives(slots, { have, prereqs, prefer: inp.programCodes ?? new Set(), registered: [...registered, ...waitlisted], profile, ko })
   return slots
+}
+
+/**
+ * Upper-level elective slots get a real course when one can be checked, otherwise they stay open:
+ *  1. courses the program names (e.g. STAT 350, CDS 411) whose prerequisite chain is known and already in the record
+ *     or the plan
+ *  2. 300/400-level Mason Core courses with no required prerequisite or major limit that Songdo has actually run
+ *     (official section list)
+ * Each pick is "suggested, you can change it" with alternatives that are not in the plan.
+ */
+function pickUpperElectives(
+  slots: Slot[],
+  o: { have: ReadonlyMap<string, string | null>; prereqs: PrereqMap; prefer: ReadonlySet<string>; registered: readonly string[]; profile: AcademicProfile; ko: boolean },
+): void {
+  const open = slots.filter((s) => s.kind === 'upper' && /^FREE [34]/.test(s.code))
+  if (!open.length) return
+  const inPlan = new Set([...o.have.keys(), ...o.registered, ...slots.map((s) => s.code)])
+  const withPlan = new Map(o.have)
+  for (const c of inPlan) if (!withPlan.has(c)) withPlan.set(c, 'C')
+  const lv = (c: string) => courseNumber(c)
+  const major = [...o.prefer]
+    .filter((c) => lv(c) >= 300 && lv(c) < 500 && !inPlan.has(c) && o.prereqs[c] !== undefined && missingFor(o.prereqs[c] as PrereqExpr, withPlan).length === 0 && auditCredits(o.profile, c) === DEFAULT_CREDITS)
+    .sort()
+  const core = MASON_CORE.filter((c) => lv(c.code) >= 300 && lv(c.code) < 500 && c.credits === DEFAULT_CREDITS && !c.flags.some((f) => f === 'pre' || f === 'major' || f === 'class') && recentlyAtSongdo(c.code) && !inPlan.has(c.code) && !major.includes(c.code)).map((c) => c.code)
+  const pool = [...major, ...core]
+  const picks = pool.slice(0, open.length)
+  const rest = pool.slice(open.length)
+  open.forEach((s, i) => {
+    const code = picks[i]
+    if (!code) return
+    s.code = code
+    s.alts = rest.length ? [0, 1, 2].map((k) => rest[(i * 2 + k) % rest.length] as string).filter((x, j, a) => a.indexOf(x) === j) : []
+    s.note = major.includes(code) ? (o.ko ? '300번대 이상 선택 · 전공 관련' : 'upper-level elective · major-related') : o.ko ? '300번대 이상 선택 · 선수과목 없음' : 'upper-level elective · no prerequisite'
+  })
 }
 
 /* ---------- 2. scheduling ---------- */
@@ -439,6 +477,14 @@ function satisfied(e: PrereqExpr, have: ReadonlyMap<string, string | null>, same
   if ('all' in e) return e.all.every((x) => satisfied(x, have, sameTerm))
   if ('any' in e) return e.any.some((x) => satisfied(x, have, sameTerm))
   return hasPrereqCourse(have, e.code, e.minGrade) || (e.coreq === true && sameTerm.has(e.code))
+}
+
+/** Recommended prerequisites only bind when the plan holds them: courses neither taken nor planned count as met. */
+function softSatisfied(e: PrereqExpr | undefined, have: ReadonlyMap<string, string | null>, planned: ReadonlySet<string>): boolean {
+  if (!e) return true
+  const aug = new Map(have)
+  for (const c of exprCodes(e)) if (!aug.has(c) && !planned.has(c)) aug.set(c, 'A')
+  return satisfied(e, aug, new Set())
 }
 
 const KIND_RANK: Record<Slot['kind'], number> = { prereq: 0, named: 1, pool: 2, open: 3, upper: 4, free: 5 }
@@ -527,6 +573,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
   const order = orderSlots(slots, depth, policy)
   const have = passedOrTaking(inp.profile)
   const left = [...order]
+  const planCodes = new Set([...order.map((x) => x.code), ...(c.registered ?? [])])
   const pinned = [...(c.registered ?? [])]
   const semesters: StrategySemester[] = []
   // asking to go to Fairfax for some terms only makes sense for a Mason Korea student: the other terms are Songdo,
@@ -564,6 +611,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
       if (credits + s.credits > cap) continue
       const e = inp.prereqs[s.code]
       if (e && !satisfied(e, have, sameTerm)) continue
+      if (!softSatisfied(inp.orderAfter?.[s.code], have, planCodes)) continue
       taken.push(courseOf(s))
       sameTerm.add(s.code)
       credits += s.credits
@@ -592,6 +640,21 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
         }
       }
     }
+    // registered courses can leave a 12-credit-cap term at 10-11 (part-time: visa, scholarship, full-time status):
+    // add one more course, staying within 15
+    if (!summer && cap >= 12 && credits > 0 && credits < 12 && left.length > 0) {
+      for (const s of [...left]) {
+        if (credits >= 12) break
+        if (credits + s.credits > Math.min(15, inp.termCaps?.[term] ?? Infinity)) continue
+        const e = inp.prereqs[s.code]
+        if (e && !satisfied(e, have, sameTerm)) continue
+        if (!softSatisfied(inp.orderAfter?.[s.code], have, planCodes)) continue
+        taken.push(courseOf(s))
+        sameTerm.add(s.code)
+        credits += s.credits
+        left.splice(left.indexOf(s), 1)
+      }
+    }
     if (taken.length === 0) {
       // every remaining slot waits on a prerequisite that cannot be met: place the next one anyway (flagged by validation)
       if (!summer && left[0]) {
@@ -605,19 +668,19 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
   }
   const named = [...c.fairfaxTerms].filter((x) => !summerTerm(x)).sort(compareTerms)
   const fairfaxPair: [string, string] | undefined = wantsFairfaxLater && named.length >= 2 ? [named[0] as string, named[1] as string] : undefined
-  return mixLastTwo(applyLastN(fitTuitionBands(semesters, { c, prereqs: inp.prereqs, have: passedOrTaking(inp.profile), stated, termCaps: inp.termCaps ?? {}, ...(fairfaxPair ? { fairfaxPair } : {}) }), c))
+  return mixLastTwo(applyLastN(fitTuitionBands(semesters, { c, prereqs: inp.prereqs, ...(inp.orderAfter ? { orderAfter: inp.orderAfter } : {}), have: passedOrTaking(inp.profile), stated, termCaps: inp.termCaps ?? {}, ...(fairfaxPair ? { fairfaxPair } : {}) }), c), inp.prereqs)
 }
 
 /**
  * Neither of the last two terms should be lower-level electives only (a counselor reads that as filler at the end):
  * swap a code-filled 100-level elective with an upper-level elective of the same credits from the other term.
  */
-function mixLastTwo(rows: StrategySemester[]): StrategySemester[] {
+function mixLastTwo(rows: StrategySemester[], prereqs: PrereqMap): StrategySemester[] {
   const study = rows.filter((m) => m.courses.length > 0 && (m.kind === 'study' || m.kind === 'summer'))
   const [a, b] = study.slice(-2)
   if (!a || !b) return rows
   const lowOnly = (m: StrategySemester) => m.courses.every((x) => courseNumber(x.code) < 200)
-  const upperFill = (m: StrategySemester) => m.courses.filter((x) => x.source === 'code-fill' && /^FREE [34]/.test(x.code))
+  const upperFill = (m: StrategySemester) => m.courses.filter((x) => (x.source === 'code-fill' && /^FREE [34]/.test(x.code)) || (x.source === 'core-pick' && courseNumber(x.code) >= 300 && !prereqs[x.code]))
   for (const [low, high] of [[a, b], [b, a]] as const) {
     if (!lowOnly(low) || upperFill(high).length < 2) continue
     for (const u of upperFill(high)) {
@@ -646,6 +709,7 @@ const creditsOf = (m: StrategySemester): number => m.courses.reduce((n, x) => n 
 interface FitContext {
   c: GoalConstraints
   prereqs: PrereqMap
+  orderAfter?: PrereqMap
   have: ReadonlyMap<string, string | null>
   /** The student's own per-term load: a ceiling that rebalancing never passes (a 1-2 credit leftover aside). */
   stated?: number
@@ -670,10 +734,12 @@ function fitTuitionBands(rows: StrategySemester[], ctx: FitContext): StrategySem
   const limitOf = (m: StrategySemester, campus: StrategySemester['campus'], extra = 0) => Math.min(bandMax(campus), (ctx.stated ?? Infinity) + extra, ctx.termCaps[m.term] ?? Infinity)
   const canTake = (rs: StrategySemester[], i: number, x: StrategyCourse): boolean => {
     const e = ctx.prereqs[x.code]
-    if (!e) return true
+    const soft = ctx.orderAfter?.[x.code]
+    if (!e && !soft) return true
     const have = new Map(ctx.have)
     for (const m of rs.slice(0, i)) for (const y of m.courses) have.set(y.code, 'C')
-    return satisfied(e, have, new Set((rs[i] as StrategySemester).courses.map((y) => y.code)))
+    const planned = new Set(rs.flatMap((m) => m.courses.map((y) => y.code)))
+    return (!e || satisfied(e, have, new Set((rs[i] as StrategySemester).courses.map((y) => y.code)))) && softSatisfied(soft, have, planned)
   }
   /** Latest earlier regular term that can take x within its band; -1 when none. */
   const targetFor = (rs: StrategySemester[], campus: StrategySemester['campus'][], before: number, x: StrategyCourse, extra = 0): number => {
@@ -740,8 +806,24 @@ function fitTuitionBands(rows: StrategySemester[], ctx: FitContext): StrategySem
     while (trial.length > 0 && (trial.at(-1) as StrategySemester).courses.length === 0) trial.pop()
     const trialCampus = campusOf(trial)
     let ok = true
+    const needed = (rs: StrategySemester[], code: string) => rs.some((m) => m.courses.some((y) => mentions(ctx.prereqs[y.code], code)))
     for (const x of last.m.courses) {
-      const t = targetFor(trial, trialCampus, trial.length, x, tailCr <= 2 ? tailCr : 0)
+      let t = targetFor(trial, trialCampus, trial.length, x, tailCr <= 2 ? tailCr : 0)
+      // no room where x's prerequisites are met: move an elective out of such a term into an earlier one with room
+      // (STAT 350 cannot join STAT 250's term, but that term can take a prerequisite-free elective)
+      for (let u = trial.length - 1; t < 0 && u >= 0; u--) {
+        const mu = trial[u] as StrategySemester
+        if (mu.kind !== 'study' || !canTake(trial, u, x)) continue
+        for (const y of mu.courses) {
+          if (!elective(y) || registered.has(y.code) || y.credits < x.credits || needed(trial, y.code)) continue
+          const t2 = targetFor(trial, trialCampus, u, y)
+          if (t2 < 0) continue
+          mu.courses.splice(mu.courses.indexOf(y), 1)
+          ;(trial[t2] as StrategySemester).courses.push(y)
+          t = u
+          break
+        }
+      }
       if (t < 0) {
         ok = false
         break

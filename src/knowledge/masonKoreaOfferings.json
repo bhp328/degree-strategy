@@ -1,0 +1,11 @@
+{
+ "source": "https://masonkorea.gmu.edu/course_sections?term=<code> (the page says it may lag the official Patriot Web schedule)",
+ "checked": "2026-12-07",
+ "terms": {
+  "Spring 2027": {
+   "url": "https://masonkorea.gmu.edu/course_sections?term=202710",
+   "codes": [ "ACCT 203", "ACCT 303", "ACCT 311", "ACCT 331", "AE 040", "AE 041", "AE 056", "AVT 104", "AVT 180", "AVT 222", "BULE 303", "BUS 100", "BUS 103", "BUS 200", "BUS 210", "BUS 292", "BUS 303", "BUS 310", "BUS 492", "CDS 101", "CDS 102", "CDS 130", "CDS 151", "CDS 230", "CDS 292", "CDS 301", "CDS 302", "CDS 303", "CDS 486", "CDS 491", "CDS 501", "CDS 502", "CHIN 101", "CHIN 102", "CHIN 201", "CHIN 301", "CLIM 101", "COMM 101", "COMM 202", "COMM 249", "COMM 450", "CONF 101", "CONF 320", "CONF 340", "CONF 370", "CONF 392", "CONF 394", "CONF 475", "COS 301", "CRIM 100", "CSI 500", "EAP 101", "EAP 110", "EAP 116", "ECON 103", "ECON 104", "ECON 306", "ECON 310", "ECON 370", "ECON 385", "ECON 398", "ENGH 100", "ENGH 101", "ENGH 201", "ENGH 202", "ENGH 300", "ENGH 302", "ENGH 367", "ENGH 397", "EVPP 108", "EVPP 109", "EVPP 201", "EVPP 337", "EVPP 396", "FNAN 303", "GAME 104", "GAME 140", "GAME 230", "GAME 231", "GAME 240", "GAME 250", "GAME 310", "GAME 330", "GAME 331", "GAME 332", "GAME 367", "GAME 398", "GAME 399", "GAME 491", "GAME 492", "GLOA 101", "GLOA 396", "GLOA 495", "GOVT 133", "GOVT 322", "GOVT 342", "HIST 125", "HIST 387", "INYO 100", "INYO 105", "IT 104", "KORE 110", "KORE 201", "KORE 202", "KORE 301", "KORE 305", "KORE 311", "KORE 320", "KORE 362", "KORE 490", "MATH 105", "MATH 106", "MATH 108", "MATH 113", "MATH 114", "MATH 203", "MATH 213", "MGMT 303", "MGMT 313", "MGMT 453", "MIS 303", "MIS 310", "MIS 492", "MKTG 303", "MKTG 312", "MUSI 102", "MUSI 301", "OSCM 303", "PSYC 100", "RECR 110", "RECR 145", "SOCI 101", "SOCI 314", "SOCI 315", "SPAN 101", "SPAN 102", "STAT 250", "STAT 350", "UNIV 182", "UNIV 333", "UNIV 370"
+   ]
+  }
+ }
+}

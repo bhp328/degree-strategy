@@ -264,6 +264,8 @@ export function swapCorePick(s: Strategy, term: string, index: number, alt: stri
   const m = n.semesters.find((x) => x.term === term)
   const c = m?.courses[index]
   if (!m || !c || c.source !== 'core-pick' || !c.alts?.includes(alt)) return s
+  // an alternative already somewhere in the plan would be a duplicate
+  if (n.semesters.some((x) => x.courses.some((y) => y.code === alt))) return s
   m.courses[index] = { ...c, code: alt, alts: [c.code, ...c.alts.filter((x) => x !== alt)] }
   return n
 }

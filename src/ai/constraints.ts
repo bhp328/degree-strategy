@@ -26,6 +26,8 @@ export interface GoalConstraints {
   military?: MilitaryLeave
   /** Courses the student already registered for the next term ("SUBJ 123"): code pins them into that term. */
   registered?: string[]
+  /** Next-term courses the student is waitlisted for: not pinned, never suggested again, and given ordered backups. */
+  waitlisted?: string[]
 }
 
 export interface MilitaryLeave {
@@ -48,6 +50,8 @@ const toNum = (w: string): number | null => {
 
 const FAIRFAX = /fairfax|페어팩스|페어펙스|훼어팩스/i
 const SONGDO = /songdo|송도|korea campus|한국\s*캠퍼스/i
+/** Internship words that are a goal, not a term away ("취업·인턴 준비", "Fairfax에서 인턴(CPT)", "prepare for internships"). */
+const NOT_LEAVE = /취업\s*[·・,/]?\s*인턴|인턴\s*(?:\(?\s*CPT|준비|지원|자리|경험을?\s*쌓)|인턴(?:십)?을?\s*(?:꼭\s*)?하고\s*싶|CPT|prepare for (?:jobs and )?internships|internship (?:prep|search|applications?)|\bCPT\b/gi
 const LEAVE_WORDS = /휴학|쉬|쉴|쉬고|인턴|군\s*(?:대|복무|휴학)|입대|군휴학|leave of absence|\bleave\b|intern|military|\bbreak\b|gap (?:term|semester)|take (?:a )?(?:term|semester) off|time off/i
 const RETURN_WORDS = /복학|return|resume|re-?enrol/i
 export const MILITARY_WORDS = /입대|군대|군\s*복무|군복무|군\s*휴학|군휴학|병역|입영|military|conscription|army\b/i
@@ -220,8 +224,9 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
     }
     const all = termsIn(sent, { baseYear, nextTerm: opts.nextTerm, currentTerm: opts.currentTerm })
     const isMilitary = MILITARY_WORDS.test(sent) && !c.military
-    const isLeave = !isMilitary && LEAVE_WORDS.test(sent)
-    const found = isMilitary ? clauseTerms(sent, all, MILITARY_WORDS.exec(sent)?.index ?? 0) : isLeave ? clauseTerms(sent, all, LEAVE_WORDS.exec(sent)?.index ?? 0) : all
+    const leaveText = sent.replace(NOT_LEAVE, (m) => ' '.repeat(m.length))
+    const isLeave = !isMilitary && LEAVE_WORDS.test(leaveText)
+    const found = isMilitary ? clauseTerms(sent, all, MILITARY_WORDS.exec(sent)?.index ?? 0) : isLeave ? clauseTerms(sent, all, LEAVE_WORDS.exec(leaveText)?.index ?? 0) : all
     if (isMilitary) {
       const stated = militaryTermsFrom(sent) ?? (opts.militaryTerms && opts.militaryTerms >= 1 && opts.militaryTerms <= 6 ? Math.round(opts.militaryTerms) : null)
       const range = found.length >= 2 && /부터|까지|from|through|until|~|–/i.test(sent.slice(found[0]!.end, found[1]!.start))
@@ -256,8 +261,18 @@ export function parseGoalConstraints(goal: string, opts: { asOf?: string; nextTe
       for (const m of sent.matchAll(/\b([A-Z]{2,4})\s?(\d{3})\b/g)) {
         const code = `${m[1]} ${m[2]}`
         const after = sent.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 10)
-        if (/대기|wait/i.test(after)) continue
+        const before = sent.slice(Math.max(0, (m.index ?? 0) - 8), m.index ?? 0)
+        if (/대기|wait/i.test(after) || /대기\s*:?\s*$|waitlist(?:ed)?\s*:?\s*$/i.test(before)) {
+          c.waitlisted = [...new Set([...(c.waitlisted ?? []), code])]
+          continue
+        }
         c.registered = [...new Set([...(c.registered ?? []), code])]
+      }
+    } else if (/대기|waitlist/i.test(sent)) {
+      // "COS 301은 대기" / "COS 301 is waitlisted" in a sentence of its own
+      for (const m of sent.matchAll(/\b([A-Z]{2,4})\s?(\d{3})\b/g)) {
+        const after = sent.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 14)
+        if (/대기|wait/i.test(after)) c.waitlisted = [...new Set([...(c.waitlisted ?? []), `${m[1]} ${m[2]}`])]
       }
     }
   }
@@ -305,6 +320,7 @@ export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<
     ...(military ? { military } : {}),
     ...(fromGoal.noFairfax ? { noFairfax: true } : {}),
     ...(fromGoal.registered?.length ? { registered: fromGoal.registered } : {}),
+    ...(fromGoal.waitlisted?.length ? { waitlisted: fromGoal.waitlisted } : {}),
   }
 }
 

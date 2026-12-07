@@ -42,6 +42,7 @@ export function Workspace() {
   const backup = strategy ? backupPlanFor(strategy, profile, s.prereqs, s.lang) : null
   // the headline always describes the plan on screen (the selected card), never a different one
   const gradOrd = strategy && evaluation?.gradTerm && !evaluation.errors ? gradOrdinal(strategy.semesters, regularTermsDone(profile.attempts)) : null
+  const upperAt = evaluation?.validation.terms.find((x) => x.cumulativeUpper >= 45)?.term ?? null
   const headline = strategy && evaluation?.gradTerm && !evaluation.errors ? (ko ? `${evaluation.gradTerm} 졸업` : `Graduate ${evaluation.gradTerm}`) : headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
   const hasFairfaxTrack = strategy ? strategy.semesters.some(isFairfax) : s.quick.fairfax !== 'no'
   const nextSem = backup?.term ? strategy?.semesters.find((m) => m.term === backup.term) : undefined
@@ -158,6 +159,11 @@ export function Workspace() {
             {headline}
             {gradOrd ? <small className="h1-ord num">{ordinalLabel(gradOrd, ko ? 'ko' : 'en')}</small> : null}
           </h1>
+          {upperAt ? (
+            <p className="milestones num">
+              {ko ? `300번대 45학점은 ${upperAt}에 채워요` : `45 upper-level credits reached in ${upperAt}`}
+            </p>
+          ) : null}
           <p className="cond-line">
             <b>{s.isSample ? (ko ? '예시 학생 조건' : 'Sample student') : ko ? '조건' : 'Conditions'}</b> · {cond}{' '}
             <button type="button" className="link" disabled={!!s.busy} onClick={() => s.go('goal')}>
@@ -197,6 +203,19 @@ export function Workspace() {
                 ),
               )}
             </ul>
+            {s.waitAlts.map((w) =>
+              w.alts.length ? (
+                <p key={w.code} className="bp-line wait-line">
+                  <b>{ko ? `${w.code} 대기 실패 시: ` : `If ${w.code} stays waitlisted: `}</b>
+                  {w.alts.map((a) => a.code).join(' → ')}
+                  <small>
+                    {ko
+                      ? ` 같은 요건(${w.alts[0]!.cats.join('·')})${w.alts[0]!.atSongdo ? ` · ${nextSem.term} 송도 개설 목록` : ''} · 시간표 겹침·18학점 이하 확인`
+                      : ` same requirement (${w.alts[0]!.cats.join(', ')})${w.alts[0]!.atSongdo ? ` · on the ${nextSem.term} Songdo list` : ''} · check time clashes and the 18-credit cap`}
+                  </small>
+                </p>
+              ) : null,
+            )}
             {backup.backups.length ? (
               <p className="bp-line">
                 <b>{ko ? 'Plan B (마감·대기 시): ' : 'Plan B (if full/waitlisted): '}</b>
@@ -212,6 +231,8 @@ export function Workspace() {
         ) : null}
 
         {strategy ? <AiBox recName={rec?.name} /> : null}
+        {strategy && s.branches.length ? <GradeBranches /> : null}
+        {strategy && s.calendar.length ? <DecisionCalendar /> : null}
 
         {strategy ? (
           <>
@@ -398,6 +419,99 @@ export function Workspace() {
   )
 }
 
+/** What changes with the grade of a course the student is taking now: GPA, next term and graduation, per grade. */
+function GradeBranches() {
+  const s = useStore()
+  const ko = s.lang === 'ko'
+  const mk = /korea/i.test(s.profile?.student.campus ?? '')
+  const table = (b: (typeof s.branches)[number]) => (
+    <table className="br-table">
+      <thead>
+        <tr>
+          <th>{ko ? '성적' : 'Grade'}</th>
+          <th>{ko ? '누적 GPA' : 'Cum. GPA'}</th>
+          <th>{ko ? '다음 학기' : 'Next term'}</th>
+          <th>{ko ? '졸업' : 'Graduation'}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {b.rows.map((r) => (
+          <tr key={r.grade} className={r.band}>
+            <td className="num">{r.grade}</td>
+            <td className="num">
+              {r.gpa.toFixed(2)}
+              {mk && r.gpa < 3.5 ? <sup title={ko ? "Dean's Merit 조건(누적 3.5) 아래" : "Below the Dean's Merit 3.5"}>*</sup> : null}
+            </td>
+            <td>{r.action}</td>
+            <td className="num">
+              {r.graduationTerm ?? '—'}
+              {r.later ? <span className="late">{ko ? ` +${r.later}학기` : ` +${r.later}`}</span> : null}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+  const [first, ...rest] = s.branches
+  if (!first) return null
+  const head = (b: typeof first) =>
+    ko ? `수강 중 ${b.code} · ${b.gates.join('·')}에 ${b.minGrade} 이상 필요` : `Taking ${b.code} now · ${b.gates.join(', ')} needs ${b.minGrade}+`
+  return (
+    <section className="br-sec" aria-label={ko ? '성적에 따라 달라지는 것' : 'What changes with your grade'}>
+      <h2 className="h2">
+        {ko ? '성적에 따라 달라져요' : 'Depends on your grade'} <small>{head(first)}</small>
+      </h2>
+      {table(first)}
+      {rest.map((b) => (
+        <details key={b.code} className="br-more">
+          <summary>{head(b)}</summary>
+          {table(b)}
+        </details>
+      ))}
+      <p className="br-note">
+        {ko
+          ? `GPA는 다른 수강 중 과목을 지금 평균(${first.othersAt.toFixed(2)})으로 계산했어요. 재수강하면 새 성적이 GPA를 대신해요(성적표엔 둘 다 남고, 최대 3번).${mk ? " * 3.5 미만: Dean's Merit 조건(누적 3.5) 아래." : ''}`
+          : `GPA assumes your other current courses at your average (${first.othersAt.toFixed(2)}). A retake replaces the grade in the GPA (both stay on the transcript; up to 3 attempts).${mk ? " * Below the Dean's Merit 3.5." : ''}`}
+      </p>
+    </section>
+  )
+}
+
+/** Dated things to decide or file, from the official calendar and policies (code-computed). */
+function DecisionCalendar() {
+  const s = useStore()
+  const ko = s.lang === 'ko'
+  const row = (x: (typeof s.calendar)[number], i: number) => (
+    <li key={i}>
+      <span className="cal-when num">{x.when}</span>
+      <span className="cal-what">
+        {x.what}
+        {x.why ? <small>{x.why}</small> : null}
+        {x.url ? (
+          <a href={x.url} target="_blank" rel="noopener noreferrer" className="cal-src">
+            {ko ? '공식 ↗' : 'Source ↗'}
+          </a>
+        ) : null}
+      </span>
+    </li>
+  )
+  const top = s.calendar.slice(0, 4)
+  const rest = s.calendar.slice(4)
+  return (
+    <section className="cal-sec" aria-label={ko ? '날짜별로 할 일' : 'Dated to-dos'}>
+      <h2 className="h2">{ko ? '날짜별로 할 일' : 'What to do, by date'}</h2>
+      <ol className="cal-list">{top.map(row)}</ol>
+      {rest.length ? (
+        <details className="br-more">
+          <summary>{ko ? `이후 ${rest.length}개 더` : `${rest.length} more later`}</summary>
+          <ol className="cal-list">{rest.map((x, i) => row(x, i + 4))}</ol>
+        </details>
+      ) : null}
+      <p className="br-note">{ko ? 'Mason Korea 학사 일정(바뀔 수 있음) 기준.' : 'From the Mason Korea academic calendar (subject to change).'}</p>
+    </section>
+  )
+}
+
 /**
  * AI advice where a student looks first (right under the next-term courses): the three key lines once the AI has
  * answered, otherwise one big "get AI advice" button. The two required consents open in place when they are missing.
@@ -433,8 +547,30 @@ function AiBox({ recName }: { recName?: string }) {
         ) : (
           <p className="muted">{ko ? 'AI가 덧붙인 조언이 없어요. 계획 분석을 보세요.' : 'No extra advice from the AI. See the plan analysis.'}</p>
         )}
+        {s.analysis?.ifThen?.length || s.analysis?.reasons?.length ? (
+          <details className="ai-deep">
+            <summary>{ko ? '펼쳐 보기: 경우별로 할 일 · 근거' : 'More: what to do in each case · reasons'}</summary>
+            {s.analysis.ifThen?.length ? (
+              <dl className="ai-ifthen">
+                {s.analysis.ifThen.map((x, i) => (
+                  <div key={i}>
+                    <dt>{x.when}</dt>
+                    <dd>{x.action}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            {s.analysis.reasons?.length ? (
+              <ul className="ai-reasons">
+                {s.analysis.reasons.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            ) : null}
+          </details>
+        ) : null}
         <button type="button" className="link ai-more" onClick={openDetail}>
-          {ko ? '자세히: 근거 · 확인할 것' : 'Details: reasons · checks'}
+          {ko ? '자세히: 계획 장단점 · 확인할 것' : 'Details: pros & cons · checks'}
         </button>
       </section>
     )

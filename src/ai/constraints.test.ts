@@ -180,3 +180,12 @@ describe('quick answers joined with commas stay separate', () => {
     expect(c.fairfaxTerms).toEqual(['Fall 2029'])
   })
 })
+
+test('internship as a goal is not a term away', () => {
+  const o = { asOf: '2026-12-08', nextTerm: 'Spring 2027' }
+  expect(parseGoalConstraints('Spring 2027에 평소대로 수강, 마지막 2학기는 Fairfax, 취업·인턴 준비.', o).leaveTerms).toEqual([])
+  expect(parseGoalConstraints('Fall 2030에 Fairfax에서 미국 인턴(CPT)을 꼭 하고 싶어요.', o).leaveTerms).toEqual([])
+  expect(parseGoalConstraints('Study in Spring 2027 and prepare for internships.', o).leaveTerms).toEqual([])
+  // a real internship term away still counts
+  expect(parseGoalConstraints('Spring 2028부터 1학기 인턴(수업 없음).', o).leaveTerms).toEqual(['Spring 2028'])
+})

@@ -8,7 +8,12 @@ import { restoreState, runAnalysis, runRevision } from '../ai/pipeline'
 import type { Transport } from '../ai/pipeline'
 import { AdviseResponseSchema, ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
 import { codePlans, runAnalysisV2 } from '../ai/pipelineV2'
-import { defaultAnswers, preferredPlan, toConstraints, toGoalText, toTermCaps, type QuickAnswers } from './quick'
+import { gradeBranches, type GradeBranch } from '../ai/branches'
+import { computeStanding } from '../lib/engine'
+import { adviceFacts } from '../ai/facts'
+import { decisionCalendar, type CalItem } from '../plan/calendar'
+import { waitlistAlternatives, type WaitAlt } from '../plan/masonCore'
+import { defaultAnswers, opensPreferred, preferredPlan, preferredWhy, toConstraints, toGoalText, toTermCaps, type QuickAnswers } from './quick'
 import type { ApiResult } from '../ai/schema'
 import { cleanForAi } from '../lib/deidentify'
 import { prereqMapFor, resolveProgram } from '../ai/knowledge'
@@ -134,6 +139,12 @@ export interface Store {
   baselineEval: Evaluated | null
   evals: Map<string, Evaluated>
   localFindings: Finding[]
+  /** In-progress courses a planned course needs a grade in: GPA and plan per grade (code-computed). */
+  branches: GradeBranch[]
+  /** Dated decisions (scholarship, grades, add deadline, leave, Fairfax, graduation) from the official calendar. */
+  calendar: CalItem[]
+  /** Ordered backups per waitlisted course (same requirement, on the next term's Songdo list). */
+  waitAlts: { code: string; alts: WaitAlt[] }[]
   /* actions */
   setLang(l: Lang): void
   go(stage: Stage): void
@@ -335,7 +346,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const ok = r.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
         const want = preferredPlan(quick)
         const pick = want && ok.includes(want) ? want : ''
-        const why = !pick ? '' : l === 'ko' ? '고른 답(학점·목표)에 가장 가까운 계획이에요.' : 'Closest to the answers you picked (load, goals).'
+        const why = pick ? preferredWhy(quick, l) : ''
         const parsed = readResponse({ understanding: '', findings: [], strategies: r.validation.strategies.map((v) => v.strategy), recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] })
         if (!ok.includes(parsed.analysis.recommendedId ?? '')) {
           parsed.analysis.recommendedId = undefined
@@ -482,6 +493,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return []
     }
   }, [profile, lang, preset, termCaps, nextTerm, noteForPlans])
+  const branches = useMemo(() => {
+    if (!profile || stage !== 'workspace' || strategies.length === 0) return []
+    try {
+      return gradeBranches(profile, goal, { lang, preset, termCaps }, selected?.name)
+    } catch {
+      return []
+    }
+  }, [profile, stage, strategies.length, goal, lang, preset, termCaps, selected?.name])
+  const waitAlts = useMemo(() => {
+    const wl = constraints?.waitlisted ?? []
+    if (!profile || !selected || !wl.length) return []
+    const next = selected.semesters.find((m) => m.kind === 'study' && m.courses.length)?.term ?? nextTerm
+    const exclude = new Set([...profile.attempts.map((a) => a.code), ...selected.semesters.flatMap((m) => m.courses.map((c) => c.code)), ...wl])
+    return wl.map((code) => ({ code, alts: waitlistAlternatives(code, next, exclude) }))
+  }, [profile, selected, constraints, nextTerm])
+  const calendar = useMemo(() => {
+    if (!profile || !selected || stage !== 'workspace') return []
+    const st = computeStanding(profile.attempts)
+    const b = branches[0]
+    const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+    return decisionCalendar({
+      today,
+      lang,
+      nextTerm: selected.semesters.find((m) => m.kind === 'study' && m.courses.length)?.term ?? nextTerm,
+      semesters: selected.semesters,
+      gradTerm: evals.get(selected.id)?.gradTerm ?? null,
+      gpa: st.gpa,
+      earned: st.earnedCredits,
+      inProgress: st.inProgressCredits,
+      mkStudent: /korea/i.test(profile.student.campus ?? ''),
+      military: quick.next === 'military' || (militaryTerms ?? 0) > 0,
+      waitlisted: constraints?.waitlisted,
+      gate: b ? { code: b.code, minGrade: b.minGrade, unlocks: b.gates[0] ?? '' } : null,
+    })
+  }, [profile, selected, stage, branches, lang, nextTerm, evals, quick.next, militaryTerms, constraints])
   const setQuick = useCallback((a: QuickAnswers) => setQuickState(a), [])
   const goalFor = useCallback((extra: string) => toGoalText(quick, nextTerm, lang, extra), [quick, nextTerm, lang])
 
@@ -520,7 +566,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // no AI: point at the plan the student's own answers ask for (stated load, "graduate sooner", "raise GPA")
       const want = preferredPlan(quick)
       const pick = want && ok.includes(want) ? want : ''
-      const why = !pick ? '' : lang === 'ko' ? '고른 답(학점·목표)에 가장 가까운 계획이에요.' : 'Closest to the answers you picked (load, goals).'
+      const why = pick ? preferredWhy(quick, lang) : ''
       // open on the earliest-graduating valid plan: the same plan as the big number on step 2
       const evOk = r.validation.strategies.filter((v) => ok.includes(v.strategy.id))
       const first = evOk.reduce<(typeof evOk)[number] | undefined>((b, v) => {
@@ -528,7 +574,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const g0 = b?.strategy.graduationTermClaim
         return !b || (g1 && g0 && compareTerms(g1, g0) < 0) ? v : b
       }, undefined)
-      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok, first?.strategy.id)
+      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok, pick && opensPreferred(quick) ? pick : first?.strategy.id)
     },
     [profile, quick, nextTerm, lang, preset, termCaps, adopt],
   )
@@ -543,7 +589,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setError(null)
       setBusy({ kind: 'analyze', phase: 'wait', startedAt: Date.now() })
       try {
-        const result = await runAnalysisV2(profile, g, apiTransport(ctl.signal), { lang, preset, termCaps })
+        const facts = adviceFacts(profile, g, { lang, preset, termCaps })
+        const result = await runAnalysisV2(profile, g, apiTransport(ctl.signal), { lang, preset, termCaps, facts })
         if (ctl.signal.aborted) return
         if (!result.ok) {
           if (result.error === 'aborted') return
@@ -765,6 +812,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     hasSaved,
     militaryTerms,
     quick,
+    branches,
+    calendar,
+    waitAlts,
     goalExtra,
     setGoalExtra,
     nextTerm,

@@ -1,0 +1,11 @@
+{
+  "source": "https://masonkorea.gmu.edu/academic-calendars/three-year-calendar",
+  "checked": "2026-12-08",
+  "note": "Mason Korea Three-Year Calendar (Fall 2025 - Spring 2028). All dates subject to change. examsEnd = last day of the examination period; grades post after it.",
+  "terms": {
+    "Fall 2026": { "registrationBegins": "2026-05-25", "firstDay": "2026-08-24", "lastAdd": "2026-08-31", "drop100": "2026-09-07", "examsEnd": "2026-12-16", "conferral": "2026-12-19" },
+    "Spring 2027": { "registrationBegins": "2026-11-23", "firstDay": "2027-02-22", "lastAdd": "2027-03-01", "drop100": "2027-03-08", "examsEnd": null, "conferral": null },
+    "Fall 2027": { "registrationBegins": "2027-05-24", "firstDay": "2027-08-23", "lastAdd": "2027-08-30", "drop100": "2027-09-06", "examsEnd": "2027-12-15", "conferral": "2027-12-18" },
+    "Spring 2028": { "registrationBegins": "2027-11-22", "firstDay": "2028-02-21", "lastAdd": "2028-02-28", "drop100": "2028-03-06", "examsEnd": null, "conferral": null }
+  }
+}

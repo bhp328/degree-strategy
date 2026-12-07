@@ -100,7 +100,7 @@ function parseExpr(toks: Tok[], grade: string | undefined, coreq: boolean): Prer
  * Converts the knowledge-base chains into the engine's PrereqMap. Recommended-only items ("rec"),
  * non-course conditions ("30 earned credits") and prose are skipped, never guessed.
  */
-export function buildPrereqMap(chains: readonly RawChain[]): { map: PrereqMap; skipped: string[] } {
+export function buildPrereqMap(chains: readonly RawChain[], opts: { recommended?: boolean } = {}): { map: PrereqMap; skipped: string[] } {
   const map: Record<string, PrereqExpr> = {}
   const skipped: string[] = []
   for (const ch of chains) {
@@ -108,7 +108,8 @@ export function buildPrereqMap(chains: readonly RawChain[]): { map: PrereqMap; s
     if (courses.length === 0) continue
     const items: PrereqExpr[] = []
     for (const p of ch.prereqs) {
-      const grade = p.minGrade
+      // `recommended`: only the "rec" items, as plain ordering hints (the planner keeps them before the course)
+      const grade = opts.recommended ? (p.minGrade === 'rec' ? 'D' : undefined) : p.minGrade
       if (!grade || !GRADED.has(grade)) continue
       const toks = tokenize(p.code)
       const e = toks ? parseExpr(toks, grade, p.concurrent === true) : null
@@ -129,4 +130,13 @@ export function exprCodes(e: PrereqExpr): string[] {
   if ('all' in e) return e.all.flatMap(exprCodes)
   if ('any' in e) return e.any.flatMap(exprCodes)
   return [e.code]
+}
+
+/** "CDS 230 C 이상 · MATH 203 C 이상" (ko) / "CDS 230 C+ · ..." (en): a prerequisite expression in plain words. */
+export function prereqText(e: PrereqExpr, ko: boolean, top = true): string {
+  if (typeof e === 'string') return e
+  if ('code' in e) return e.minGrade && e.minGrade !== 'D' ? `${e.code} ${ko ? `${e.minGrade} 이상` : `≥${e.minGrade}`}` : e.code
+  if ('all' in e) return e.all.map((x) => prereqText(x, ko, false)).join(' · ')
+  const any = e.any.map((x) => prereqText(x, ko, false)).join(ko ? ' 또는 ' : ' or ')
+  return top ? any : `(${any})`
 }

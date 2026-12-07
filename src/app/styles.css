@@ -3486,3 +3486,153 @@ dialog.policy::backdrop {
     width: 100%;
   }
 }
+
+/* ---------- grade branches: GPA, next term and graduation per grade of a course taken now ---------- */
+.br-sec {
+  margin: 0 0 var(--sp-4);
+}
+.br-sec .h2 small {
+  margin-left: var(--sp-2);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.br-table {
+  width: 100%;
+  margin-top: var(--sp-2);
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+}
+.br-table th {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.br-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.br-table tr.below td,
+.br-table tr.fail td {
+  background: var(--bg-sub);
+}
+.br-table tr.fail td:first-child,
+.br-table tr.below td:first-child {
+  font-weight: 700;
+}
+.br-table .late {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.br-more {
+  margin-top: var(--sp-2);
+  font-size: var(--t-sm);
+}
+.br-note {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+@media (max-width: 760px) {
+  .br-table th,
+  .br-table td {
+    padding: 4px 5px;
+  }
+}
+
+/* prerequisite chain under a course, and the 45 upper-level milestone under the headline */
+.clist li.has-pre {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.clist li .pre-chain {
+  flex-basis: 100%;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.milestones {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+.clist li.pick .pre-chain {
+  order: 3;
+}
+
+/* ---------- dated decision calendar + waitlist backups ---------- */
+.cal-sec {
+  margin: 0 0 var(--sp-4);
+}
+.cal-list {
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-sm);
+}
+.cal-list li {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: var(--sp-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cal-when {
+  font-weight: 600;
+}
+.cal-what small {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+.cal-src {
+  margin-left: var(--sp-1);
+  font-size: var(--t-xs);
+}
+.wait-line small {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}
+@media (max-width: 760px) {
+  .cal-list li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* AI advice: folded per-case actions and reasons */
+.ai-deep {
+  margin-top: var(--sp-2);
+  font-size: var(--t-sm);
+}
+.ai-ifthen {
+  margin: var(--sp-2) 0 0;
+}
+.ai-ifthen div {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: var(--sp-2);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ai-ifthen dt {
+  font-weight: 600;
+}
+.ai-ifthen dd {
+  margin: 0;
+}
+.ai-reasons {
+  margin: var(--sp-2) 0 0;
+  padding-left: 1.1rem;
+  color: var(--text-2);
+}
+@media (max-width: 760px) {
+  .ai-ifthen div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

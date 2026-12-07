@@ -46,12 +46,35 @@ export function toTermCaps(a: QuickAnswers, nextTerm: string): Record<string, nu
 }
 
 /** Plan the student's aims point to (code-only view recommends it; the AI counselor gets the aims as text). */
-export function preferredPlan(a: QuickAnswers): 'fast' | 'light' | 'goal' | undefined {
+export function preferredPlan(a: QuickAnswers): 'fast' | 'light' | 'goal' | 'major-first' | undefined {
   if (a.load) return 'goal'
   if (a.aims.includes('fast')) return 'fast'
   if (a.aims.includes('gpa')) return 'light'
+  // transfer applications and internships look at major, math and programming courses: those come first
+  if (a.aims.includes('transfer') || a.aims.includes('career')) return 'major-first'
   return undefined
 }
+
+/** One line on why the preferred plan fits the answers. */
+export function preferredWhy(a: QuickAnswers, lang: 'ko' | 'en'): string {
+  const ko = lang === 'ko'
+  const p = preferredPlan(a)
+  if (p === 'goal') return ko ? '고른 학기당 학점에 맞춘 계획이에요.' : 'Built on the per-term load you picked.'
+  if (p === 'fast') return ko ? '빨리 졸업을 골라서 가장 빠른 계획을 추천해요.' : 'You picked graduating sooner: the fastest plan.'
+  if (p === 'light') return ko ? 'GPA를 골라서 학기당 부담이 가벼운 계획을 추천해요.' : 'You picked GPA: the lighter-load plan.'
+  if (p === 'major-first')
+    return a.aims.includes('transfer')
+      ? ko
+        ? '편입을 골라서 전공·수학 과목을 먼저 듣는 계획을 추천해요. 지원 전에 그 성적이 쌓여요.'
+        : 'You picked transfer: major and math courses come first, so their grades are on record before you apply.'
+      : ko
+        ? '취업·인턴을 골라서 코딩·데이터 전공 과목을 먼저 듣는 계획을 추천해요.'
+        : 'You picked jobs/internships: programming and data courses come first.'
+  return ''
+}
+
+/** Aims that state a preference strong enough to open that plan instead of the fastest one. */
+export const opensPreferred = (a: QuickAnswers): boolean => a.aims.some((x) => x === 'gpa' || x === 'transfer' || x === 'career')
 
 export function toConstraints(a: QuickAnswers, nextTerm: string): GoalConstraints {
   const c = emptyConstraints()

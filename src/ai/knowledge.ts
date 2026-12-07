@@ -185,6 +185,12 @@ export function knownProgramCodes(programId: string | undefined): Set<string> {
   return out
 }
 
+/** Recommended prerequisites ("rec"): not enforced, but the planner schedules a course after them when both are planned. */
+export function recommendedOrderFor(programId: string | undefined): PrereqMapOf {
+  return buildPrereqMap(getProgram(programId)?.prereqChains ?? [], { recommended: true }).map
+}
+type PrereqMapOf = ReturnType<typeof buildPrereqMap>['map']
+
 /** Prerequisite map for the program (empty when the program is unknown). */
 export function prereqMapFor(programId: string | undefined): ReturnType<typeof buildPrereqMap> {
   const p = getProgram(programId)

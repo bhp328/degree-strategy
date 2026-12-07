@@ -56,6 +56,10 @@ export interface Analysis {
   recommendWhy?: string
   nextActions: string[]
   advisorQuestions: string[]
+  /** "If X → do Y" per grade branch / waitlist outcome (AI, built on code facts). */
+  ifThen?: { when: string; action: string }[]
+  /** Detailed grounds for the recommendation (AI). */
+  reasons?: string[]
 }
 export interface AiChange {
   strategyId: string
@@ -181,6 +185,8 @@ export function readResponse(raw: unknown): ParsedResponse {
       recommendWhy: str(rec.why, 400) || undefined,
       nextActions: strList(r.nextActions, 8),
       advisorQuestions: strList(r.advisorQuestions, 8),
+      ...(Array.isArray(r.ifThen) ? { ifThen: r.ifThen.filter(isObj).map((x) => ({ when: str(x.when, 200), action: str(x.action, 300) })).filter((x) => x.when && x.action).slice(0, 6) } : {}),
+      ...(Array.isArray(r.reasons) ? { reasons: strList(r.reasons, 5) } : {}),
     },
     strategies,
     changes: changes.slice(0, 8),

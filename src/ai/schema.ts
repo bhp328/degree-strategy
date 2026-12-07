@@ -33,7 +33,7 @@ export const PlanCourseSchema = z.object({
   why: z.string(),
   satisfies: z.array(z.string()),
   /** "code-fill": a slot code added so the plan reaches 120/45. Not a course; the student picks one. Never set by the AI. */
-  /** "core-pick": a real Mason Core course code chose from the official catalog list for an open requirement. */
+  /** "core-pick": a real course code chose for an open slot (official Mason Core list, or a program course whose prerequisites it checked). */
   source: z.enum(['code-fill', 'core-pick']).optional(),
   /** For "core-pick": other courses on the same official list. Never set by the AI. */
   alts: z.array(z.string()).optional(),
@@ -79,6 +79,8 @@ export const StrategyResponseSchema = z.object({
   recommendation: z.object({ strategyId: z.string(), why: z.string() }),
   nextActions: z.array(z.string()),
   advisorQuestions: z.array(z.string()),
+  ifThen: z.array(z.object({ when: z.string(), action: z.string() })).optional(),
+  reasons: z.array(z.string()).optional(),
 })
 export type StrategyResponse = z.infer<typeof StrategyResponseSchema>
 
@@ -341,6 +343,8 @@ export const AdviseRequestSchema = z.object({
   lang,
   context: ContextPayloadSchema,
   candidates: z.array(CandidatePlanSchema).min(1).max(5),
+  /** Code-computed facts (grade branches, prerequisite chains, upper-45 term, dated calendar, waitlist backups). */
+  facts: z.array(short(240)).max(40).optional(),
   turnstileToken: short(2100).optional(),
   consent: z.boolean().optional(),
 })
@@ -354,6 +358,10 @@ export const AdviseResponseSchema = z.object({
   recommendation: z.object({ strategyId: z.string(), why: z.string() }),
   nextActions: z.array(z.string()),
   advisorQuestions: z.array(z.string()),
+  /** "If this happens → do this" per grade branch / waitlist outcome, from the code facts. */
+  ifThen: z.array(z.object({ when: z.string(), action: z.string() })).optional(),
+  /** Detailed grounds for the recommendation (shown folded). */
+  reasons: z.array(z.string()).optional(),
 })
 export type AdviseResponse = z.infer<typeof AdviseResponseSchema>
 export const parseAdviseResponse = (text: string): ParseResult<AdviseResponse> => parseWith(AdviseResponseSchema, text)

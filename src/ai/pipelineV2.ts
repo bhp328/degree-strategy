@@ -4,7 +4,7 @@ import { candidates as buildCandidates, type Candidate, type ScheduleInput } fro
 import { addCoreCrossCheck, addFairfaxRules, addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote, addPlanTotals } from './annotate.ts'
 import { buildAnalyzeRequest } from './context.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
-import { knownProgramCodes, prereqMapFor, resolveProgram } from './knowledge.ts'
+import { knownProgramCodes, prereqMapFor, recommendedOrderFor, resolveProgram } from './knowledge.ts'
 import { codesIn } from './prereqs.ts'
 import { wantsKorean } from './language.ts'
 import { codeFindings, emptyVerification, type AnalysisResult, type RunOptions, type Transport } from './pipeline.ts'
@@ -82,6 +82,7 @@ export function unionConstraints(preset: GoalConstraints, parsed: GoalConstraint
     ...(preset.military ?? parsed.military ? { military: preset.military ?? parsed.military } : {}),
     ...(preset.noFairfax ? { noFairfax: true } : {}),
     ...(preset.registered?.length || parsed.registered?.length ? { registered: uniq([...(preset.registered ?? []), ...(parsed.registered ?? [])]) } : {}),
+    ...(preset.waitlisted?.length || parsed.waitlisted?.length ? { waitlisted: uniq([...(preset.waitlisted ?? []), ...(parsed.waitlisted ?? [])]) } : {}),
   }
 }
 
@@ -97,11 +98,18 @@ const withoutCapped = (c: GoalConstraints, caps?: Record<string, number>): GoalC
   caps && Object.keys(caps).length > 0 ? { ...c, leaveTerms: c.leaveTerms.filter((t) => !(t in caps)) } : c
 
 export interface V2Options extends RunOptions {
+  /** Code facts for the advise call (src/ai/facts.ts). */
+  facts?: readonly string[]
   /** Constraints from the tap answers. */
   preset?: GoalConstraints
   /** Per-term credit ceilings from the tap answers (internship with classes). */
   termCaps?: Record<string, number>
+  /** "What if" runs: registered courses the student would have to drop (a prerequisite grade fell short). */
+  dropRegistered?: readonly string[]
 }
+
+const dropReg = (c: GoalConstraints, drop: readonly string[] | undefined): GoalConstraints =>
+  drop?.length && c.registered ? { ...c, registered: c.registered.filter((x) => !drop.includes(x)) } : c
 
 /** Code-only plans for the instant view (no AI): same candidates the advise call would get, validated. */
 export function codePlans(profile: AcademicProfile, goal: string, opts: V2Options = {}) {
@@ -111,8 +119,8 @@ export function codePlans(profile: AcademicProfile, goal: string, opts: V2Option
   const prereqs = prereqMapFor(programId).map
   const studentCampus = studentCampusOf(profile)
   const parsed = parseGoalConstraints(goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms })
-  const constraints = withFairfaxDefault(withoutCapped(opts.preset ? unionConstraints(opts.preset, parsed) : parsed, opts.termCaps), studentCampus)
-  const list = plans({ profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints, termCaps: opts.termCaps })
+  const constraints = dropReg(withFairfaxDefault(withoutCapped(opts.preset ? unionConstraints(opts.preset, parsed) : parsed, opts.termCaps), studentCampus), opts.dropRegistered)
+  const list = plans({ profile, prereqs, orderAfter: recommendedOrderFor(programId), startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints, termCaps: opts.termCaps })
   const validation = validateStrategies(profile, list.map((c) => c.strategy), { programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus, lang: ko ? 'ko' : 'en', prereqs })
   return { nextTerm: req.context.standing.nextTerm, constraints, candidates: list, validation }
 }
@@ -129,13 +137,13 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const hints = { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }
   const parsedGoal = parseGoalConstraints(req.goal, hints)
   const fromGoal = withFairfaxDefault(withoutCapped(opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal, opts.termCaps), studentCampus)
-  const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId), termCaps: opts.termCaps }
+  const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, orderAfter: recommendedOrderFor(programId), startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId), termCaps: opts.termCaps }
   let constraints = fromGoal
   let list = plans({ ...base, constraints })
 
   if (!transport.advise) return { ok: false, error: 'not_supported', message: 'This transport has no advise call.', findings }
   opts.onCall?.('analyze')
-  const res = await transport.advise({ goal: req.goal, lang: req.lang, context: req.context, candidates: list.map(compact), ...(opts.turnstileToken ? { turnstileToken: opts.turnstileToken } : {}) })
+  const res = await transport.advise({ goal: req.goal, lang: req.lang, context: req.context, candidates: list.map(compact), ...(opts.facts?.length ? { facts: opts.facts.slice(0, 40).map((x) => x.slice(0, 240)) } : {}), ...(opts.turnstileToken ? { turnstileToken: opts.turnstileToken } : {}) })
   if (!res.ok) return { ok: false, error: res.error, message: res.message, findings }
   const advice = res.data
 
@@ -166,6 +174,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
     ...knownProgramCodes(programId),
     ...profile.attempts.map((a) => a.code),
     ...strategies.flatMap((s) => s.semesters.flatMap((m) => m.courses.map((c) => c.code))),
+    ...codesInText((opts.facts ?? []).join(' ')),
   ])
   const stripUnknownCodes = (text: string): string => {
     const unknown = codesInText(text).filter((c) => !validCodes.has(c))
@@ -185,6 +194,8 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
     recommendation: recommended,
     nextActions: cleanList(advice.nextActions),
     advisorQuestions: cleanList(notedNext.advisorQuestions),
+    ...(advice.ifThen?.length ? { ifThen: advice.ifThen.map((x) => ({ when: stripUnknownCodes(x.when), action: stripUnknownCodes(x.action) })).filter((x) => x.when && x.action).slice(0, 6) } : {}),
+    ...(advice.reasons?.length ? { reasons: cleanList(advice.reasons).slice(0, 5) } : {}),
   }
   return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: res.meta, repaired: false, repairRounds: 0, verification } }
 }

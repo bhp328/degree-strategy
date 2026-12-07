@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseTerm } from '../../lib/terms'
+import { prereqText } from '../../ai/prereqs'
+import type { PrereqExpr } from '../../lib/engine'
 import { issueText } from '../issues'
 import type { PCourse, Semester, Strategy } from '../model'
 import { addCourse, courseLabel, moveCourse, removeCourse, setKind, swapCorePick } from '../plan'
@@ -61,6 +63,9 @@ export function summarizeTermCourses(term: Semester, lang: 'ko' | 'en', t: (k: '
   if (openTag) shown.push(openTag)
   return { main: shown.join(' · '), extra }
 }
+
+/** "CDS 230 C+ · MATH 203 C+ · CDS 303 C+": what a course needs first, in the planner's own prerequisite data. */
+export { prereqText }
 
 export function openSlotText(c: PCourse, lang: 'ko' | 'en', t: (k: 'ws.placeholder' | 'ws.placeholderUp' | 'ws.codeFill' | 'ws.codeFillUp' | 'ws.credits', vars?: Record<string, string | number>) => string): string {
   const upper = isUpperOpen(c)
@@ -253,6 +258,12 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
                               <li className="pick" key={`${course.code}-${idx}`}>
                                 <CorePick strategy={strategy} term={term.term} index={idx} course={course} />
                                 <small className="num pick-cr">{course.credits}cr</small>
+                                {s.prereqs[course.code] ? (
+                                  <span className="pre-chain">
+                                    {ko ? '먼저: ' : 'After: '}
+                                    {prereqText(s.prereqs[course.code] as PrereqExpr, ko)}
+                                  </span>
+                                ) : null}
                               </li>
                             ) : isOpenCourse(course) ? (
                               <li className="open" key={`${course.code}-${idx}`}>
@@ -260,9 +271,15 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
                                 <small className="num">{course.credits}cr</small>
                               </li>
                             ) : (
-                              <li key={`${course.code}-${idx}`}>
+                              <li key={`${course.code}-${idx}`} className={s.prereqs[course.code] ? 'has-pre' : undefined}>
                                 {course.code}
                                 <small className="num">{course.credits}cr</small>
+                                {s.prereqs[course.code] ? (
+                                  <span className="pre-chain">
+                                    {ko ? '먼저: ' : 'After: '}
+                                    {prereqText(s.prereqs[course.code] as PrereqExpr, ko)}
+                                  </span>
+                                ) : null}
                               </li>
                             ),
                           )
