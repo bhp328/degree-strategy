@@ -442,7 +442,8 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .q-name { font-weight: 600; }
 .q-bar { display: flex; gap: 3px; }
 .q-bar i { width: 10px; height: 10px; border-radius: 3px; background: var(--gray-3, #e8e8ec); }
-.q-bar i.on { background: var(--accent); }
+.q-bar i.on { background: var(--gray-9); }
+.q-preview li:first-child .q-bar i.on { background: var(--accent); }
 @media (max-width: 560px) {
   .q-row { grid-template-columns: 1fr; gap: 4px; }
   .q-preview li { grid-template-columns: 1fr auto; }
@@ -454,7 +455,7 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .plan-file > summary::-webkit-details-marker { display: none; }
 .pf-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 200px; padding: 10px; background: var(--bg, #fff); border: 1px solid var(--gray-4); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 8%); }
 .small { font-size: 13px; margin: 4px 0 0; }
-.help { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-subtle); }
+.help { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--text); border-radius: 10px; background: var(--bg); }
 .help ul { margin: 0; padding-left: 18px; }
 .help li { margin: 2px 0; }
 .help-links { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; font-weight: 600; }
@@ -466,5 +467,25 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 
 .send-consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:14px;line-height:1.5;cursor:pointer}
 .send-consent input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
-.send-consent .req{font-weight:600;color:var(--accent-text)}
+.send-consent .must{font-weight:600;color:var(--accent-text)}
 .send-consent.compact{font-size:12.5px;margin:0 0 8px}
+
+.pdf-help{margin-top:20px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font-size:14px;color:var(--text-2)}
+.pdf-help summary{cursor:pointer}
+.privacy-short{font-size:13px;color:var(--text-2);margin:8px 0 0}
+
+/* mobile header: brand and BETA stay on one line, utility links shrink instead of wrapping under */
+.brand{white-space:nowrap}
+@media (max-width:520px){
+  .topbar{gap:8px;padding-block:10px}
+  .util{gap:4px 10px;font-size:13px}
+  .beta-tag{margin-left:4px}
+}
+.btn small{margin-left:6px;font-weight:400}
+.send-consent .must{margin-right:6px}
+/* mobile workspace: keep the profile strip short so the answer shows in the first screen */
+@media (max-width:760px){
+  .side{padding:12px 16px;gap:8px}
+  .side .major-notice{padding:6px 10px;font-size:12.5px;line-height:1.45;margin:0}
+  .side .sample-tag{font-size:12px}
+}

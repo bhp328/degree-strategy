@@ -10,6 +10,7 @@ import { PolicyLink } from './PrivacyPolicy'
 const T = {
   ko: {
     summary: 'AI에 보내는 내용 확인',
+    short: '이름·학번·PDF 원본은 보내지 않고, AI 요청은 저장하지 않아요.',
     intro: '"AI 상담 받기"를 누르면 아래 내용이 AI 서버로 전송돼요.',
     raw: '서버가 AI에 전달하는 정보 원문 보기',
     notice:
@@ -22,6 +23,7 @@ const T = {
   },
   en: {
     summary: 'Review what is sent to the AI',
+    short: 'Your name, ID and the PDFs are never sent, and AI requests are not stored.',
     intro: 'When you press "Get AI advice", the items below are sent to an AI server.',
     raw: 'Show the text the server passes to the AI',
     notice:
@@ -63,6 +65,7 @@ export function PrivacyNotice({ profile, goal, lang }: { profile: AcademicProfil
                 ))}
               </ul>
               <p className="validation-note">{NOT_SENT[lang]}</p>
+              <p className="validation-note">{t.notice}</p>
               <details>
                 <summary>{t.raw}</summary>
                 <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 280, overflow: 'auto', fontSize: 12 }}>{built.text}</pre>
@@ -71,7 +74,8 @@ export function PrivacyNotice({ profile, goal, lang }: { profile: AcademicProfil
           ) : null}
         </details>
       ) : null}
-      <p className="validation-note">{t.notice} <PolicyLink lang={lang} /></p>
+      {/* the full notice sits in the preview above; one line here keeps the step short */}
+      <p className="privacy-short">{t.short} <PolicyLink lang={lang} /></p>
       {c.granted ? (
         <p className="validation-note">
           {t.consentOn}{' '}
@@ -126,7 +130,8 @@ export function SendConsent({ lang, disabled, compact }: { lang: Lang; disabled?
     <label className={`send-consent${compact ? ' compact' : ''}`}>
       <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       <span>
-        {t.label} <b className="req">({t.req})</b>
+        <b className="must">{t.req}</b>
+        {t.label}
         {!on && !compact ? <small className="muted"> {t.note}</small> : null}
       </span>
     </label>

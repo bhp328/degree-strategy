@@ -75,9 +75,7 @@ export function Landing() {
           </span>
         </p>
         <p className="beta-scope muted">
-          {s.lang === 'ko'
-            ? '베타: Computational and Data Sciences(BS)만 실제 Audit으로 검증했어요. 다른 전공은 준비 중이라 결과가 부정확할 수 있어요. 결과 화면에서 동의하면 비식별 학업 정보를 저장해 전공 지원을 넓히는 데 써요.'
-            : 'Beta: only Computational and Data Sciences (BS) is verified with real audits. Other majors are in preparation and results may be inaccurate. If you opt in on the results screen, de-identified academic data helps us add majors.'}
+          {s.lang === 'ko' ? '베타 · 검증된 전공은 Computational and Data Sciences(BS)뿐이에요. 다른 전공은 준비 중이라 부정확할 수 있어요.' : 'Beta · only Computational and Data Sciences (BS) is verified. Other majors are in preparation and may be inaccurate.'}
         </p>
 
         {s.docs.length > 0 && !reading ? (
@@ -122,7 +120,7 @@ export function Landing() {
           ) : null}
         </div>
 
-        <details className="help">
+        <details className="pdf-help">
           <summary>{t('land.help')}</summary>
           <p>{t('land.help1')}</p>
           <p>{t('land.help2')}</p>

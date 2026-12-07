@@ -155,13 +155,13 @@ export function GoalStep() {
         </div>
 
         <MajorNotice />
+        {preview}
+
         <section className="instant" aria-label={l.findings}>
           {s.localFindings.length === 0 ? <p className="muted pad">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
         </section>
 
         <HelpLinks />
-
-        {preview}
 
         <section className="quick" aria-label={l.ask}>
           <h2 className="h2">{l.ask}</h2>
