@@ -29,3 +29,6 @@
 - 끼어들기 대신 이 대기열. 메인은 단위 작업 끝마다 확인.
 - 큰 작업은 시작 전에 완료 기준 1줄을 적고, 끝나면 실제 브라우저로 그 기준만 확인.
 - 검수는 정보차단(첫 프롬프트+완료 기준+실행법만)으로, 다른 모델(Codex)이 우선.
+
+## 고정 조건
+- 2026-12-07 사용자: "url은 바꾸면 안됨 나 그걸로 인턴 지원한거있음" → `https://degree-strategy.reclaim-evidence.workers.dev` 유지. wrangler.jsonc의 `name`("degree-strategy")·계정·workers.dev 하위 도메인 변경 금지, Worker 삭제·이름 변경 금지. 커스텀 도메인을 추가해도 이 주소는 계속 살아 있어야 함.

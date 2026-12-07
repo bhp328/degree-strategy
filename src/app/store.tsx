@@ -488,7 +488,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         adopt(g, state.response, state.constraints, state.meta.provider || null, ok)
         // required storage consent was given with the send consent (docs/DIRECTIVES.md #13): keep the de-identified case.
         // Best effort: a failed save never blocks the result.
-        if (hasStoreConsent()) void sendCase(buildCasePayload(profile, g, readResponse(state.response).strategies, (x) => x.graduationTermClaim ?? null, { lang })).catch(() => undefined)
+        // the made-up sample student is never stored: it would only fill the dataset with copies of one fake record
+        if (hasStoreConsent() && !isSample) void sendCase(buildCasePayload(profile, g, readResponse(state.response).strategies, (x) => x.graduationTermClaim ?? null, { lang })).catch(() => undefined)
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
         if (err.kind === 'aborted') return
@@ -499,7 +500,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         abort.current = null
       }
     },
-    [profile, quick, nextTerm, lang, preset, termCaps, adopt, showPlans],
+    [profile, isSample, quick, nextTerm, lang, preset, termCaps, adopt, showPlans],
   )
 
   const runAnalyze = useCallback(

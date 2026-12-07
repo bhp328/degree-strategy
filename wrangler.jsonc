@@ -61,7 +61,7 @@
   //   npx wrangler d1 create degree-strategy          -> paste the printed database_id here
   //   npx wrangler d1 migrations apply degree-strategy --remote
   "d1_databases": [
-    { "binding": "DB", "database_name": "degree-strategy", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "degree-strategy", "database_id": "30ae2ce0-7955-47dd-8b37-1ca0a7ccce53", "migrations_dir": "migrations" }
   ],
   // Daily purge of expired cases/feedback (CASE_RETENTION_DAYS). Cron triggers are included in the Workers Free plan.
   "triggers": { "crons": ["17 3 * * *"] },

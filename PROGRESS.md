@@ -1,8 +1,10 @@
-# 2026-12-07 베타 준비 (rebuild, 미배포)
+# 2026-12-07 베타 배포됨 (rebuild)
 
 - **남은 일 (중요)**
   - **PatriotAI 키를 2027-03-07까지 교체한다.** `npx wrangler secret put PATRIOTAI_API_KEY`로 새 키만 넣으면 된다.
-  - 배포: 사용자 승인 후 `scripts/deploy-beta.sh --go` (Cloudflare 로그인 확인됨, Worker·D1 아직 없음, 주소 degree-strategy.reclaim-evidence.workers.dev). 마감 2026-12-11.
+  - **배포 완료 2026-12-07** (사용자 승인 "Yes, deploy now"): https://degree-strategy.reclaim-evidence.workers.dev, 버전 5b1875ec. 상태 확인: turnstile true, dailyCap durable-object, storage true, openChain patriotai. 주소는 바꾸지 않는다 (DIRECTIVES 고정 조건).
+  - 실제 AI 답은 배포 주소에서 아직 확인 못 함: 자동 브라우저에는 Turnstile이 사람 확인 체크를 요구해 진행 불가(대신 풀지 않음). 사용자가 휴대폰에서 "예시로 30초 체험 → 동의 2개 → AI 상담 받기" 확인 필요.
+  - 예시 학생 결과는 저장하지 않게 고침(커밋됨, **재배포 전**). 다음 배포 때 반영: `npm run build`에 사이트 키가 필요하므로 `scripts/deploy-beta.sh --go`를 다시 쓴다(위젯은 비밀 값만 교체).
   - 휴대폰 실기기 흐름 확인 (390px 에뮬레이션은 통과).
   - 블라인드 비교: 한국어 사례 모두 승. 영어 2사례는 수정 후 4번 모두 승. 남은 약점은 빈칸 선택과목이 많은 것과 여름 상한 6학점 가정 (docs/research/model-eval-2026-12-07.md).
   - 동의 2개(AI 전송·365일 저장) 모두 필수로 구현·커밋 (493af4b, DIRECTIVES #13 완료).
