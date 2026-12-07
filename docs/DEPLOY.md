@@ -2,26 +2,40 @@
 
 배포는 소유자가 직접 실행한다. 이 문서의 명령은 유료 설정을 켜지 않는다 (Workers Free, D1 무료, Turnstile 무료).
 
-## 소유자가 할 일 (클릭 3단계)
+## 소유자가 할 일
 
-1. Cloudflare 대시보드 → **Turnstile** → **Add widget** → 도메인에 배포 주소(`degree-strategy.<계정>.workers.dev`) 입력 → **Site Key**와 **Secret Key**를 복사해 둔다.
-2. 터미널에서 아래 "한 번만 하는 설정"을 순서대로 실행한다 (비밀 값은 프롬프트에 붙여 넣는다. 화면·파일에 남기지 않는다).
-3. 아래 "배포" 명령을 실행하고, 끝나면 "배포 후 확인"을 연다.
+Cloudflare 로그인은 이미 되어 있다 (2026-12-07 확인, 주소 `https://degree-strategy.reclaim-evidence.workers.dev`).
 
-## 한 번만 하는 설정
+1. 확인만 (아무것도 바꾸지 않음):
 
 ```bash
-npx wrangler login
+scripts/deploy-beta.sh
 ```
+
+2. 배포 (D1 만들기 → Turnstile 위젯 만들기 → 빌드 → 배포 → 비밀 값 넣기 → 상태 확인을 한 번에):
+
+```bash
+scripts/deploy-beta.sh --go
+```
+
+비밀 값은 `api.dev.vars`와 Turnstile API에서 바로 `wrangler secret put`으로 들어가고 화면·파일에 남지 않는다. 로그인이 풀렸으면 먼저 `npx wrangler login`.
+
+<details><summary>스크립트 없이 손으로 할 때</summary>
 
 ```bash
 npx wrangler d1 create degree-strategy
 ```
 
-출력된 `database_id`를 `wrangler.jsonc`의 `d1_databases[0].database_id`에 붙여 넣는다 (현재 0으로 채운 자리표시자).
+출력된 `database_id`를 `wrangler.jsonc`에 넣은 뒤:
 
 ```bash
 npx wrangler d1 migrations apply degree-strategy --remote
+```
+
+Cloudflare 대시보드 → Turnstile → Add widget에서 Site Key·Secret Key를 받고:
+
+```bash
+VITE_TURNSTILE_SITEKEY=<Site Key> npm run build && npx wrangler deploy
 ```
 
 ```bash
@@ -36,20 +50,14 @@ npx wrangler secret put PATRIOTAI_API_KEY
 npx wrangler secret put TURNSTILE_SECRET
 ```
 
-선택 (무료 모드 예비): `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`도 같은 방식. 셋 다 학생이 무료 모드에 동의할 때만 쓰인다. 결제수단 등록은 하지 않는다.
+선택 (무료 모드 예비): `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. 학생이 무료 모드에 동의할 때만 쓰인다. 결제수단 등록은 하지 않는다.
 
-## 배포
-
-```bash
-VITE_TURNSTILE_SITEKEY=<Site Key> npm run build && npx wrangler deploy
-```
-
-Site Key는 공개 값이다 (브라우저에 보이는 키). Secret Key와 헷갈리지 않는다.
+</details>
 
 ## 배포 후 확인
 
 ```bash
-curl -s https://degree-strategy.<계정>.workers.dev/api/health
+curl -s https://degree-strategy.reclaim-evidence.workers.dev/api/health
 ```
 
 확인할 값:
