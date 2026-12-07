@@ -454,3 +454,12 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .plan-file > summary::-webkit-details-marker { display: none; }
 .pf-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 200px; padding: 10px; background: var(--bg, #fff); border: 1px solid var(--gray-4); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 8%); }
 .small { font-size: 13px; margin: 4px 0 0; }
+.help { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-subtle); }
+.help ul { margin: 0; padding-left: 18px; }
+.help li { margin: 2px 0; }
+.help-links { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; font-weight: 600; }
+.help-links a { color: var(--accent-text); }
+.beta-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid var(--gray-5); border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); vertical-align: 2px; }
+.major-notice { margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--gray-6, #c4c6cd); background: var(--gray-2); font-size: 13.5px; color: var(--text-2); }
+.major-notice.compact { font-size: 12.5px; margin: 0; }
+.beta-scope { font-size: 13px; margin: 8px 0 0; max-width: 46rem; }

@@ -7,10 +7,12 @@ export function Brand({ onClick }: { onClick?: () => void }) {
   const { t } = useStore()
   return onClick ? (
     <button type="button" className="brand" onClick={onClick}>
-      {t('brand')}
+      {t('brand')} <span className="beta-tag">BETA</span>
     </button>
   ) : (
-    <span className="brand">{t('brand')}</span>
+    <span className="brand">
+      {t('brand')} <span className="beta-tag">BETA</span>
+    </span>
   )
 }
 

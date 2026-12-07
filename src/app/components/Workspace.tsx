@@ -16,6 +16,9 @@ import { FeedbackForm } from './Feedback'
 import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
+import { HelpLinks } from './HelpLinks'
+import { MajorNotice } from './MajorNotice'
+import { LINKS } from '../help'
 
 export function Workspace() {
   const s = useStore()
@@ -38,6 +41,7 @@ export function Workspace() {
         <div><strong>{name}</strong><p className="muted num">Mason Korea{gpa === null ? '' : ` · GPA ${gpa.toFixed(2)}`}</p></div>
       </div>
       {s.isSample ? <span className="sample-tag">{t('prof.sample')}</span> : null}
+      <MajorNotice compact />
       {s.goal ? <details className="ask-note"><summary>{t('ws.goalNote')}</summary><p>{s.goal}</p></details> : null}
       <div className="side-actions">
         <button className="tbtn" disabled={!!s.busy} onClick={() => s.go('profile')}>{t('goal.profile')}</button>
@@ -77,13 +81,14 @@ export function Workspace() {
               {strategy.thesis ? <p>{strategy.thesis}</p> : null}
               <ul>{[...strategy.pros, ...strategy.cons, ...strategy.risks].map((claim, i) => <li key={i}>{claim.text} <Source basis={claim.basis} t={t} /></li>)}</ul>
             </details> : null}
-            <p className="edit-guide">{s.lang === 'ko' ? '위에서 전략을 선택하고, 아래 학기를 눌러 과목을 수정하세요.' : 'Choose a strategy above, then open a term below to edit courses.'}</p>
+            <p className="edit-guide">{s.lang === 'ko' ? '여기는 시나리오 비교용이에요. 고른 계획은 ' : 'This is for comparing scenarios. Move the plan you pick to '}<a href={LINKS.planner} target="_blank" rel="noopener noreferrer">Stellic Planner</a>{s.lang === 'ko' ? '에 옮겨 advisor와 확인하세요.' : ' and confirm it with your advisor.'}</p>
             <TermPlan key={strategy.id} strategy={strategy} />
             <button className="btn sm" disabled={!!s.busy} onClick={() => s.edit(strategy.id, (plan) => addNextSemester(plan, startTermFor(profile)), t('ws.addTerm'))}>{t('ws.addTerm')}</button>
           </section>
           <section className="fcol">
             <h2 className="h2">{t('ws.checks')}</h2>
             {findings.length ? <FindingList items={findings} t={t} max={3} /> : <p className="muted">{t('ws.none')}</p>}
+            <HelpLinks />
             {findings.length > 3 ? <details className="extra-findings"><summary>{t('ws.moreFindings')}</summary><FindingList items={findings.slice(3)} t={t} max={findings.length} /></details> : null}
             {[['ws.actions', s.analysis?.nextActions], ['ws.questions', s.analysis?.advisorQuestions]].map(([key, items]) => Array.isArray(items) && items.length ? (
               <details className="next-steps" key={String(key)}><summary>{t(key as 'ws.actions' | 'ws.questions')}</summary>

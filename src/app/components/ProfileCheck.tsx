@@ -9,6 +9,7 @@ import { creditRingLabel } from '../ring'
 import { useStore } from '../store'
 import { TopBar } from './Chrome'
 import { IconCheck, IconPlus, IconWarn } from './Glyphs'
+import { MajorNotice } from './MajorNotice'
 
 const GRADES = ['', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'W', 'S', 'P', 'T']
 
@@ -167,6 +168,7 @@ export function ProfileCheck() {
         <div className="top">
           <h1 className="h1">{t('prof.title')}</h1>
           <p className="h1-sub">{t('prof.sub')}</p>
+          <MajorNotice />
           {s.isSample ? (
             <p className="sample-tag">
               <b>{t('prof.sample')}</b> · {t('prof.sampleNote')}

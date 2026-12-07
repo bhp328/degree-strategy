@@ -3,6 +3,8 @@ import { useStore } from '../store'
 import { awayLength, upcomingTerms, type Aim, type FairfaxPlan, type NextPlan, type QuickAnswers } from '../quick'
 import { TopBar } from './Chrome'
 import { FindingList } from './Findings'
+import { HelpLinks } from './HelpLinks'
+import { MajorNotice } from './MajorNotice'
 import { ConsentPrompt, PrivacyNotice } from './PrivacyNotice'
 
 /**
@@ -150,9 +152,12 @@ export function GoalStep() {
           </button>
         </div>
 
+        <MajorNotice />
         <section className="instant" aria-label={l.findings}>
           {s.localFindings.length === 0 ? <p className="muted pad">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
         </section>
+
+        <HelpLinks />
 
         {preview}
 
