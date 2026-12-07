@@ -39,6 +39,8 @@ export interface ScheduleInput {
   lang: 'ko' | 'en'
   /** Course codes from the program knowledge base, used to pick concrete courses for pool rules. */
   programCodes?: ReadonlySet<string>
+  /** Credit ceiling for specific terms (e.g. an internship term with a few classes). */
+  termCaps?: Readonly<Record<string, number>>
 }
 
 export type PolicyId = 'standard' | 'fast' | 'light' | 'major-first' | 'goal'
@@ -238,7 +240,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
       if (!summer) semesters.push({ term, campus: 'None', kind: 'leave', courses: [] })
       continue
     }
-    const cap = summer ? policy.summer : load
+    const cap = Math.min(summer ? policy.summer : load, inp.termCaps?.[term] ?? Infinity)
     if (cap <= 0) continue
     // no summer classes right before or after a leave term (military service, leave of absence)
     if (summer) {
@@ -269,15 +271,16 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
     const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
     semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
   }
-  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs), c)
+  // a stated per-term load is a ceiling for the goal plan; other policies may go up to the 18-credit limit
+  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs, policy.id === 'goal' && c.perTermCredits ? load : 18, inp.termCaps), c)
 }
 
 /**
  * A last term with only a course or two (<= 6 cr) costs a whole semester. For policies at 15+ credits, spread those
  * courses into earlier regular terms that still have room under 18 credits, if none of them has prerequisites.
  */
-function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: PrereqMap): StrategySemester[] {
-  if (policy.load < 15) return rows
+function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: PrereqMap, cap: number, termCaps: Readonly<Record<string, number>> = {}): StrategySemester[] {
+  if (policy.load < 15 && !(policy.id === 'goal')) return rows
   const study = rows.map((m, i) => ({ m, i })).filter(({ m }) => m.courses.length > 0)
   const last = study.at(-1)
   if (!last || last.m.kind !== 'study') return rows
@@ -289,7 +292,8 @@ function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: Prere
   const left = [...tail]
   for (const { i } of room) {
     const m = out[i] as StrategySemester
-    while (left.length > 0 && m.courses.reduce((n, x) => n + x.credits, 0) + (left[0] as StrategyCourse).credits <= 18) m.courses.push(left.shift() as StrategyCourse)
+    const limit = Math.min(cap, termCaps[m.term] ?? Infinity)
+    while (left.length > 0 && m.courses.reduce((n, x) => n + x.credits, 0) + (left[0] as StrategyCourse).credits <= limit) m.courses.push(left.shift() as StrategyCourse)
   }
   if (left.length > 0) return rows
   out.splice(last.i, 1)

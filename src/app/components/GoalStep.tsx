@@ -41,7 +41,10 @@ function Chips<T extends string | number | null>({ label, value, options, onPick
 const L = {
   ko: {
     title: '내 진단',
-    plans: '지금 기준 졸업 예상',
+    plans: '학점 기준 졸업 예상',
+    open: (n: number) => `과목 미정 ${n}학점 포함 · 요건 충족은 확인 필요`,
+    intern: '인턴 중 수업',
+    internOpts: ['수업 없음', '6학점 병행'],
     planCols: (n: number, s: number, m: number) => `${n}학기${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
     ask: '몇 가지만 골라 주세요',
     next: '다음 학기',
@@ -69,7 +72,10 @@ const L = {
   },
   en: {
     title: 'Your diagnosis',
-    plans: 'Projected graduation now',
+    plans: 'Projected graduation (credits)',
+    open: (n: number) => `Includes ${n} cr not yet chosen · requirements need checking`,
+    intern: 'Classes while interning',
+    internOpts: ['No classes', '6 credits'],
     planCols: (n: number, s: number, m: number) => `${n} terms${s ? ` · ${s} summer` : ''} · max ${m} cr`,
     ask: 'Pick a few answers',
     next: 'Next term',
@@ -114,6 +120,7 @@ export function GoalStep() {
     preview = (
       <section className="q-preview" aria-label={l.plans}>
         <h2 className="h2">{l.plans}</h2>
+        {s.preview.some((p) => p.openCredits > 0) ? <p className="muted small">{l.open(Math.max(...s.preview.map((p) => p.openCredits)))}</p> : null}
         <ul>
           {s.preview.map((p) => (
             <li key={p.id}>
@@ -162,6 +169,7 @@ export function GoalStep() {
                 options={[...(q.next === 'military' ? [{ v: 0, label: l.milDefault }] : []), ...[1, 2, 3, 4].map((v) => ({ v, label: l.terms(v) }))]}
                 onPick={(v) => set({ awayTerms: v === 0 ? undefined : v })}
               />
+              {q.next === 'intern' ? <Chips label={l.intern} value={q.internClasses ? 1 : 0} disabled={running} options={[0, 1].map((v) => ({ v, label: l.internOpts[v] as string }))} onPick={(v) => set({ internClasses: v === 1 })} /> : null}
             </>
           ) : null}
           <Chips label={l.fairfax} value={q.fairfax} disabled={running} options={(['unsure', 'no', 'lastTwo', 'term'] as FairfaxPlan[]).map((v) => ({ v, label: l.ffOpts[v] }))} onPick={(v) => set({ fairfax: v })} />

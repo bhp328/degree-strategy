@@ -8,7 +8,7 @@ import { restoreState, runAnalysis, runRevision } from '../ai/pipeline'
 import type { Transport } from '../ai/pipeline'
 import { AdviseResponseSchema, ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
 import { codePlans, runAnalysisV2 } from '../ai/pipelineV2'
-import { defaultAnswers, toConstraints, toGoalText, type QuickAnswers } from './quick'
+import { defaultAnswers, preferredPlan, toConstraints, toGoalText, toTermCaps, type QuickAnswers } from './quick'
 import type { ApiResult } from '../ai/schema'
 import { cleanForAi } from '../lib/deidentify'
 import { prereqMapFor, resolveProgram } from '../ai/knowledge'
@@ -124,7 +124,7 @@ export interface Store {
   /** First term a plan may use. */
   nextTerm: string
   /** Code-built plans under the current tap answers (instant, no AI). */
-  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number }[]
+  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number; openCredits: number }[]
   /* derived */
   prereqs: PrereqMap
   baseline: Strategy | null
@@ -410,14 +410,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   /* ---------- v2: tap answers -> code plans (instant) -> optional AI advice ---------- */
   const nextTerm = useMemo(() => (profile ? codePlans(profile, '', { lang }).nextTerm : ''), [profile, lang])
   const preset = useMemo(() => toConstraints(quick, nextTerm), [quick, nextTerm])
+  const termCaps = useMemo(() => toTermCaps(quick, nextTerm), [quick, nextTerm])
   const preview = useMemo(() => {
     if (!profile || !nextTerm) return []
     try {
-      return codePlans(profile, '', { lang, preset }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics }))
+      return codePlans(profile, '', { lang, preset, termCaps }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics }))
     } catch {
       return []
     }
-  }, [profile, lang, preset, nextTerm])
+  }, [profile, lang, preset, termCaps, nextTerm])
   const setQuick = useCallback((a: QuickAnswers) => setQuickState(a), [])
   const goalFor = useCallback((extra: string) => toGoalText(quick, nextTerm, lang, extra), [quick, nextTerm, lang])
 
@@ -450,12 +451,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setGoalExtra(extra)
       setError(null)
       const g = toGoalText(quick, nextTerm, lang, extra)
-      const r = codePlans(profile, g, { lang, preset })
+      const r = codePlans(profile, g, { lang, preset, termCaps })
       const strategies = r.validation.strategies.map((v) => v.strategy)
       const ok = r.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
-      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: '', why: '' }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok)
+      // no AI: point at the plan the student's own answers ask for (stated load, "graduate sooner", "raise GPA")
+      const want = preferredPlan(quick)
+      const pick = want && ok.includes(want) ? want : ''
+      const why = !pick ? '' : lang === 'ko' ? '고른 답(학점·목표)에 가장 가까운 계획이에요.' : 'Closest to the answers you picked (load, goals).'
+      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok)
     },
-    [profile, quick, nextTerm, lang, preset, adopt],
+    [profile, quick, nextTerm, lang, preset, termCaps, adopt],
   )
 
   const runAdvise = useCallback(
@@ -468,7 +473,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setError(null)
       setBusy({ kind: 'analyze', phase: 'wait', startedAt: Date.now() })
       try {
-        const result = await runAnalysisV2(profile, g, apiTransport(ctl.signal), { lang, preset })
+        const result = await runAnalysisV2(profile, g, apiTransport(ctl.signal), { lang, preset, termCaps })
         if (ctl.signal.aborted) return
         if (!result.ok) {
           if (result.error === 'aborted') return
@@ -489,7 +494,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         abort.current = null
       }
     },
-    [profile, quick, nextTerm, lang, preset, adopt, showPlans],
+    [profile, quick, nextTerm, lang, preset, termCaps, adopt, showPlans],
   )
 
   const runAnalyze = useCallback(

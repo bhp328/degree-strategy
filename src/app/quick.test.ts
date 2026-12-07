@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { defaultAnswers, toConstraints, toGoalText, upcomingTerms } from './quick'
+import { defaultAnswers, preferredPlan, toConstraints, toGoalText, toTermCaps, upcomingTerms } from './quick'
 
 test('military without a length: 3 regular terms from the start, marked assumed', () => {
   const c = toConstraints({ ...defaultAnswers(), next: 'military', awayStart: 'Spring 2027' }, 'Fall 2026')
@@ -25,4 +25,17 @@ test('goal text for the counselor, extra text appended', () => {
 
 test('upcoming regular terms skip summer', () => {
   expect(upcomingTerms('Fall 2026', 3)).toEqual(['Fall 2026', 'Spring 2027', 'Fall 2027'])
+})
+
+test('internship with classes: no leave, a 6-credit cap instead', () => {
+  const a = { ...defaultAnswers(), next: 'intern' as const, internClasses: true, awayTerms: 2 }
+  expect(toConstraints(a, 'Fall 2026').leaveTerms).toEqual([])
+  expect(toTermCaps(a, 'Fall 2026')).toEqual({ 'Fall 2026': 6, 'Spring 2027': 6 })
+})
+
+test('aims point the code-only view at a plan', () => {
+  expect(preferredPlan({ ...defaultAnswers(), aims: ['gpa'] })).toBe('light')
+  expect(preferredPlan({ ...defaultAnswers(), aims: ['fast', 'gpa'] })).toBe('fast')
+  expect(preferredPlan({ ...defaultAnswers(), load: 12, aims: ['fast'] })).toBe('goal')
+  expect(preferredPlan(defaultAnswers())).toBeUndefined()
 })

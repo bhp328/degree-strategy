@@ -63,6 +63,22 @@ describe('schedule', () => {
   })
 })
 
+describe('stated loads and capped terms', () => {
+  test('the goal plan never goes over the stated load, even when merging a short last term', () => {
+    for (const load of [12, 15]) {
+      const rows = schedule(input({ perTermCredits: load, leaveTerms: ['Fall 2026'], lastN: { n: 2, campus: 'Fairfax' } }), POLICIES.goal)
+      for (const m of rows) if (m.kind === 'study') expect(m.courses.reduce((n, c) => n + c.credits, 0)).toBeLessThanOrEqual(load)
+    }
+  })
+
+  test('an internship term with classes holds at most its cap', () => {
+    const rows = schedule({ ...input(), termCaps: { 'Fall 2026': 6 } }, POLICIES.standard)
+    const fall = rows.find((m) => m.term === 'Fall 2026')
+    expect(fall?.kind).toBe('study')
+    expect(fall?.courses.reduce((n, c) => n + c.credits, 0)).toBeLessThanOrEqual(6)
+  })
+})
+
 describe('candidates', () => {
   test('3+ distinct plans; fast graduates no later than light', () => {
     const list = candidates(input())

@@ -15,6 +15,8 @@ export interface QuickAnswers {
   awayStart?: string
   /** Number of regular terms away (military default 3). */
   awayTerms?: number
+  /** Internship with a few classes (6 credits) instead of no classes. */
+  internClasses?: boolean
   fairfax: FairfaxPlan
   fairfaxTerm?: string
   /** Credits per regular term; null = no preference. */
@@ -34,9 +36,26 @@ export function awayLength(a: QuickAnswers): number {
   return a.awayTerms ?? (a.next === 'military' ? 3 : 1)
 }
 
+/** Credits allowed while interning with classes. */
+export const INTERN_CLASS_CREDITS = 6
+
+/** Terms with a credit ceiling (internship with a few classes). */
+export function toTermCaps(a: QuickAnswers, nextTerm: string): Record<string, number> {
+  if (a.next !== 'intern' || !a.internClasses) return {}
+  return Object.fromEntries(regularTermsFrom(a.awayStart ?? nextTerm, awayLength(a)).map((t) => [t, INTERN_CLASS_CREDITS]))
+}
+
+/** Plan the student's aims point to (code-only view recommends it; the AI counselor gets the aims as text). */
+export function preferredPlan(a: QuickAnswers): 'fast' | 'light' | 'goal' | undefined {
+  if (a.load) return 'goal'
+  if (a.aims.includes('fast')) return 'fast'
+  if (a.aims.includes('gpa')) return 'light'
+  return undefined
+}
+
 export function toConstraints(a: QuickAnswers, nextTerm: string): GoalConstraints {
   const c = emptyConstraints()
-  const n = awayLength(a)
+  const n = a.next === 'intern' && a.internClasses ? 0 : awayLength(a)
   if (n > 0) {
     const start = a.awayStart ?? nextTerm
     c.leaveTerms = regularTermsFrom(start, n)
@@ -63,6 +82,7 @@ export function toGoalText(a: QuickAnswers, nextTerm: string, lang: 'ko' | 'en',
   const start = a.awayStart ?? nextTerm
   if (a.next === 'military') parts.push(ko ? `${start}부터 군복무로 ${n}학기 휴학` : `military service from ${start}, ${n} terms away`)
   else if (a.next === 'leave') parts.push(ko ? `${start}부터 ${n}학기 휴학` : `leave of absence from ${start} for ${n} term(s)`)
+  else if (a.next === 'intern' && a.internClasses) parts.push(ko ? `${start}부터 ${n}학기 인턴하면서 ${INTERN_CLASS_CREDITS}학점만 수강` : `internship from ${start} for ${n} term(s) with ${INTERN_CLASS_CREDITS} credits of classes`)
   else if (a.next === 'intern') parts.push(ko ? `${start}부터 ${n}학기 인턴(수업 없음)` : `internship from ${start} for ${n} term(s), no classes`)
   else parts.push(ko ? `${nextTerm}에 평소대로 수강` : `studying as usual in ${nextTerm}`)
   if (a.fairfax === 'lastTwo') parts.push(ko ? '마지막 2학기는 Fairfax' : 'last two terms at Fairfax')

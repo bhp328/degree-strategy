@@ -60,9 +60,15 @@ export function unionConstraints(preset: GoalConstraints, parsed: GoalConstraint
   }
 }
 
+/** A term with a credit ceiling (internship with classes) is a study term, whatever the goal text or model said. */
+const withoutCapped = (c: GoalConstraints, caps?: Record<string, number>): GoalConstraints =>
+  caps && Object.keys(caps).length > 0 ? { ...c, leaveTerms: c.leaveTerms.filter((t) => !(t in caps)) } : c
+
 export interface V2Options extends RunOptions {
   /** Constraints from the tap answers. */
   preset?: GoalConstraints
+  /** Per-term credit ceilings from the tap answers (internship with classes). */
+  termCaps?: Record<string, number>
 }
 
 /** Code-only plans for the instant view (no AI): same candidates the advise call would get, validated. */
@@ -73,8 +79,8 @@ export function codePlans(profile: AcademicProfile, goal: string, opts: V2Option
   const prereqs = prereqMapFor(programId).map
   const studentCampus = studentCampusOf(profile)
   const parsed = parseGoalConstraints(goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms })
-  const constraints = opts.preset ? unionConstraints(opts.preset, parsed) : parsed
-  const list = plans({ profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints })
+  const constraints = withoutCapped(opts.preset ? unionConstraints(opts.preset, parsed) : parsed, opts.termCaps)
+  const list = plans({ profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints, termCaps: opts.termCaps })
   const validation = validateStrategies(profile, list.map((c) => c.strategy), { programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus, lang: ko ? 'ko' : 'en', prereqs })
   return { nextTerm: req.context.standing.nextTerm, constraints, candidates: list, validation }
 }
@@ -90,8 +96,8 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const studentCampus = studentCampusOf(profile)
   const hints = { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }
   const parsedGoal = parseGoalConstraints(req.goal, hints)
-  const fromGoal = opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal
-  const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId) }
+  const fromGoal = withoutCapped(opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal, opts.termCaps)
+  const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId), termCaps: opts.termCaps }
   let constraints = fromGoal
   let list = plans({ ...base, constraints })
 
@@ -103,7 +109,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
 
   // the model may have read leave terms / campus rules / a credit load that the parser missed: reschedule (no new call)
   const fromModel = cleanModelConstraints(advice.constraints)
-  const merged = mergeConstraints(fromGoal, fromModel)
+  const merged = withoutCapped(mergeConstraints(fromGoal, fromModel), opts.termCaps)
   const perTerm = advice.constraints?.perTermCredits
   if (!merged.perTermCredits && typeof perTerm === 'number' && perTerm >= 6 && perTerm <= 18 && /\d{1,2}\s*(?:학점|credits?\b|cr\b)/i.test(req.goal)) merged.perTermCredits = perTerm
   if (!sameConstraints(merged, constraints)) {

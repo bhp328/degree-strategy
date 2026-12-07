@@ -453,3 +453,4 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
 .plan-file > summary { list-style: none; cursor: pointer; }
 .plan-file > summary::-webkit-details-marker { display: none; }
 .pf-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 200px; padding: 10px; background: var(--bg, #fff); border: 1px solid var(--gray-4); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 8%); }
+.small { font-size: 13px; margin: 4px 0 0; }
