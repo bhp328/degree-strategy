@@ -26,7 +26,8 @@ import type { TFn } from './i18n'
 import { readResponse, toAiStrategy } from './model'
 import type { Analysis, Finding, Strategy } from './model'
 import { baselineForGoal } from './baselineGoal'
-import { clearConsent } from './consent'
+import { clearConsent, hasStoreConsent } from './consent'
+import { buildCasePayload, sendCase } from './share'
 import { stripPii } from '../lib/stripPii'
 import { orderFindings } from './findingOrder'
 import { baselinePlan, cloneStrategy, evaluate, toPlan } from './plan'
@@ -484,6 +485,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { state } = result
         const ok = state.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
         adopt(g, state.response, state.constraints, state.meta.provider || null, ok)
+        // required storage consent was given with the send consent (docs/DIRECTIVES.md #13): keep the de-identified case.
+        // Best effort: a failed save never blocks the result.
+        if (hasStoreConsent()) void sendCase(buildCasePayload(profile, g, readResponse(state.response).strategies, (x) => x.graduationTermClaim ?? null, { lang })).catch(() => undefined)
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
         if (err.kind === 'aborted') return

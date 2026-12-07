@@ -12,7 +12,7 @@ import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
 import { headlineFor } from '../headline'
 import { ConsentPrompt, SendConsent } from './PrivacyNotice'
-import { useSendConsent } from '../consent'
+import { useSendConsent, useStoreConsent } from '../consent'
 import { FeedbackForm } from './Feedback'
 import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
@@ -129,7 +129,9 @@ function RevisionDock() {
   }, [])
   const { t, lastChange: change } = s
   const [message, setMessage] = useState('')
-  const [sendOk] = useSendConsent()
+  const [sendOn] = useSendConsent()
+  const [storeOn] = useStoreConsent()
+  const sendOk = sendOn && storeOn
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!message.trim() || s.busy) return

@@ -1,6 +1,6 @@
 import type { AnalyzeRequest, ReviseRequest } from './apiTypes'
 import type { AdviseRequest } from '../ai/schema'
-import { hasConsent, hasSendConsent, markConsentNeeded } from './consent'
+import { hasAiConsents, hasConsent, markConsentNeeded } from './consent'
 import { getTurnstileToken } from './turnstile'
 
 export type ApiErrorKind = 'quota' | 'unavailable' | 'network' | 'timeout' | 'invalid' | 'input' | 'aborted'
@@ -48,7 +48,7 @@ async function withGuards(body: unknown): Promise<unknown> {
 
 async function postOnce(path: string, rawBody: unknown, signal?: AbortSignal): Promise<ApiData> {
   // nothing reaches an AI without the student's consent to send (the UI asks first; this is the backstop)
-  if (!hasSendConsent()) throw new ApiError('input', 'send_consent_required')
+  if (!hasAiConsents()) throw new ApiError('input', 'send_consent_required')
   const body = await withGuards(rawBody)
   if (signal?.aborted) throw new ApiError('aborted', 'aborted')
   const ctl = new AbortController()

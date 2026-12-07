@@ -54,6 +54,7 @@ export function clearConsent(): void {
   needed = false
   setConsent(false)
   setSendConsent(false)
+  setStoreConsent(false)
 }
 
 /**
@@ -90,6 +91,44 @@ export function useSendConsent(): [boolean, (on: boolean) => void] {
   return [s === '1', setSendConsent]
 }
 
+/**
+ * Required consent to keep the de-identified academic data (structured transcript/audit data, answers, plans) on the
+ * server to support more majors (owner decision 2026-12-07 "둘 다 필수로", docs/DIRECTIVES.md #13). Asked together with
+ * the send consent before AI advice; plans without AI need neither.
+ */
+const STORE_KEY = 'degree-strategy:store-consent:v1'
+let storeGranted: boolean | null = null
+
+export function hasStoreConsent(): boolean {
+  if (storeGranted === null) {
+    try {
+      storeGranted = localStorage.getItem(STORE_KEY) !== null
+    } catch {
+      storeGranted = false
+    }
+  }
+  return storeGranted
+}
+
+export function setStoreConsent(on: boolean): void {
+  storeGranted = on
+  try {
+    if (on) localStorage.setItem(STORE_KEY, new Date().toISOString().slice(0, 10))
+    else localStorage.removeItem(STORE_KEY)
+  } catch {
+    /* storage blocked: lasts for this page view only */
+  }
+  emit()
+}
+
+export function useStoreConsent(): [boolean, (on: boolean) => void] {
+  const s = useSyncExternalStore(subscribe, () => (hasStoreConsent() ? '1' : '0'), () => '0')
+  return [s === '1', setStoreConsent]
+}
+
+/** Both required consents for AI advice. */
+export const hasAiConsents = (): boolean => hasSendConsent() && hasStoreConsent()
+
 /** True after the server said a free-mode provider could answer if the student agrees. */
 export function consentNeeded(): boolean {
   return needed
@@ -116,5 +155,6 @@ export function useConsent(): { granted: boolean; needed: boolean; grant(): void
 export function resetConsentCache(): void {
   granted = null
   sendGranted = null
+  storeGranted = null
   needed = false
 }

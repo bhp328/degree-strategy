@@ -4,11 +4,10 @@ import { resolveProgram } from '../../ai/knowledge'
 import { FEEDBACK_CATEGORIES, FEEDBACK_MAX_CHARS } from '../../ai/storeSchema'
 import type { FeedbackCategory } from '../../ai/storeSchema'
 import type { Lang } from '../apiTypes'
-import { buildCasePayload, cleanFeedbackText, deleteStored, sendCase, sendFeedback, useSentCounts } from '../share'
+import { cleanFeedbackText, deleteStored, lastCaseId, sendFeedback, useSentCounts } from '../share'
 import { useStore } from '../store'
-import { PolicyLink } from './PrivacyPolicy'
 
-/** Strings for feedback, opt-in storage and server deletion. Kept here so the file stands alone. */
+/** Strings for feedback and server deletion. Kept here so the file stands alone. */
 export const FB = {
   ko: {
     title: '이 결과가 도움이 됐나요?',
@@ -20,8 +19,6 @@ export const FB = {
     cat: { advice: '조언', bug: '오류', request: '요청' } as Record<FeedbackCategory, string>,
     text: '하고 싶은 말 (선택)',
     warn: '이름·학번 등 개인정보는 적지 마세요.',
-    optIn: '내 학업 정보(비식별)를 저장해 다른 전공 지원과 결과 개선에 쓰는 데 동의해요 (선택)',
-    optInWhat: '저장 내용: Transcript·Audit에서 뽑은 비식별 구조화 정보(과목 코드·성적·요건), 고른 답과 고민 글, 만든 계획, 별점. 이름·학번·이메일과 PDF 원본은 저장하지 않아요. 쌓인 정보로 전공별 요건을 점검·업데이트해요. 365일 뒤 자동 삭제되고, 언제든 "내 저장 데이터 삭제"로 지울 수 있어요.',
     send: '보내기',
     sending: '보내는 중…',
     need: '별점이나 내용 중 하나는 적어 주세요.',
@@ -44,8 +41,6 @@ export const FB = {
     cat: { advice: 'Advice', bug: 'Bug', request: 'Request' } as Record<FeedbackCategory, string>,
     text: 'Anything to add (optional)',
     warn: 'Do not write your name, student ID or other personal details.',
-    optIn: 'I agree to save my de-identified academic data to support more majors and improve results (optional)',
-    optInWhat: 'Saved: de-identified structured data from your transcript and audit (course codes, grades, requirements), your answers and goal text, the plans and your rating. Never your name, ID, email or the PDFs. Used to check and update each major. Deleted automatically after 365 days, or any time with "Delete my saved data".',
     send: 'Send',
     sending: 'Sending…',
     need: 'Give a rating or write something.',
@@ -70,7 +65,6 @@ export function FeedbackForm({ allowCase, id }: { allowCase: boolean; id: string
   const [rating, setRating] = useState<number | undefined>()
   const [category, setCategory] = useState<FeedbackCategory | undefined>()
   const [text, setText] = useState('')
-  const [optIn, setOptIn] = useState(false)
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'fail' | 'need'>('idle')
   const [saved, setSaved] = useState(false)
   const canCase = allowCase && !!s.profile && s.strategies.length > 0
@@ -84,15 +78,12 @@ export function FeedbackForm({ allowCase, id }: { allowCase: boolean; id: string
     }
     setState('sending')
     try {
-      let caseId: string | undefined
-      if (canCase && optIn && s.profile) {
-        caseId = await sendCase(buildCasePayload(s.profile, s.goal, s.strategies, (plan) => s.evals.get(plan.id)?.gradTerm ?? null, { lang: s.lang, rating, militaryTerms: s.militaryTerms ?? undefined }))
-      }
+      // the case itself was saved after the AI advice (required consent); feedback only links to it
+      const caseId = canCase ? lastCaseId() : undefined
       await sendFeedback({ rating, category, text: clean, major: s.profile ? resolveProgram(s.profile.student)?.id : undefined, step: s.stage, caseId })
       setSaved(!!caseId)
       setState('done')
       setText('')
-      setOptIn(false)
     } catch {
       setState('fail')
     }
@@ -125,16 +116,6 @@ export function FeedbackForm({ allowCase, id }: { allowCase: boolean; id: string
         <textarea rows={3} maxLength={FEEDBACK_MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}-w`} />
       </label>
       <p className="fb-warn" id={`${id}-w`}>{L.warn} <span className="muted num">{text.length}/{FEEDBACK_MAX_CHARS}</span></p>
-      {canCase ? (
-        <div className="fb-optin">
-          <label>
-            <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} aria-describedby={`${id}-o`} />
-            <span>{L.optIn}</span>
-          </label>
-          <small className="muted" id={`${id}-o`}>{L.optInWhat}</small>
-          <PolicyLink lang={s.lang} />
-        </div>
-      ) : null}
       <div className="row-actions">
         <button type="submit" className="btn sm primary" disabled={state === 'sending'}>{state === 'sending' ? L.sending : L.send}</button>
         {state === 'need' ? <span className="field-err" role="alert">{L.need}</span> : null}

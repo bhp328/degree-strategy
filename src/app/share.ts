@@ -155,8 +155,13 @@ export async function sendCase(payload: Omit<CaseRequest, 'token' | 'turnstileTo
   const token = ensureToken()
   const j = await send('POST', '/api/cases', { ...payload, token })
   bump('cases')
-  return String(j.id)
+  lastCase = String(j.id)
+  return lastCase
 }
+
+/** Id of the case saved after the latest AI advice on this page (feedback links to it). */
+let lastCase: string | undefined
+export const lastCaseId = (): string | undefined => lastCase
 
 export interface FeedbackInput {
   rating?: number

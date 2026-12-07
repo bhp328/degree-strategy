@@ -5,7 +5,7 @@ import { TopBar } from './Chrome'
 import { FindingList } from './Findings'
 import { HelpLinks } from './HelpLinks'
 import { MajorNotice } from './MajorNotice'
-import { useSendConsent } from '../consent'
+import { useSendConsent, useStoreConsent } from '../consent'
 import { ConsentPrompt, PrivacyNotice, SendConsent } from './PrivacyNotice'
 
 /**
@@ -114,7 +114,9 @@ export function GoalStep() {
   const running = s.busy?.kind === 'analyze'
   const elapsed = useElapsed(running ? s.busy?.startedAt : undefined)
   const set = (patch: Partial<QuickAnswers>): void => s.setQuick({ ...q, ...patch })
-  const [sendOk] = useSendConsent()
+  const [sendOn] = useSendConsent()
+  const [storeOn] = useStoreConsent()
+  const sendOk = sendOn && storeOn
   const terms = upcomingTerms(s.nextTerm, 6)
   const away = q.next !== 'study'
   const lastGrad = s.preview.reduce((a, p) => (p.terms > a ? p.terms : a), 0)

@@ -369,7 +369,7 @@ details > .rowbtn::-webkit-details-marker { display: none; }
 .mil .unk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 @media (max-width: 760px) { .dock .diff .tag, .dock .diff .diff-label { display: none; } .dock .diff { gap: 2px 10px; } }
 
-/* feedback, opt-in storage, server deletion */
+/* feedback, case storage, server deletion */
 .ws-end { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--gray-4); }
 .ws-feedback { flex: 1 1 420px; max-width: 640px; }
 .fb { display: grid; gap: 10px; font-size: 14px; }
@@ -489,3 +489,6 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
   .side .major-notice{padding:6px 10px;font-size:12.5px;line-height:1.45;margin:0}
   .side .sample-tag{font-size:12px}
 }
+.send-consents{margin:14px 0 4px}
+.send-consents .send-consent{margin:0 0 8px}
+.consent-note{display:block;font-size:12.5px;margin-left:28px}

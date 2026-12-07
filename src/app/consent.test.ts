@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { analyze } from './api'
-import { clearConsent, consentNeeded, hasConsent, hasSendConsent, resetConsentCache, setConsent, setSendConsent } from './consent'
+import { clearConsent, consentNeeded, hasConsent, hasSendConsent, hasStoreConsent, resetConsentCache, setConsent, setSendConsent, setStoreConsent } from './consent'
 import type { AnalyzeRequest } from './apiTypes'
 
 const store = new Map<string, string>()
@@ -9,6 +9,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
   resetConsentCache()
   setSendConsent(true)
+  setStoreConsent(true)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -55,4 +56,18 @@ test('without the consent to send, nothing leaves the browser; delete-my-data wi
   clearConsent()
   resetConsentCache()
   expect(hasSendConsent()).toBe(false)
+})
+
+test('both required consents gate every AI request; either one missing blocks it', async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  setStoreConsent(false)
+  await expect(analyze({} as AnalyzeRequest)).rejects.toMatchObject({ message: 'send_consent_required' })
+  setStoreConsent(true)
+  setSendConsent(false)
+  await expect(analyze({} as AnalyzeRequest)).rejects.toMatchObject({ message: 'send_consent_required' })
+  expect(fetch).not.toHaveBeenCalled()
+  clearConsent()
+  resetConsentCache()
+  expect(hasStoreConsent()).toBe(false)
 })
