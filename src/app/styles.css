@@ -348,6 +348,11 @@ details > .rowbtn::-webkit-details-marker { display: none; }
 .tradeoff { font-size: 13.5px; color: var(--text); font-weight: 600; margin: 0 0 10px; }
 .facts { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-3); }
 .facts .d { color: var(--text); font-weight: 600; }
+.cost-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.cost-tag { font-size: 11.5px; font-weight: 600; color: var(--text); background: var(--gray-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; line-height: 1.35; }
+.bp-body { margin-top: 8px; display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
+.bp-line { margin: 0; line-height: 1.45; }
+.bp-line b { color: var(--text); }
 .twin { font-size: 12.5px; color: var(--text); border: 1px solid var(--text); border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
 .risk > span { display: flex; flex-direction: column; gap: 4px; }
 .risk .issues { font-weight: 600; }

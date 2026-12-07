@@ -1,5 +1,6 @@
 import { resolveProgram } from '../../ai/knowledge'
 import { computeStanding } from '../../lib/engine'
+import { costSignalsOf } from '../../plan/costAndBackup'
 import type { AcademicProfile } from '../../lib/types'
 import type { Lang } from '../apiTypes'
 import type { Evaluated } from '../plan'
@@ -111,8 +112,9 @@ export function PrintSheet({ profile, strategy, evaluation, analysis, findings, 
   const st = computeStanding(profile.attempts)
   const program = resolveProgram(profile.student)?.name ?? profile.student.majors[0] ?? profile.student.program[0] ?? ''
   const hasSummer = strategy.semesters.some((m) => m.kind === 'summer' && m.courses.length > 0)
+  const cost = costSignalsOf(strategy.semesters, lang)
   const uniqueRisks = filterPrintRisks(
-    [...strategy.risks.map((r) => r.text), ...findings.filter((f) => f.kind === 'risk' && f.severity !== 'low').map((f) => f.title)],
+    [...cost.tags, ...strategy.risks.map((r) => r.text), ...findings.filter((f) => f.kind === 'risk' && f.severity !== 'low').map((f) => f.title)],
     hasSummer,
   )
   const questions = filterPrintQuestions(analysis?.advisorQuestions ?? [])

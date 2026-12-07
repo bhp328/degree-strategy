@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { CONTEXT_TOKEN_BUDGET, buildAnalyzeRequest, estimateTokens, renderContext } from './context'
-import { REVISE_SYSTEM_PROMPT, SYSTEM_PROMPT, buildAnalyzeMessages, buildReviseMessages } from './prompt'
+import { ADVISE_SYSTEM_PROMPT, REVISE_SYSTEM_PROMPT, SYSTEM_PROMPT, buildAnalyzeMessages, buildReviseMessages } from './prompt'
 import { buildRepairRequest } from './repair'
 import { parseGoalConstraints } from './constraints'
 import { completePlan, strat, sem, freeCodes, syntheticProfile } from './testkit'
@@ -53,4 +53,12 @@ test('the system prompt requires strategies that differ in term structure, and t
   expect(SYSTEM_PROMPT).toMatch(/differ in term structure/)
   expect(SYSTEM_PROMPT).toMatch(/Same terms, summers and credits per term is one strategy/)
   expect(estimateTokens(SYSTEM_PROMPT)).toBeLessThanOrEqual(2500)
+})
+
+test('ADVISE_SYSTEM_PROMPT covers financial trade-offs and waitlist/backup actions', () => {
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/17-18 cr/)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/summer/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/3rd\+ regular Fairfax/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/waitlist/i)
+  expect(ADVISE_SYSTEM_PROMPT).toMatch(/backup/i)
 })

@@ -19,6 +19,7 @@ import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
 import { fastest, regularTermsLater } from '../planStrip'
+import { backupPlanFor } from '../../plan/costAndBackup'
 import { MajorNotice } from './MajorNotice'
 import { LINKS } from '../help'
 
@@ -34,6 +35,7 @@ export function Workspace() {
   const findings = orderFindings([...s.localFindings, ...(s.analysis?.findings ?? [])])
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
   const undecided = strategy ? undecidedCredits(strategy) : 0
+  const backup = strategy ? backupPlanFor(strategy, profile, s.prereqs, s.lang) : null
   const graded = s.strategies.flatMap((plan) => {
     const g = s.evals.get(plan.id)?.gradTerm
     return g ? [{ plan, graduationTerm: g }] : []
@@ -114,6 +116,24 @@ export function Workspace() {
                 <ul>{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
               </details>
             ) : null)}
+            {backup && backup.term ? (
+              <details className="next-steps backup-plan">
+                <summary>{s.lang === 'ko' ? `수강신청 마감·대기 시 대응 (${backup.term} Plan B)` : `If a class is full (${backup.term} Plan B)`}</summary>
+                <div className="bp-body">
+                  {backup.bottlenecks.length > 0 ? (
+                    <p className="bp-line">
+                      <b>{s.lang === 'ko' ? '먼저 잡을 과목(선수 병목): ' : 'Lock in first (prereq bottlenecks): '}</b>
+                      {backup.bottlenecks.map((b) => `${b.code} (→ ${b.unlocks.slice(0, 2).join(', ')})`).join(' · ')}
+                    </p>
+                  ) : null}
+                  <p className="bp-line">
+                    <b>{s.lang === 'ko' ? '대체 과목 후보: ' : 'Backup swaps: '}</b>
+                    {backup.backups.map((b) => `${b.code} (${b.reason})`).join(' / ')}
+                  </p>
+                  <ul>{backup.checklist.map((item, i) => <li key={i}>{item}</li>)}</ul>
+                </div>
+              </details>
+            ) : null}
           </section>
         </div>
         <div className="legend" aria-label={t('basis.legend')}>{BASES.map((basis) => <span className="lg" key={basis}><Source basis={basis} t={t} />{t(`basis.${basis}`)}</span>)}</div>

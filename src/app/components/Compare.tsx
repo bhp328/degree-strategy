@@ -3,6 +3,7 @@ import { parseTerm } from '../../lib/terms'
 import type { TFn } from '../i18n'
 import type { Strategy, Semester } from '../model'
 import { buildCards, tradeoffLine } from '../compare'
+import { costSignalsOf } from '../../plan/costAndBackup'
 import { semestersBetween, shortYear, slotRange } from '../plan'
 import type { Evaluated } from '../plan'
 import { IconCheck, IconWarn, Source, Sq } from './Glyphs'
@@ -51,6 +52,7 @@ export function Compare({
   const n = Math.max(1, slots.length)
   const cards = buildCards(strategies, evals, t)
   const trade = tradeoffLine(strategies, evals, t)
+  const costLang = t('nav.lang') === 'EN' ? 'ko' : 'en'
 
   const moveSelection = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -140,6 +142,16 @@ export function Compare({
                 ))}
               </span>
             ) : null}
+            {(() => {
+              const cost = costSignalsOf(s.semesters, costLang)
+              return cost.hasFlags ? (
+                <span className="cost-tags">
+                  {cost.tags.map((tag) => (
+                    <span key={tag} className="cost-tag">{tag}</span>
+                  ))}
+                </span>
+              ) : null
+            })()}
             {twin ? <span className="twin">{t('cmp.dup', { name: `${String.fromCharCode(65 + (card?.twinOf ?? 0))} ${nameOf(twin)}` })}</span> : null}
             <span className="risk">
               <IconWarn />

@@ -386,5 +386,35 @@
     "catalogYear": "n/a",
     "checked": "2026-12-05",
     "confidence": "official"
+  },
+  {
+    "id": "tuition-credit-band",
+    "title": "Mason Korea full-time tuition credit band (12-16 credits)",
+    "rule": "Mason Korea full-time flat-rate tuition covers 12-16 credits per regular semester ($10,000/semester base). Taking 17-18 credits incurs extra per-credit tuition charges for credits above 16; dropping below 12 credits is billed part-time per credit. Summer courses are billed separately per credit outside the regular flat-rate tuition band.",
+    "appliesTo": "mason-korea",
+    "sourceUrl": "https://masonkorea.gmu.edu/admissions/tuition-and-fees",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-07",
+    "confidence": "official"
+  },
+  {
+    "id": "fairfax-tuition-cliff",
+    "title": "Fairfax transition tuition rate (2 regular semesters vs 3rd+)",
+    "rule": "Starting Fall 2023, Mason Korea students pay the Mason Korea flat tuition rate ($10,000/semester base) for their 2 required regular Fairfax transition semesters, plus Fairfax mandatory fees and housing. Staying at Fairfax for a 3rd or later regular semester forfeits the Mason Korea rate and charges standard Fairfax out-of-state/international tuition rates.",
+    "appliesTo": "mason-korea-fairfax",
+    "sourceUrl": "https://masonkorea.gmu.edu/campus-transition",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-07",
+    "confidence": "official"
+  },
+  {
+    "id": "waitlist-closed-class",
+    "title": "Waitlist overrides and closed-class registration",
+    "rule": "Waitlist does NOT auto-enroll; when a seat opens, GMU sends a Mason email waitlist override valid for 48 hours (until 11:59 PM on the last day to add). Holds block registration while the 48-hour clock ticks. Do not drop a waitlist just because an open seat appears, as it may be held for an override. Closed-course overrides require department/instructor approval and respect room capacity. Protect 12-credit full-time status with a backup course while waitlisted.",
+    "appliesTo": "all-undergrad",
+    "sourceUrl": "https://registrar.gmu.edu/topics/waitlists/",
+    "catalogYear": "2026-2027",
+    "checked": "2026-12-07",
+    "confidence": "official"
   }
 ]
