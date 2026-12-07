@@ -16,7 +16,7 @@ const ko = {
   'land.title': '졸업 계획, PDF 두 개면 시작돼요',
   'land.sub': '성적표와 Degree Audit을 올리면 학기별 전략 3개를 비교해 줘요.',
   'land.step1': 'PDF 올리기',
-  'land.step2': '고민 적기',
+  'land.step2': '몇 개 고르기',
   'land.step3': '전략 비교',
   'land.drop': 'PDF 2개를 여기에 끌어놓으세요',
   'land.dropSub': '또는 눌러서 고르기 · 성적표와 Audit은 알아서 구분해요',

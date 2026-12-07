@@ -48,7 +48,38 @@ function merge(list: readonly Candidate[], advice: AdviseResponse | null): Strat
   })
 }
 
-export async function runAnalysisV2(profile: AcademicProfile, goal: string, transport: Transport, opts: RunOptions = {}): Promise<AnalysisResult> {
+/** Tap answers (src/app/quick.ts) win; free text adds what it states on top. */
+export function unionConstraints(preset: GoalConstraints, parsed: GoalConstraints): GoalConstraints {
+  const uniq = (a: string[]) => [...new Set(a)]
+  return {
+    leaveTerms: uniq([...preset.leaveTerms, ...parsed.leaveTerms]),
+    fairfaxTerms: uniq([...preset.fairfaxTerms, ...parsed.fairfaxTerms]).filter((t) => !preset.leaveTerms.includes(t)),
+    ...(preset.lastN ?? parsed.lastN ? { lastN: preset.lastN ?? parsed.lastN } : {}),
+    ...(preset.perTermCredits ?? parsed.perTermCredits ? { perTermCredits: preset.perTermCredits ?? parsed.perTermCredits } : {}),
+    ...(preset.military ?? parsed.military ? { military: preset.military ?? parsed.military } : {}),
+  }
+}
+
+export interface V2Options extends RunOptions {
+  /** Constraints from the tap answers. */
+  preset?: GoalConstraints
+}
+
+/** Code-only plans for the instant view (no AI): same candidates the advise call would get, validated. */
+export function codePlans(profile: AcademicProfile, goal: string, opts: V2Options = {}) {
+  const req = buildAnalyzeRequest(profile, goal || '-', opts)
+  const ko = wantsKorean(req.goal, req.lang)
+  const programId = req.context.student.programId
+  const prereqs = prereqMapFor(programId).map
+  const studentCampus = studentCampusOf(profile)
+  const parsed = parseGoalConstraints(goal, { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms })
+  const constraints = opts.preset ? unionConstraints(opts.preset, parsed) : parsed
+  const list = plans({ profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: ko ? 'ko' : 'en', programCodes: knownProgramCodes(programId), constraints })
+  const validation = validateStrategies(profile, list.map((c) => c.strategy), { programId, earliestTerm: req.context.standing.nextTerm, constraints, studentCampus, lang: ko ? 'ko' : 'en', prereqs })
+  return { nextTerm: req.context.standing.nextTerm, constraints, candidates: list, validation }
+}
+
+export async function runAnalysisV2(profile: AcademicProfile, goal: string, transport: Transport, opts: V2Options = {}): Promise<AnalysisResult> {
   const lang = opts.lang
   const findings = codeFindings(profile, lang)
   const req = buildAnalyzeRequest(profile, goal, opts)
@@ -58,7 +89,8 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const prereqs = prereqMapFor(programId).map
   const studentCampus = studentCampusOf(profile)
   const hints = { asOf: req.context.asOf, nextTerm: req.context.standing.nextTerm, currentTerm: req.context.standing.currentTerm ?? undefined, militaryTerms: opts.militaryTerms }
-  const fromGoal = parseGoalConstraints(req.goal, hints)
+  const parsedGoal = parseGoalConstraints(req.goal, hints)
+  const fromGoal = opts.preset ? unionConstraints(opts.preset, parsedGoal) : parsedGoal
   const base: Omit<ScheduleInput, 'constraints'> = { profile, prereqs, startTerm: req.context.standing.nextTerm, studentCampus, lang: lang2, programCodes: knownProgramCodes(programId) }
   let constraints = fromGoal
   let list = plans({ ...base, constraints })

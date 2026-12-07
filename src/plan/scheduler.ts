@@ -269,7 +269,33 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
     const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
     semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
   }
-  return applyLastN(semesters, c)
+  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs), c)
+}
+
+/**
+ * A last term with only a course or two (<= 6 cr) costs a whole semester. For policies at 15+ credits, spread those
+ * courses into earlier regular terms that still have room under 18 credits, if none of them has prerequisites.
+ */
+function mergeShortTail(rows: StrategySemester[], policy: Policy, prereqs: PrereqMap): StrategySemester[] {
+  if (policy.load < 15) return rows
+  const study = rows.map((m, i) => ({ m, i })).filter(({ m }) => m.courses.length > 0)
+  const last = study.at(-1)
+  if (!last || last.m.kind !== 'study') return rows
+  const tail = last.m.courses
+  const tailCredits = tail.reduce((n, x) => n + x.credits, 0)
+  if (tailCredits > 6 || tail.some((x) => prereqs[x.code])) return rows
+  const out = rows.map((m) => ({ ...m, courses: [...m.courses] }))
+  const room = study.slice(0, -1).filter(({ m }) => m.kind === 'study').reverse()
+  const left = [...tail]
+  for (const { i } of room) {
+    const m = out[i] as StrategySemester
+    while (left.length > 0 && m.courses.reduce((n, x) => n + x.credits, 0) + (left[0] as StrategyCourse).credits <= 18) m.courses.push(left.shift() as StrategyCourse)
+  }
+  if (left.length > 0) return rows
+  out.splice(last.i, 1)
+  // trailing leave terms after the new last study term mean nothing
+  while (out.length > 0 && (out.at(-1) as StrategySemester).courses.length === 0) out.pop()
+  return out
 }
 
 /** "Last N regular study terms on campus X": set them after the graduation term is known. */

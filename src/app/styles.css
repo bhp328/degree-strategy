@@ -425,3 +425,27 @@ dialog.policy::backdrop { background: rgba(0, 0, 0, .35); }
   .print-sheet .ps-note { margin-top: 10px; font-size: 8.5pt; color: #444; }
   .dock, .fb-panel, dialog { display: none !important; }
 }
+
+/* v2 goal step: tap questions + live code preview */
+.quick { margin-top: 24px; }
+.q-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--gray-3, #e8e8ec); }
+.q-row .chips { margin: 0; }
+.q-label { color: var(--text-2, #60646c); font-size: 14px; }
+.chip.on { border-color: var(--accent); background: var(--accent-subtle, #edf2fe); color: var(--accent); font-weight: 600; }
+.q-more { margin-top: 12px; }
+.q-more summary { cursor: pointer; color: var(--text-2, #60646c); font-size: 14px; }
+.q-more textarea { margin-top: 8px; }
+.q-preview { margin-top: 24px; }
+.q-preview ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.q-preview li { display: grid; grid-template-columns: 7.5rem 1fr auto; column-gap: 12px; align-items: center; padding: 6px 0; }
+.q-preview li small { grid-column: 2 / 4; }
+.q-name { font-weight: 600; }
+.q-bar { display: flex; gap: 3px; }
+.q-bar i { width: 10px; height: 10px; border-radius: 3px; background: var(--gray-3, #e8e8ec); }
+.q-bar i.on { background: var(--accent); }
+@media (max-width: 560px) {
+  .q-row { grid-template-columns: 1fr; gap: 4px; }
+  .q-preview li { grid-template-columns: 1fr auto; }
+  .q-preview li .q-bar { grid-column: 1 / 3; order: 3; }
+  .q-preview li small { grid-column: 1 / 3; }
+}

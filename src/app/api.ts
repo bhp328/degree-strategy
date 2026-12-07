@@ -1,4 +1,5 @@
 import type { AnalyzeRequest, ReviseRequest } from './apiTypes'
+import type { AdviseRequest } from '../ai/schema'
 import { hasConsent, markConsentNeeded } from './consent'
 import { getTurnstileToken } from './turnstile'
 
@@ -125,6 +126,7 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
 
 export const analyze = (req: AnalyzeRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/analyze', req, signal)
 export const revise = (req: ReviseRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/revise', req, signal)
+export const advise = (req: AdviseRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/advise', req, signal)
 
 export async function health(): Promise<{ ok: boolean; provider?: string }> {
   try {

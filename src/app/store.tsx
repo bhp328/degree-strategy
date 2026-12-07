@@ -6,7 +6,9 @@ import { courseDiff, courseDiffCount } from '../ai/diff'
 import type { CourseDiff } from '../ai/diff'
 import { restoreState, runAnalysis, runRevision } from '../ai/pipeline'
 import type { Transport } from '../ai/pipeline'
-import { ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
+import { AdviseResponseSchema, ReviseResponseSchema, StrategyResponseSchema } from '../ai/schema'
+import { codePlans, runAnalysisV2 } from '../ai/pipelineV2'
+import { defaultAnswers, toConstraints, toGoalText, type QuickAnswers } from './quick'
 import type { ApiResult } from '../ai/schema'
 import { cleanForAi } from '../lib/deidentify'
 import { prereqMapFor, resolveProgram } from '../ai/knowledge'
@@ -75,6 +77,9 @@ interface Saved {
   constraints?: GoalConstraints | null
   /** Military service length in semesters the student entered; null = not sure. */
   militaryTerms?: number | null
+  /** Tap answers on the goal screen (v2). */
+  quick?: QuickAnswers
+  goalExtra?: string
 }
 
 const KEY = 'degree-strategy:v1'
@@ -114,6 +119,12 @@ export interface Store {
   canUndo: boolean
   hasSaved: boolean
   militaryTerms: number | null
+  quick: QuickAnswers
+  goalExtra: string
+  /** First term a plan may use. */
+  nextTerm: string
+  /** Code-built plans under the current tap answers (instant, no AI). */
+  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number }[]
   /* derived */
   prereqs: PrereqMap
   baseline: Strategy | null
@@ -131,6 +142,13 @@ export interface Store {
   setMilitaryTerms(n: number | null): void
   runAnalyze(goal: string): Promise<void>
   showBaseline(goal: string): void
+  setQuick(a: QuickAnswers): void
+  /** Goal text the AI would receive for these answers plus the optional typed text. */
+  goalFor(extra: string): string
+  /** v2: code plans straight to the workspace (no AI). */
+  showPlans(extra: string): void
+  /** v2: code plans + one AI advice call. */
+  runAdvise(extra: string): Promise<void>
   cancel(): void
   select(id: string): void
   edit(id: string, fn: (s: Strategy) => Strategy | null, label: string): void
@@ -170,6 +188,10 @@ function apiTransport(signal: AbortSignal): Transport {
       const r = ReviseResponseSchema.safeParse(d)
       return r.success ? r.data : null
     }),
+    advise: (req) => call(() => api.advise(req, signal), (d) => {
+      const r = AdviseResponseSchema.safeParse(d)
+      return r.success && r.data.options.length > 0 ? r.data : null
+    }),
   }
 }
 
@@ -188,6 +210,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [lastChange, setLastChange] = useState<Change | null>(saved?.lastChange ?? null)
   const [constraints, setConstraints] = useState<GoalConstraints | null>(saved?.constraints ?? null)
   const [militaryTerms, setMilitaryTermsState] = useState<number | null>(saved?.militaryTerms ?? null)
+  const [quick, setQuickState] = useState<QuickAnswers>(saved?.quick ?? defaultAnswers())
+  const [goalExtra, setGoalExtra] = useState(saved?.goalExtra ?? '')
   const [busy, setBusy] = useState<Busy | null>(null)
   const [error, setError] = useState<AppError | null>(null)
   const [docs, setDocs] = useState<DocResult[]>([])
@@ -206,14 +230,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const id = setTimeout(() => {
       try {
-        const data: Saved = { v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms }
+        const data: Saved = { v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms, quick, goalExtra }
         localStorage.setItem(KEY, JSON.stringify(data))
       } catch {
         /* storage full or blocked: the app keeps working in memory */
       }
     }, 250)
     return () => clearTimeout(id)
-  }, [lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history, lastChange, constraints, militaryTerms])
+  }, [lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history, lastChange, constraints, militaryTerms, quick, goalExtra])
 
   /* ---------- derived ---------- */
   const prereqs = useMemo<PrereqMap>(() => (profile ? prereqMapFor(resolveProgram(profile.student)?.id).map : {}), [profile])
@@ -263,6 +287,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLastChange(null)
     setConstraints(null)
     setError(null)
+    setQuickState(defaultAnswers())
+    setGoalExtra('')
   }, [])
 
   /* ---------- actions ---------- */
@@ -340,6 +366,91 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const showBaseline = useCallback((g: string) => finishWithBaseline(g, null), [finishWithBaseline])
+
+  /* ---------- v2: tap answers -> code plans (instant) -> optional AI advice ---------- */
+  const nextTerm = useMemo(() => (profile ? codePlans(profile, '', { lang }).nextTerm : ''), [profile, lang])
+  const preset = useMemo(() => toConstraints(quick, nextTerm), [quick, nextTerm])
+  const preview = useMemo(() => {
+    if (!profile || !nextTerm) return []
+    try {
+      return codePlans(profile, '', { lang, preset }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics }))
+    } catch {
+      return []
+    }
+  }, [profile, lang, preset, nextTerm])
+  const setQuick = useCallback((a: QuickAnswers) => setQuickState(a), [])
+  const goalFor = useCallback((extra: string) => toGoalText(quick, nextTerm, lang, extra), [quick, nextTerm, lang])
+
+  const adopt = useCallback(
+    (g: string, response: Parameters<typeof readResponse>[0], cons: GoalConstraints, prov: string | null, validIds: string[]) => {
+      const parsed = readResponse(response)
+      if (!validIds.includes(parsed.analysis.recommendedId ?? '')) {
+        parsed.analysis.recommendedId = undefined
+        parsed.analysis.recommendWhy = undefined
+      }
+      setGoalState(g)
+      setStrategies(parsed.strategies)
+      setSelectedId(parsed.analysis.recommendedId ?? validIds[0] ?? parsed.strategies[0]?.id ?? null)
+      setAnalysis(parsed.analysis)
+      setConstraints(cons)
+      setProvider(prov)
+      setHistory([])
+      setLastChange(null)
+      undoStack.current = []
+      setUndoCount(0)
+      setStage('workspace')
+      window.scrollTo?.(0, 0)
+    },
+    [],
+  )
+
+  const showPlans = useCallback(
+    (extra: string) => {
+      if (!profile) return
+      setGoalExtra(extra)
+      setError(null)
+      const g = toGoalText(quick, nextTerm, lang, extra)
+      const r = codePlans(profile, g, { lang, preset })
+      const strategies = r.validation.strategies.map((v) => v.strategy)
+      const ok = r.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
+      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: '', why: '' }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok)
+    },
+    [profile, quick, nextTerm, lang, preset, adopt],
+  )
+
+  const runAdvise = useCallback(
+    async (extra: string) => {
+      if (!profile) return
+      setGoalExtra(extra)
+      const g = toGoalText(quick, nextTerm, lang, extra)
+      const ctl = new AbortController()
+      abort.current = ctl
+      setError(null)
+      setBusy({ kind: 'analyze', phase: 'wait', startedAt: Date.now() })
+      try {
+        const result = await runAnalysisV2(profile, g, apiTransport(ctl.signal), { lang, preset })
+        if (ctl.signal.aborted) return
+        if (!result.ok) {
+          if (result.error === 'aborted') return
+          showPlans(extra)
+          setError({ scope: 'analyze', kind: result.error as api.ApiErrorKind })
+          return
+        }
+        const { state } = result
+        const ok = state.validation.strategies.filter((v) => !v.issues.some((i) => i.severity === 'error')).map((v) => v.strategy.id)
+        adopt(g, state.response, state.constraints, state.meta.provider || null, ok)
+      } catch (e) {
+        const err = e instanceof ApiError ? e : new ApiError('unavailable', String(e))
+        if (err.kind === 'aborted') return
+        showPlans(extra)
+        setError({ scope: 'analyze', kind: err.kind })
+      } finally {
+        setBusy(null)
+        abort.current = null
+      }
+    },
+    [profile, quick, nextTerm, lang, preset, adopt, showPlans],
+  )
 
   const runAnalyze = useCallback(
     async (g: string) => {
@@ -533,6 +644,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     canUndo: undoCount > 0,
     hasSaved,
     militaryTerms,
+    quick,
+    goalExtra,
+    nextTerm,
+    preview,
     prereqs,
     baseline,
     baselineEval,
@@ -548,6 +663,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setMilitaryTerms,
     runAnalyze,
     showBaseline,
+    setQuick,
+    goalFor,
+    showPlans,
+    runAdvise,
     cancel,
     select,
     edit,

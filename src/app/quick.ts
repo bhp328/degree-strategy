@@ -1,0 +1,75 @@
+import { emptyConstraints, regularTermsFrom, type GoalConstraints } from '../ai/constraints'
+import { formatTerm, nextTerms } from '../lib/terms'
+
+/**
+ * Tap answers that replace most of the goal typing (docs/DESIGN-v2.md). They map straight to the code planner's
+ * constraints, so no AI call is needed to understand them. Free text stays optional and is parsed on top.
+ */
+export type NextPlan = 'study' | 'leave' | 'military' | 'intern'
+export type FairfaxPlan = 'no' | 'lastTwo' | 'term' | 'unsure'
+export type Aim = 'fast' | 'gpa' | 'transfer' | 'career'
+
+export interface QuickAnswers {
+  next: NextPlan
+  /** First term away (leave / military / internship). Defaults to the next term. */
+  awayStart?: string
+  /** Number of regular terms away (military default 3). */
+  awayTerms?: number
+  fairfax: FairfaxPlan
+  fairfaxTerm?: string
+  /** Credits per regular term; null = no preference. */
+  load: 12 | 15 | 18 | null
+  aims: Aim[]
+}
+
+export const defaultAnswers = (): QuickAnswers => ({ next: 'study', fairfax: 'unsure', load: null, aims: [] })
+
+/** The next `n` regular terms from `start` ("Fall 2026" ...), for term chips. */
+export function upcomingTerms(start: string, n = 6): string[] {
+  return [start, ...nextTerms(start, n - 1, { includeSummer: false }).map(formatTerm)].slice(0, n)
+}
+
+export function awayLength(a: QuickAnswers): number {
+  if (a.next === 'study') return 0
+  return a.awayTerms ?? (a.next === 'military' ? 3 : 1)
+}
+
+export function toConstraints(a: QuickAnswers, nextTerm: string): GoalConstraints {
+  const c = emptyConstraints()
+  const n = awayLength(a)
+  if (n > 0) {
+    const start = a.awayStart ?? nextTerm
+    c.leaveTerms = regularTermsFrom(start, n)
+    if (a.next === 'military') c.military = { terms: n, assumed: a.awayTerms === undefined, start }
+  }
+  if (a.fairfax === 'lastTwo') c.lastN = { n: 2, campus: 'Fairfax' }
+  if (a.fairfax === 'term' && a.fairfaxTerm && !c.leaveTerms.includes(a.fairfaxTerm)) c.fairfaxTerms = [a.fairfaxTerm]
+  if (a.load) c.perTermCredits = a.load
+  return c
+}
+
+const AIM_TEXT: Record<Aim, { ko: string; en: string }> = {
+  fast: { ko: '가능하면 빨리 졸업', en: 'graduate as soon as possible' },
+  gpa: { ko: 'GPA 올리기', en: 'raise my GPA' },
+  transfer: { ko: '편입 고려', en: 'considering a transfer' },
+  career: { ko: '취업·인턴 준비', en: 'prepare for jobs and internships' },
+}
+
+/** A goal sentence built from the answers, sent to the AI counselor (plus whatever the student typed). */
+export function toGoalText(a: QuickAnswers, nextTerm: string, lang: 'ko' | 'en', extra = ''): string {
+  const ko = lang === 'ko'
+  const parts: string[] = []
+  const n = awayLength(a)
+  const start = a.awayStart ?? nextTerm
+  if (a.next === 'military') parts.push(ko ? `${start}부터 군복무로 ${n}학기 휴학` : `military service from ${start}, ${n} terms away`)
+  else if (a.next === 'leave') parts.push(ko ? `${start}부터 ${n}학기 휴학` : `leave of absence from ${start} for ${n} term(s)`)
+  else if (a.next === 'intern') parts.push(ko ? `${start}부터 ${n}학기 인턴(수업 없음)` : `internship from ${start} for ${n} term(s), no classes`)
+  else parts.push(ko ? `${nextTerm}에 평소대로 수강` : `studying as usual in ${nextTerm}`)
+  if (a.fairfax === 'lastTwo') parts.push(ko ? '마지막 2학기는 Fairfax' : 'last two terms at Fairfax')
+  if (a.fairfax === 'term' && a.fairfaxTerm) parts.push(ko ? `${a.fairfaxTerm}에 Fairfax` : `Fairfax in ${a.fairfaxTerm}`)
+  if (a.fairfax === 'no') parts.push(ko ? 'Fairfax 갈 계획 없음' : 'no plan to go to Fairfax')
+  if (a.load) parts.push(ko ? `학기당 ${a.load}학점` : `${a.load} credits per term`)
+  for (const x of a.aims) parts.push(AIM_TEXT[x][lang])
+  const base = parts.join(ko ? ', ' : '; ')
+  return extra.trim() ? `${base}.\n${extra.trim()}` : `${base}.`
+}

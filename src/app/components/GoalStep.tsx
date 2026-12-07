@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useStore } from '../store'
+import { awayLength, upcomingTerms, type Aim, type FairfaxPlan, type NextPlan, type QuickAnswers } from '../quick'
 import { TopBar } from './Chrome'
 import { FindingList } from './Findings'
 import { ConsentPrompt, PrivacyNotice } from './PrivacyNotice'
-import { MilitaryField } from './MilitaryField'
 
-const EXAMPLES = ['next', 'retake', 'military', 'fairfax', 'intern', 'career'] as const
+/**
+ * v2 goal step (docs/DESIGN-v2.md): no typing needed. The automatic diagnosis and code-built plans show first;
+ * tap answers become planner constraints at once (the preview updates live, no AI). AI advice is optional.
+ */
 
 function useElapsed(startedAt: number | undefined): number {
   const [n, setN] = useState(0)
@@ -19,95 +22,178 @@ function useElapsed(startedAt: number | undefined): number {
   return n
 }
 
+function Chips<T extends string | number | null>({ label, value, options, onPick, disabled }: { label: string; value: T | T[]; options: { v: T; label: string }[]; onPick: (v: T) => void; disabled?: boolean }) {
+  const on = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v)
+  return (
+    <div className="q-row" role="group" aria-label={label}>
+      <span className="q-label">{label}</span>
+      <span className="chips">
+        {options.map((o) => (
+          <button key={String(o.v)} type="button" className={`chip${on(o.v) ? ' on' : ''}`} aria-pressed={on(o.v)} disabled={disabled} onClick={() => onPick(o.v)}>
+            {o.label}
+          </button>
+        ))}
+      </span>
+    </div>
+  )
+}
+
+const L = {
+  ko: {
+    title: '내 진단',
+    plans: '지금 기준 졸업 예상',
+    planCols: (n: number, s: number, m: number) => `${n}학기${s ? ` · 여름 ${s}` : ''} · 최대 ${m}학점`,
+    ask: '몇 가지만 골라 주세요',
+    next: '다음 학기',
+    nextOpts: { study: '평소대로 수강', leave: '휴학', military: '군입대', intern: '인턴' } as Record<NextPlan, string>,
+    from: '언제부터',
+    howLong: '몇 학기',
+    terms: (n: number) => `${n}학기`,
+    milDefault: '모름 (3학기로 가정)',
+    fairfax: 'Fairfax',
+    ffOpts: { unsure: '아직 모름', no: '안 감', lastTwo: '마지막 2학기', term: '학기 지정' } as Record<FairfaxPlan, string>,
+    load: '학기당 학점',
+    any: '상관없음',
+    aims: '목표 (여러 개)',
+    aimOpts: { fast: '빨리 졸업', gpa: 'GPA 올리기', transfer: '편입', career: '취업·인턴' } as Record<Aim, string>,
+    more: '더 적고 싶은 말 (선택)',
+    morePh: '예: 수학이 약해요, Spring에 등록한 과목, 아직 안 나온 성적',
+    advise: 'AI 상담 받기',
+    plansOnly: '계획만 보기',
+    plansOnlyNote: 'AI 없이 바로',
+    profile: '프로필 확인',
+    findings: '먼저 볼 것',
+    none: '자동으로 찾은 문제가 없어요.',
+    wait: (n: number) => `AI 상담 중… ${n}초`,
+    cancel: '취소',
+  },
+  en: {
+    title: 'Your diagnosis',
+    plans: 'Projected graduation now',
+    planCols: (n: number, s: number, m: number) => `${n} terms${s ? ` · ${s} summer` : ''} · max ${m} cr`,
+    ask: 'Pick a few answers',
+    next: 'Next term',
+    nextOpts: { study: 'Study as usual', leave: 'Leave', military: 'Military', intern: 'Internship' } as Record<NextPlan, string>,
+    from: 'Starting',
+    howLong: 'How many terms',
+    terms: (n: number) => `${n} term${n > 1 ? 's' : ''}`,
+    milDefault: 'Not sure (assume 3)',
+    fairfax: 'Fairfax',
+    ffOpts: { unsure: 'Not sure', no: 'No', lastTwo: 'Last 2 terms', term: 'A specific term' } as Record<FairfaxPlan, string>,
+    load: 'Credits per term',
+    any: 'Any',
+    aims: 'Goals (any)',
+    aimOpts: { fast: 'Graduate sooner', gpa: 'Raise GPA', transfer: 'Transfer', career: 'Jobs/internships' } as Record<Aim, string>,
+    more: 'Anything else (optional)',
+    morePh: 'e.g. weak in math, courses registered for spring, pending grades',
+    advise: 'Get AI advice',
+    plansOnly: 'Just show plans',
+    plansOnlyNote: 'no AI, instant',
+    profile: 'Check profile',
+    findings: 'Look at these first',
+    none: 'No issues found automatically.',
+    wait: (n: number) => `AI advising… ${n}s`,
+    cancel: 'Cancel',
+  },
+}
+
 export function GoalStep() {
   const s = useStore()
-  const { t } = s
-  const [text, setText] = useState(s.goal)
-  const [empty, setEmpty] = useState(false)
+  const l = L[s.lang === 'ko' ? 'ko' : 'en']
+  const q = s.quick
+  const [extra, setExtra] = useState(s.goalExtra)
   const running = s.busy?.kind === 'analyze'
   const elapsed = useElapsed(running ? s.busy?.startedAt : undefined)
+  const set = (patch: Partial<QuickAnswers>): void => s.setQuick({ ...q, ...patch })
+  const terms = upcomingTerms(s.nextTerm, 6)
+  const away = q.next !== 'study'
+  const lastGrad = s.preview.reduce((a, p) => (p.terms > a ? p.terms : a), 0)
 
-  const submit = (): void => {
-    if (!text.trim()) {
-      setEmpty(true)
-      return
-    }
-    setEmpty(false)
-    void s.runAnalyze(text.trim())
+  let preview: ReactNode = null
+  if (s.preview.length > 0) {
+    preview = (
+      <section className="q-preview" aria-label={l.plans}>
+        <h2 className="h2">{l.plans}</h2>
+        <ul>
+          {s.preview.map((p) => (
+            <li key={p.id}>
+              <span className="q-name">{p.name}</span>
+              <span className="q-bar" aria-hidden="true">
+                {Array.from({ length: lastGrad }, (_, i) => (
+                  <i key={i} className={i < p.terms ? 'on' : ''} />
+                ))}
+              </span>
+              <b className="num">{p.graduationTerm}</b>
+              <small className="muted">{l.planCols(p.terms, p.summers, p.maxLoad)}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
   }
-  const phases = ['prepare', 'wait', 'check'] as const
-  const phaseIdx = s.busy ? phases.indexOf(s.busy.phase as (typeof phases)[number]) : -1
 
   return (
     <div className="page">
       <TopBar onBrand={() => s.go('landing')} />
       <main className="wrap goal">
         <div className="top">
-          <h1 className="h1">{t('goal.title')}</h1>
-        </div>
-        <textarea
-          className="goal-text"
-          rows={5}
-          value={text}
-          maxLength={6000}
-          disabled={running}
-          placeholder={t('goal.placeholder')}
-          aria-label={t('goal.title')}
-          aria-invalid={empty}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit()
-          }}
-        />
-        {empty ? <p className="field-err" role="alert">{t('goal.empty')}</p> : null}
-        <p className="edit-guide">{s.lang === 'ko' ? '휴학 시작·복학 학기, Fairfax 희망 학기, 확정 등록·대기 과목, 아직 모르는 성적을 함께 적어 주세요. PDF에는 다음 수강신청 상태와 개인 일정이 없을 수 있어요.' : 'Include leave and return terms, Fairfax plans, registered or waitlisted courses, and pending grades.'}</p>
-        <MilitaryField goal={text} />
-        <div className="chips" role="group" aria-label={t('goal.chips')}>
-          {EXAMPLES.map((k) => (
-            <button key={k} type="button" className="chip" disabled={running} onClick={() => setText(t(`ex.${k}.full` as 'ex.next.full'))}>
-              {t(`ex.${k}` as 'ex.next')}
-            </button>
-          ))}
+          <h1 className="h1">{l.title}</h1>
+          <button type="button" className="link" onClick={() => s.go('profile')}>
+            {l.profile}
+          </button>
         </div>
 
-        <p className="validation-note">{t('goal.dataSharing')}</p>
-        <PrivacyNotice profile={s.profile} goal={text} lang={s.lang} />
-        <ConsentPrompt lang={s.lang} disabled={running} onContinue={submit} />
+        <section className="instant" aria-label={l.findings}>
+          {s.localFindings.length === 0 ? <p className="muted pad">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
+        </section>
+
+        {preview}
+
+        <section className="quick" aria-label={l.ask}>
+          <h2 className="h2">{l.ask}</h2>
+          <Chips label={l.next} value={q.next} disabled={running} options={(['study', 'leave', 'military', 'intern'] as NextPlan[]).map((v) => ({ v, label: l.nextOpts[v] }))} onPick={(v) => set({ next: v, awayTerms: undefined })} />
+          {away ? (
+            <>
+              <Chips label={l.from} value={q.awayStart ?? s.nextTerm} disabled={running} options={terms.slice(0, 4).map((v) => ({ v, label: v }))} onPick={(v) => set({ awayStart: v })} />
+              <Chips
+                label={l.howLong}
+                value={q.awayTerms ?? (q.next === 'military' ? 0 : awayLength(q))}
+                disabled={running}
+                options={[...(q.next === 'military' ? [{ v: 0, label: l.milDefault }] : []), ...[1, 2, 3, 4].map((v) => ({ v, label: l.terms(v) }))]}
+                onPick={(v) => set({ awayTerms: v === 0 ? undefined : v })}
+              />
+            </>
+          ) : null}
+          <Chips label={l.fairfax} value={q.fairfax} disabled={running} options={(['unsure', 'no', 'lastTwo', 'term'] as FairfaxPlan[]).map((v) => ({ v, label: l.ffOpts[v] }))} onPick={(v) => set({ fairfax: v })} />
+          {q.fairfax === 'term' ? <Chips label=" " value={q.fairfaxTerm ?? ''} disabled={running} options={terms.map((v) => ({ v, label: v }))} onPick={(v) => set({ fairfaxTerm: v })} /> : null}
+          <Chips label={l.load} value={q.load} disabled={running} options={[{ v: null, label: l.any }, ...([12, 15, 18] as const).map((v) => ({ v, label: String(v) }))]} onPick={(v) => set({ load: v as QuickAnswers['load'] })} />
+          <Chips label={l.aims} value={q.aims} disabled={running} options={(['fast', 'gpa', 'transfer', 'career'] as Aim[]).map((v) => ({ v, label: l.aimOpts[v] }))} onPick={(v) => set({ aims: q.aims.includes(v) ? q.aims.filter((x) => x !== v) : [...q.aims, v] })} />
+          <details className="q-more" open={extra.length > 0}>
+            <summary>{l.more}</summary>
+            <textarea className="goal-text" rows={3} value={extra} maxLength={2000} disabled={running} placeholder={l.morePh} aria-label={l.more} onChange={(e) => setExtra(e.target.value)} />
+          </details>
+        </section>
+
+        <PrivacyNotice profile={s.profile} goal={s.goalFor(extra)} lang={s.lang} />
+        <ConsentPrompt lang={s.lang} disabled={running} onContinue={() => void s.runAdvise(extra)} />
 
         {running ? (
           <div className="progress" role="status" aria-live="polite">
-            <ol>
-              {phases.map((p, i) => (
-                <li key={p} className={i < phaseIdx ? 'done' : i === phaseIdx ? 'now' : ''}>
-                  <i aria-hidden="true" />
-                  {t(`goal.phase.${p}` as 'goal.phase.wait')}
-                  {i === phaseIdx && p === 'wait' ? <span className="muted num"> — {t('goal.wait', { n: elapsed })}</span> : null}
-                </li>
-              ))}
-            </ol>
+            <span>{l.wait(elapsed)}</span>
             <button type="button" className="btn" onClick={s.cancel}>
-              {t('goal.cancel')}
+              {l.cancel}
             </button>
           </div>
         ) : (
           <div className="row-actions">
-            <button type="button" className="btn primary lg" onClick={submit}>
-              {t('goal.go')}
+            <button type="button" className="btn primary lg" onClick={() => void s.runAdvise(extra)}>
+              {l.advise}
             </button>
-            <button type="button" className="link" onClick={() => s.showBaseline(text.trim())}>
-              {t('goal.noAi')}
-            </button>
-            <span className="grow" />
-            <button type="button" className="link" onClick={() => s.go('profile')}>
-              {t('goal.profile')}
+            <button type="button" className="btn lg" onClick={() => s.showPlans(extra)}>
+              {l.plansOnly} <small className="muted">{l.plansOnlyNote}</small>
             </button>
           </div>
         )}
-
-        <section className="instant" aria-label={t('goal.instant')}>
-          <h2 className="h2">{t('goal.instant')}</h2>
-          {s.localFindings.length === 0 ? <p className="muted pad">{t('goal.instantNone')}</p> : <FindingList items={s.localFindings} t={t} max={6} />}
-        </section>
       </main>
     </div>
   )

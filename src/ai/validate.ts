@@ -302,7 +302,8 @@ export function validateStrategy(profile: AcademicProfile, original: Strategy, c
     for (const c of m.courses) {
       if (!/^FREE [13]\d{2}$/.test(normalizeCode(c.code))) continue
       placeholderCredits += c.credits
-      if (c.satisfies.length > 0) issues.push({ severity: 'warning', kind: 'placeholder_for_requirement', term: m.term, code: normalizeCode(c.code), message: `${normalizeCode(c.code)} is a generic placeholder but claims to satisfy "${c.satisfies[0]}". Name a concrete course code for requirement credits.` })
+      // code-filled open slots (v2 planner) name the requirement on purpose: the student picks the course
+      if (c.satisfies.length > 0 && c.source !== 'code-fill') issues.push({ severity: 'warning', kind: 'placeholder_for_requirement', term: m.term, code: normalizeCode(c.code), message: `${normalizeCode(c.code)} is a generic placeholder but claims to satisfy "${c.satisfies[0]}". Name a concrete course code for requirement credits.` })
     }
   }
   if (placeholderCredits > 0) issues.push({ severity: 'info', kind: 'placeholder_credits', message: `${placeholderCredits} credits are generic free-elective placeholders (FREE ...).` })
