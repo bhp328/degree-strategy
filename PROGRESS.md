@@ -1,3 +1,9 @@
+# 다음 행동 (2026-12-07, Antigravity 인계)
+
+- **다음 행동 1개**: 사용자가 Brave에서 한 AI 상담 결과 PDF 3개(`~/Downloads/Degree Strategy.pdf`, `Degree Strategy1.pdf`, `Degree Strategy2.pdf`)를 검수한다 — **검수 남음**. 완료 기준: 각 PDF에서 졸업 학기·학점 합계·Fairfax 2학기·추천 이유가 코드 계획과 맞는지, 틀린 문장·과장·빈 화면이 있는지 목록으로 정리.
+- 진행 중이던 작업: 없음 (전부 커밋·배포됨, 버전 b8f56029). 브랜치 `rebuild`, 푸시 안 함.
+- 인계 문서: `docs/HANDOFF-ANTIGRAVITY.md`, 규칙: `AGENTS.md`.
+
 # 2026-12-07 예시 학생 교체·Turnstile 대기 수정 — 재배포 (버전 b8f56029)
 
 - 사용자 승인("그거 고치고 재배포해"). 예시 학생 = 가상의 송도 CDS 2학년(30학점, GPA 3.31, Fall 2026 수강 중 13학점). 송도생 계획은 지정이 없으면 마지막 2학기를 Fairfax로(필수 규정), "안 감"이면 송도만. CDS 302가 Writing Intensive를 채움. Turnstile 체크 창이 뜨면 3분까지 기다림(이전 20초 → 토큰 없이 보내 403).
