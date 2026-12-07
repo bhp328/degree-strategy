@@ -1,10 +1,11 @@
 import { compareTerms } from '../lib/terms.ts'
 import type { AcademicProfile } from '../lib/types.ts'
 import { candidates as buildCandidates, type Candidate, type ScheduleInput } from '../plan/scheduler.ts'
-import { addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote } from './annotate.ts'
+import { addCoreCrossCheck, addFairfaxRules, addLastTermNotes, addMilitaryAssumption, addNextTermLeaveNote, addPlanTotals } from './annotate.ts'
 import { buildAnalyzeRequest } from './context.ts'
 import { cleanModelConstraints, mergeConstraints, parseGoalConstraints, type GoalConstraints } from './constraints.ts'
-import { knownProgramCodes, prereqMapFor } from './knowledge.ts'
+import { knownProgramCodes, prereqMapFor, resolveProgram } from './knowledge.ts'
+import { codesIn } from './prereqs.ts'
 import { wantsKorean } from './language.ts'
 import { codeFindings, emptyVerification, type AnalysisResult, type RunOptions, type Transport } from './pipeline.ts'
 import type { AdviseResponse, CandidatePlan, Strategy, StrategyResponse } from './schema.ts'
@@ -126,7 +127,10 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const ver = verifyAiText({ profile, findings: advice.findings, strategies: validation.strategies.map((v) => v.strategy), policyIds: req.context.policyIds, programId, prereqs, probeTerm: req.context.standing.nextTerm })
   const verification = { ...emptyVerification(), dropped: ver.dropped, downgraded: ver.downgraded }
   const noted = addMilitaryAssumption(constraints, lang2, { findings: ver.findings, advisorQuestions: advice.advisorQuestions, strategies: ver.strategies })
-  const notedNext = addNextTermLeaveNote(constraints, req.context.standing.nextTerm, lang2, noted)
+  const notedNext0 = addNextTermLeaveNote(constraints, req.context.standing.nextTerm, lang2, noted)
+  const core = Object.entries(resolveProgram(profile.student)?.keyCourses ?? {}).filter(([k]) => /core/i.test(k)).flatMap(([, v]) => (Array.isArray(v) ? v : [v]).filter((x) => !/\bor\b/i.test(x)).flatMap(codesIn))
+  const st = req.context.standing
+  const notedNext = addPlanTotals(Math.max(st.creditsToGraduate, st.upperToGraduate), lang2, addCoreCrossCheck(profile, core, lang2, addFairfaxRules(constraints, lang2, notedNext0)))
   validation = validateStrategies(profile, addLastTermNotes(validateStrategies(profile, notedNext.strategies, validateCtx).strategies, lang2), validateCtx)
 
   const strategies = validation.strategies.map((v) => v.strategy)

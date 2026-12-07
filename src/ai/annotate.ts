@@ -1,6 +1,7 @@
 import type { GoalConstraints } from './constraints.ts'
 import { regularTermsFrom } from './constraints.ts'
 import type { AiFinding, Claim, Strategy } from './schema.ts'
+import type { AcademicProfile } from '../lib/types.ts'
 import type { ValidatedStrategy } from './validate.ts'
 
 /** Code-written notes that are added to the AI answer: disclosed assumptions and last-term warnings. */
@@ -92,4 +93,71 @@ export function addNextTermLeaveNote(
     advisorQuestions: parts.advisorQuestions.includes(q) ? [...parts.advisorQuestions] : [q, ...parts.advisorQuestions],
     strategies: parts.strategies.map((s) => (s.risks.some((r) => r.text === claim.text) ? s : { ...s, risks: [claim, ...s.risks] })),
   }
+}
+
+/* ---------- notes found in the blind comparison (docs/research/model-eval-2026-12-07.md) ---------- */
+
+type Parts = { findings: readonly AiFinding[]; advisorQuestions: readonly string[]; strategies: readonly Strategy[] }
+
+function addOnce(parts: Parts, f: AiFinding | null, q: string | null, claim?: (s: Strategy) => Claim | null): { findings: AiFinding[]; advisorQuestions: string[]; strategies: Strategy[] } {
+  return {
+    findings: f && !parts.findings.some((x) => x.title === f.title) ? [...parts.findings, f] : [...parts.findings],
+    advisorQuestions: q && !parts.advisorQuestions.includes(q) ? [...parts.advisorQuestions, q] : [...parts.advisorQuestions],
+    strategies: parts.strategies.map((s) => {
+      const c = claim?.(s)
+      return c && !s.pros.some((p) => p.text === c.text) ? { ...s, pros: [c, ...s.pros] } : s
+    }),
+  }
+}
+
+/** A student who asks for Fairfax terms is on the Mason Korea track: state the transition rules (official policy). */
+export function addFairfaxRules(c: GoalConstraints, lang: Lang, parts: Parts): ReturnType<typeof addOnce> {
+  if (c.lastN?.campus !== 'Fairfax' && c.fairfaxTerms.length === 0) return addOnce(parts, null, null)
+  const ko = lang === 'ko'
+  const f: AiFinding = {
+    kind: 'risk',
+    title: ko ? 'Fairfax 2학기 규칙과 신청' : 'Fairfax: two-semester rule and application',
+    detail: ko
+      ? 'Mason Korea 학생은 정규학기 2개(4년 계획의 6·7학기 또는 7·8학기)를 Fairfax에서 들어야 해요. 가기 전에 그 앞 학기들(1–5 또는 1–6)의 과목을 마치고 GPA 2.0 이상이어야 하며, Fairfax Transition Application과 advisor 승인이 필요해요.'
+      : 'Mason Korea students must spend two regular semesters at Fairfax (semesters 6-7 or 7-8 of the four-year plan). Before going, the courses of the earlier semesters (1-5 or 1-6) must be done with a GPA of 2.0 or higher, and the Fairfax Transition Application needs advisor approval.',
+    basis: 'official',
+    severity: 'medium',
+    ruleId: 'fairfax-two-semester-rule',
+  }
+  const q = ko ? '저는 6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition Application 마감은 언제인가요?' : 'Am I on the 6-7 or 7-8 plan, and when is the Fairfax Transition Application due?'
+  return addOnce(parts, f, q)
+}
+
+/** Program core courses that are neither taken nor anywhere in the audit: the audit may be incomplete or the rule changed. */
+export function addCoreCrossCheck(profile: AcademicProfile, coreCodes: readonly string[], lang: Lang, parts: Parts): ReturnType<typeof addOnce> {
+  const taken = new Set(profile.attempts.filter((a) => a.grade === null || !['F', 'W'].includes(a.grade)).map((a) => a.code))
+  const auditText = JSON.stringify(profile.requirements)
+  const missing = coreCodes.filter((code) => !taken.has(code) && !auditText.includes(code))
+  if (missing.length === 0 || profile.requirements.length === 0) return addOnce(parts, null, null)
+  const list = missing.slice(0, 4).join(', ')
+  const ko = lang === 'ko'
+  const f: AiFinding = {
+    kind: 'risk',
+    title: ko ? `Audit에 없는 전공 핵심 과목: ${list}` : `Major core not in your audit: ${list}`,
+    detail: ko
+      ? `학과 안내의 핵심 과목인데 이수 기록에도 Audit의 남은 요건에도 없어요. 다른 과목으로 대체됐거나 Audit가 잘렸을 수 있어요. 계획에는 넣지 않았으니 advisor에게 확인하세요.`
+      : `These are core courses in the program guide, but they are neither in your record nor in the audit's remaining requirements. They may have been substituted, or the audit may be incomplete. The plans do not include them; confirm with the advisor.`,
+    basis: 'confirm',
+    severity: 'medium',
+  }
+  const q = ko ? `${list}가 제 Audit에 안 보이는데, 아직 들어야 하나요?` : `${list} is not in my audit. Do I still need it?`
+  return addOnce(parts, f, q)
+}
+
+/** States each plan's credit total next to what is still needed, so a reader can check it adds up. */
+export function addPlanTotals(needed: number, lang: Lang, parts: Parts): ReturnType<typeof addOnce> {
+  return addOnce(parts, null, null, (s) => {
+    const total = s.semesters.reduce((n, m) => n + m.courses.reduce((k, x) => k + x.credits, 0), 0)
+    if (needed <= 0 || total <= 0) return null
+    const ok = total >= needed
+    return {
+      text: lang === 'ko' ? `합계 ${total}학점${ok ? ` (남은 ${needed}학점 충족)` : ` (남은 ${needed}학점보다 ${needed - total}학점 부족)`}` : `Adds up to ${total} credits${ok ? ` (covers the ${needed} still needed)` : ` (${needed - total} short of the ${needed} still needed)`}`,
+      basis: 'estimate',
+    }
+  })
 }
