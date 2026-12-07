@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Degree Strategy · 시안 A (에디토리얼 원페이지 통합형)</title>
+<style>
+  :root {
+    --bg:#ffffff; --sub:#f7f8fa; --surface:#ffffff;
+    --line:#e4e6eb; --line-strong:#c9cdd6;
+    --ink:#14171f; --ink-2:#555b66; --ink-3:#7a818f;
+    --accent:#2f54eb; --accent-soft:#eef2ff; --accent-ink:#2442c4;
+    --ok:#1c7c54; --warn-bg:#fef2f2; --warn:#c92a2a;
+    --r:14px;
+    --font:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.5;font-size:15px;-webkit-font-smoothing:antialiased;word-break:keep-all}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* Topbar */
+  .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .top-in{max-width:980px;margin:auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{font-weight:750;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
+  .badge{font-size:11px;font-weight:700;padding:2px 7px;border:1px solid var(--line-strong);border-radius:6px;color:var(--ink-2)}
+  .meta-pill{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink-2)}
+  .meta-pill b{color:var(--ink)}
+
+  /* Main container */
+  .wrap{max-width:980px;margin:auto;padding:32px 20px 120px;display:grid;gap:28px}
+
+  /* Hero answer */
+  .hero{display:grid;gap:12px}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .hero h1{font-size:clamp(30px,4.5vw,44px);font-weight:800;letter-spacing:-.04em;line-height:1.12}
+  .hero h1 span{color:var(--accent)}
+  .hero-sub{font-size:15px;color:var(--ink-2);max-width:600px}
+  .stat-strip{display:flex;gap:8px;flex-wrap:wrap}
+  .stat-chip{background:var(--sub);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--ink-2)}
+  .stat-chip b{color:var(--ink);margin-left:4px}
+
+  /* Live condition bar (2/3 merged right here!) */
+  .cond-bar{background:var(--sub);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .cond-groups{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .cg{display:flex;align-items:center;gap:8px}
+  .cg-label{font-size:12.5px;font-weight:650;color:var(--ink-2)}
+  .pills{display:inline-flex;background:var(--bg);border:1px solid var(--line-strong);border-radius:9px;padding:2px;gap:2px}
+  .pill{padding:5px 11px;border-radius:7px;font-size:13px;font-weight:550;color:var(--ink-2);transition:.15s}
+  .pill.on{background:var(--ink);color:#fff}
+  .pill:hover:not(.on){color:var(--ink);background:var(--sub)}
+  .cond-delta{font-size:12.5px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);padding:4px 10px;border-radius:999px}
+
+  /* Unified Scenario Picker (same visual language on desktop & 390px) */
+  .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .sec-head h2{font-size:16px;font-weight:700;letter-spacing:-.02em}
+  .sec-head small{font-size:12.5px;color:var(--ink-3)}
+  .plans{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+  .plan-row{width:100%;display:grid;grid-template-columns:190px minmax(0,1fr) 136px;gap:16px;align-items:center;padding:16px 18px;text-align:left;transition:background .15s;border-top:1px solid var(--line)}
+  .plan-row:first-child{border-top:0}
+  .plan-row:hover{background:var(--sub)}
+  .plan-row.on{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent)}
+  .p-title{display:grid;gap:2px}
+  .p-title b{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .rec-tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--accent);color:#fff}
+  .p-title small{font-size:12.5px;color:var(--ink-2)}
+  .strip{display:grid;grid-template-columns:repeat(9,minmax(0,22px));gap:5px;align-items:center}
+  .sq{width:20px;height:20px;border-radius:4px;display:grid;place-items:center}
+  .sq.s{background:var(--ink)}
+  .sq.f{background:#fff;box-shadow:inset 0 0 0 1.8px var(--ink)}
+  .sq.u{width:12px;height:12px;justify-self:center;border-radius:3px;background:var(--ink)}
+  .sq.l{background:repeating-linear-gradient(135deg,#9aa0ac 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px #9aa0ac}
+  .sq.n{width:4px;height:4px;justify-self:center;border-radius:50%;background:var(--line-strong)}
+  .plan-row.on .sq.s,.plan-row.on .sq.u{background:var(--accent)}
+  .plan-row.on .sq.f{box-shadow:inset 0 0 0 1.8px var(--accent)}
+  .p-end{text-align:right;display:grid;gap:2px}
+  .p-end b{font-size:16px;font-weight:750}
+  .p-end small{font-size:12px;color:var(--ok);font-weight:600}
+  .p-end small.late{color:var(--ink-2)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2);background:var(--sub)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend .sq{width:11px;height:11px}
+  .legend .sq.u{width:9px;height:9px}
+
+  /* Selected Plan Detail: Clean 2-col */
+  .detail-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start}
+  .card{border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;background:var(--surface)}
+  .term-list{list-style:none;padding:0;display:grid;gap:0}
+  .term-item{display:grid;grid-template-columns:116px minmax(0,1fr) 52px;gap:12px;padding:13px 0;border-top:1px solid var(--line);align-items:start}
+  .term-item:first-child{border-top:0;padding-top:4px}
+  .t-meta b{display:block;font-size:14px;font-weight:700}
+  .t-meta small{font-size:12px;color:var(--ink-3)}
+  .t-meta .fx{color:var(--accent-ink);font-weight:600}
+  .t-courses{display:flex;flex-wrap:wrap;gap:5px}
+  .c-pill{font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--sub);border:1px solid var(--line)}
+  .c-pill.open{background:#fff;border-style:dashed;color:var(--ink-2);font-weight:500}
+  .t-cr{text-align:right;font-size:13.5px;font-weight:700}
+
+  .check-list{list-style:none;padding:0;display:grid;gap:10px}
+  .check-list li{padding:11px 12px;border-radius:10px;background:var(--sub);font-size:13.5px;line-height:1.45}
+  .check-list li b{display:block;font-size:13.5px;margin-bottom:2px}
+  .check-list li.warn{background:var(--warn-bg);color:#7f1d1d}
+  .q-list{margin-top:14px;padding-left:18px;display:grid;gap:7px;font-size:13.5px;color:var(--ink-2)}
+
+  /* Sticky solid bottom bar */
+  .dock{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(20,23,31,.06);z-index:30}
+  .dock-in{max-width:980px;margin:auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .dock-note{font-size:13px;color:var(--ink-2)}
+  .btns{display:flex;gap:8px}
+  .btn{padding:10px 16px;border-radius:10px;font-size:14px;font-weight:650;border:1px solid var(--line-strong);background:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  @media (max-width:760px){
+    .wrap{padding:20px 16px 130px;gap:20px}
+    .meta-pill{display:none}
+    .plan-row{grid-template-columns:1fr auto;gap:8px 12px;padding:14px 16px}
+    .plan-row .strip{grid-column:1/-1;grid-row:2}
+    .detail-grid{grid-template-columns:1fr}
+    .term-item{grid-template-columns:92px minmax(0,1fr);gap:8px}
+    .t-cr{grid-column:1;text-align:left;font-size:12px;color:var(--ink-2)}
+    .dock-in{flex-direction:column;align-items:stretch;gap:8px}
+    .btns .btn{flex:1}
+  }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <div class="brand">Degree Strategy <span class="badge">시안 A · 에디토리얼 통합형</span></div>
+      <div class="meta-pill num">CDS BS · 취득 <b>30</b> + 수강 중 <b>13</b> · GPA <b>3.31</b> · 상급 <b>0/45</b></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow"><span class="dot"></span>2단계(조건) + 3단계(결과)를 한 화면에 통합</div>
+      <div class="hero-row">
+        <h1>가장 빠르면 <span id="hero-grad" class="num">Summer 2028</span> 졸업</h1>
+      </div>
+      <p class="hero-sub">조건을 누르면 아래 3가지 길과 학기표가 바로 바뀝니다. 마음에 드는 길을 골라 AI 상담과 어드바이저 요약본으로 이어가세요.</p>
+      <div class="stat-strip num">
+        <span class="stat-chip">취득 + 수강 중 <b>43 / 120학점</b></span>
+        <span class="stat-chip">GPA <b>3.31</b></span>
+        <span class="stat-chip">상급 300+ <b>0 / 45학점</b></span>
+        <span class="stat-chip">남은 미정 학점 <b>42학점</b></span>
+      </div>
+    </section>
+
+    <section class="cond-bar" aria-label="조건 조절">
+      <div class="cond-groups">
+        <div class="cg">
+          <span class="cg-label">다음 학기</span>
+          <div class="pills" id="p-next">
+            <button class="pill on" data-v="study">계속 수강</button>
+            <button class="pill" data-v="mil">군입대(3학기)</button>
+            <button class="pill" data-v="leave">휴학(1학기)</button>
+          </div>
+        </div>
+        <div class="cg">
+          <span class="cg-label">Fairfax</span>
+          <div class="pills" id="p-fx">
+            <button class="pill on" data-v="last2">마지막 2학기</button>
+            <button class="pill" data-v="no">안 감</button>
+          </div>
+        </div>
+      </div>
+      <span class="cond-delta" id="delta">기본 조건 · 송도생 Fairfax 2학기 반영</span>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2>3가지 졸업 경로 비교</h2>
+        <small>클릭하면 아래 학기별 과목표가 바뀝니다 · 비교 기준: 표준 속도(15학점·무휴학)</small>
+      </div>
+      <div class="plans" id="plans"></div>
+      <div class="legend">
+        <span><i class="sq s"></i>송도 학기</span>
+        <span><i class="sq f"></i>Fairfax 학기</span>
+        <span><i class="sq u"></i>여름학기</span>
+        <span><i class="sq l"></i>휴학·군복무</span>
+      </div>
+    </section>
+
+    <section class="detail-grid">
+      <div class="card">
+        <div class="sec-head">
+          <h2 id="detail-title">표준 속도 · 학기별 계획</h2>
+          <small id="detail-sub">5학기 · 총 121학점</small>
+        </div>
+        <ol class="term-list" id="term-list"></ol>
+      </div>
+
+      <div class="card">
+        <div class="sec-head"><h2>먼저 확인할 것 &amp; 어드바이저 질문</h2></div>
+        <ul class="check-list" id="checks"></ul>
+        <ol class="q-list">
+          <li>BS CDS에서 6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition 마감은 언제인가요?</li>
+          <li>Spring 2027에 CDS 303·201·205·251·292가 송도에서 개설되나요?</li>
+          <li>과목 미정 42학점을 채울 때 상급(300+) 45학점과 전공 residency 12학점을 함께 맞추려면 어떤 과목이 좋을까요?</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="dock">
+    <div class="dock-in">
+      <span class="dock-note">선택한 전략: <b id="dock-name">표준 속도 (Spring 2029)</b> · 이름·학번은 전송하지 않아요</span>
+      <div class="btns">
+        <button class="btn">어드바이저 1페이지 인쇄</button>
+        <button class="btn primary">AI 맞춤 상담 받기</button>
+      </div>
+    </div>
+  </footer>
+
+<script>
+const BASE = [
+  {
+    id:'fast', name:'빠른 졸업', sub:'최대 18학점 · 여름 2회', rec:false, grad:'Summer 2028', diff:'2학기 빠름', late:false,
+    strip:['s','u','f','f','u','n','n','n','n'],
+    terms:[
+      {t:'Spring 2027',c:'Songdo',cr:18,cs:['CDS 303','CDS 201','CDS 205','CDS 251','CDS 292','CDS 301']},
+      {t:'Summer 2027',c:'Songdo · 여름',cr:12,cs:['CDS 302','CDS 321','CDS 351','CDS 403']},
+      {t:'Fall 2027',c:'Fairfax',fx:true,cr:18,cs:['ENGH 302','STAT 344'],open:'과목 미정 12학점 (상급 포함)'},
+      {t:'Spring 2028',c:'Fairfax',fx:true,cr:18,cs:[],open:'과목 미정 18학점 (상급 포함)'},
+      {t:'Summer 2028',c:'Fairfax · 여름',fx:true,cr:12,cs:[],open:'과목 미정 12학점'}
+    ],
+    checks:[
+      {w:true,t:'여름 12학점(5주 세션) 부담 주의',d:'GMU 공식 여름 상한은 14학점이지만, 송도 5주 단기 세션은 9~12학점 부담이 크고 개설 과목이 제한적이에요.'},
+      {w:false,t:'Fairfax 2학기 규칙 충족',d:'Fall 2027·Spring 2028 정규 2학기를 Fairfax로 배치했어요.'}
+    ]
+  },
+  {
+    id:'standard', name:'표준 속도', sub:'학기당 15학점 · 여름 없음', rec:true, grad:'Spring 2029', diff:'기준 속도', late:false,
+    strip:['s','n','s','s','n','f','f','n','n'],
+    terms:[
+      {t:'Spring 2027',c:'Songdo',cr:15,cs:['CDS 303','CDS 201','CDS 205','CDS 251','CDS 292']},
+      {t:'Fall 2027',c:'Songdo',cr:15,cs:['CDS 301','CDS 302','CDS 321','CDS 351','CDS 403']},
+      {t:'Spring 2028',c:'Songdo',cr:15,cs:['ENGH 302','STAT 344'],open:'과목 미정 9학점 (상급 포함)'},
+      {t:'Fall 2028',c:'Fairfax',fx:true,cr:15,cs:[],open:'과목 미정 15학점 (상급 포함)'},
+      {t:'Spring 2029',c:'Fairfax',fx:true,cr:18,cs:[],open:'과목 미정 18학점 (상급 포함)'}
+    ],
+    checks:[
+      {w:false,t:'AI 추천 이유',d:'GPA 3.31을 안정적으로 유지하면서 여름 개설 변수 없이 정규학기로 졸업하는 가장 안전한 경로예요.'},
+      {w:false,t:'수강 중 성적 조건 확인',d:'Fall 2026의 CDS 230·MATH 203·STAT 250이 C 미만이면 다음 학기 선수과목이 밀려요.'}
+    ]
+  },
+  {
+    id:'light', name:'가벼운 부담', sub:'학기당 12학점 · 여름 없음', rec:false, grad:'Spring 2030', diff:'+2학기 늦음', late:true,
+    strip:['s','n','s','s','n','s','s','f','f'],
+    terms:[
+      {t:'Spring 2027',c:'Songdo',cr:12,cs:['CDS 303','CDS 201','CDS 205','CDS 251']},
+      {t:'Fall 2027',c:'Songdo',cr:12,cs:['CDS 292','CDS 301','CDS 302','CDS 321']},
+      {t:'Spring 2028',c:'Songdo',cr:12,cs:['CDS 351','CDS 403','ENGH 302','STAT 344']},
+      {t:'Fall 2028',c:'Songdo',cr:12,cs:[],open:'과목 미정 12학점 (상급 포함)'},
+      {t:'Spring 2029',c:'Songdo',cr:12,cs:[],open:'과목 미정 12학점 (상급 포함)'},
+      {t:'Fall 2029',c:'Fairfax',fx:true,cr:12,cs:[],open:'과목 미정 12학점'},
+      {t:'Spring 2030',c:'Fairfax',fx:true,cr:6,cs:[],open:'과목 미정 6학점'}
+    ],
+    checks:[
+      {w:false,t:'GPA 관리·병행 활동에 유리',d:'매 학기 12학점(풀타임 최소 기준)으로 성적 상승이나 인턴·프로젝트 병행에 여유가 있어요.'}
+    ]
+  }
+];
+let sel='standard', nextMode='study', fxMode='last2';
+const shift=(g,n)=>{const [s,y]=g.split(' ');let yr=+y+Math.floor(n/2);let ss=s;if(n%2){if(s==='Spring'){ss='Fall'}else if(s==='Fall'){ss='Spring';yr++}else{ss='Spring';yr++}}return `${ss} ${yr}`};
+function render(){
+  const add=nextMode==='mil'?3:nextMode==='leave'?1:0;
+  document.getElementById('hero-grad').textContent=shift(BASE[0].grad,add);
+  document.getElementById('delta').textContent=add?`조건 반영: 졸업 +${add}학기 이동 (${fxMode==='no'?'송도만':'Fairfax 마지막 2학기'})`:`기본 조건 · ${fxMode==='no'?'송도만 진행':'송도생 Fairfax 2학기 반영'}`;
+  const pe=document.getElementById('plans');
+  pe.innerHTML=BASE.map(p=>{
+    const st=p.strip.map((k,i)=>{
+      if(add && i<add) return 'l';
+      const orig=p.strip[Math.max(0,i-add)]||'n';
+      return fxMode==='no' && orig==='f' ? 's' : orig;
+    });
+    const g=shift(p.grad,add);
+    return `<button class="plan-row${p.id===sel?' on':''}" data-id="${p.id}">
+      <div class="p-title"><b>${p.name}${p.rec?'<span class="rec-tag">추천</span>':''}</b><small>${p.sub}</small></div>
+      <div class="strip">${st.map(k=>`<i class="sq ${k}"></i>`).join('')}</div>
+      <div class="p-end num"><b>${g}</b><small class="${p.late?'late':''}">${p.diff}</small></div>
+    </button>`;
+  }).join('');
+  pe.querySelectorAll('.plan-row').forEach(b=>b.onclick=()=>{sel=b.dataset.id;render()});
+  const cur=BASE.find(p=>p.id===sel);
+  const g=shift(cur.grad,add);
+  document.getElementById('detail-title').textContent=`${cur.name} · 학기별 계획`;
+  document.getElementById('detail-sub').textContent=`${cur.terms.length}학기 · 총 121학점`;
+  document.getElementById('dock-name').textContent=`${cur.name} (${g})`;
+  document.getElementById('term-list').innerHTML=cur.terms.map(m=>`<li class="term-item">
+    <div class="t-meta num"><b>${m.t}</b><small class="${m.fx&&fxMode!=='no'?'fx':''}">${fxMode==='no'&&m.fx?'Songdo':m.c}</small></div>
+    <div class="t-courses">${m.cs.map(c=>`<span class="c-pill">${c}</span>`).join('')}${m.open?`<span class="c-pill open">${m.open}</span>`:''}</div>
+    <div class="t-cr num">${m.cr}학점</div>
+  </li>`).join('');
+  document.getElementById('checks').innerHTML=cur.checks.map(c=>`<li class="${c.w?'warn':''}"><b>${c.t}</b>${c.d}</li>`).join('');
+}
+document.querySelectorAll('#p-next .pill').forEach(b=>b.onclick=()=>{nextMode=b.dataset.v;document.querySelectorAll('#p-next .pill').forEach(x=>x.classList.toggle('on',x===b));render()});
+document.querySelectorAll('#p-fx .pill').forEach(b=>b.onclick=()=>{fxMode=b.dataset.v;document.querySelectorAll('#p-fx .pill').forEach(x=>x.classList.toggle('on',x===b));render()});
+render();
+</script>
+</body>
+</html>

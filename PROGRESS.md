@@ -1,7 +1,10 @@
-# 다음 행동 (2026-12-07, Antigravity 인계)
+# 다음 행동 (2026-12-07, Antigravity 검수·수정 완료 · 재배포 전)
 
-- **다음 행동 1개**: 사용자가 Brave에서 한 AI 상담 결과 PDF 3개(`~/Downloads/Degree Strategy.pdf`, `Degree Strategy1.pdf`, `Degree Strategy2.pdf`)를 검수한다 — **검수 남음**. 완료 기준: 각 PDF에서 졸업 학기·학점 합계·Fairfax 2학기·추천 이유가 코드 계획과 맞는지, 틀린 문장·과장·빈 화면이 있는지 목록으로 정리.
-- 진행 중이던 작업: 없음 (전부 커밋·배포됨, 버전 b8f56029). 브랜치 `rebuild`, 푸시 안 함.
+- **다음 행동 1개**: 사용자가 디자인 방향 3개(현재 통합 리파인 vs 시안 A 에디토리얼 원페이지 `design/mockups/r4-editorial-focus.html` vs 시안 B 학기 보드 `design/mockups/r4-canvas-board.html`) 중 선택하고, 재배포(`scripts/deploy-beta.sh --go`) 여부를 승인한다. 완료 기준: 선택된 방향 반영(또는 현 리파인 유지) 후 사용자 승인 받아 재배포하고 Brave에서 수정된 PDF·AI 상담 재확인.
+- **완료 (2026-12-07, 미배포)**:
+  - Brave AI 상담 PDF 3건 검수 완료 및 결함 수정(커밋 `7e9bb1c`): `지도교수` → `Academic Advisor` 용어 통일, `PrintSheet`에 AI 추천 이유·전략 요약 추가, 여름 없는 계획의 무관한 여름 경고 제거 및 개설/상급/6-7·7-8 질문 중복 제거, AI 프롬프트에 `standard` 내부 ID 금지·`~해요` 어투 통일, GMU 공식 여름 상한 14학점(AP.1.2)·송도 5주 세션 12학점 유지 + 9–12학점 집중 부담 경고 추가, `Workspace.tsx:66` v1 `runAnalyze` → `runAdvise` 수정, EN 단수/복수(`1 term earlier`) 수정.
+  - 2/3↔3/3 통합 UI·모바일 390px·KO/EN 실사 개선 및 새 디자인 시안 2종(`r4-editorial-focus.html`, `r4-canvas-board.html`) 제작 완료. 테스트 309 통과, `tsc -b`·`vite build` 통과, 데스크톱 1440px·모바일 390px(KO/EN) 콘솔·네트워크·가로 넘침 0건 확인.
+- 진행 중이던 작업: 없음. 브랜치 `rebuild`, **재배포 전** (현재 배포 버전 `b8f56029`), 푸시 안 함.
 - 인계 문서: `docs/HANDOFF-ANTIGRAVITY.md`, 규칙: `AGENTS.md`.
 
 # 2026-12-07 예시 학생 교체·Turnstile 대기 수정 — 재배포 (버전 b8f56029)

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Degree Strategy · 시안 B (학기 보드 플래너형)</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --surface:#ffffff; --sub:#f8f9fb;
+    --line:#dfe2e8; --line-strong:#bcc2ce;
+    --ink:#161922; --ink-2:#545b69; --ink-3:#7a8291;
+    --accent:#3e63dd; --accent-soft:#edf2fe; --accent-ink:#3251ba;
+    --ok:#1f7a53;
+    --r:12px;
+    --font:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.45;font-size:14.5px;-webkit-font-smoothing:antialiased;word-break:keep-all}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .num{font-variant-numeric:tabular-nums}
+
+  .shell{display:grid;grid-template-columns:284px minmax(0,1fr);min-height:100vh}
+
+  /* Left Control Rail */
+  .rail{background:var(--surface);border-right:1px solid var(--line);padding:24px 20px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .brand{font-size:16px;font-weight:780;letter-spacing:-.03em;display:flex;align-items:center;justify-content:space-between}
+  .badge{font-size:10.5px;font-weight:700;padding:2px 6px;border:1px solid var(--line-strong);border-radius:6px;color:var(--ink-2)}
+
+  .profile-box{border:1px solid var(--line);border-radius:var(--r);padding:14px;background:var(--sub);display:grid;gap:10px}
+  .p-top{display:flex;align-items:center;gap:12px}
+  .ring{width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--ink) 0 25%, var(--accent) 25% 36%, var(--line) 36% 100%);display:grid;place-items:center;flex:none}
+  .ring span{width:42px;height:42px;border-radius:50%;background:var(--sub);display:grid;place-items:center;font-size:13px;font-weight:800}
+  .p-info b{font-size:14px;display:block;line-height:1.25}
+  .p-info small{font-size:12px;color:var(--ink-2)}
+  .p-bars{display:grid;gap:6px;font-size:12.5px}
+  .p-bars div{display:flex;justify-content:space-between;color:var(--ink-2)}
+  .p-bars b{color:var(--ink)}
+
+  .ctrl{display:grid;gap:12px}
+  .ctrl-title{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+  .field{display:grid;gap:6px}
+  .field label{font-size:13px;font-weight:650}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line-strong);border-radius:9px;overflow:hidden;background:#fff}
+  .seg.two{grid-template-columns:1fr 1fr}
+  .seg button{padding:7px 4px;font-size:12.5px;font-weight:550;color:var(--ink-2);border-left:1px solid var(--line);text-align:center}
+  .seg button:first-child{border-left:0}
+  .seg button.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+
+  .rail-foot{margin-top:auto;display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+  .btn{padding:11px 14px;border-radius:10px;font-size:13.5px;font-weight:650;text-align:center;border:1px solid var(--line-strong);background:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* Right Board Area */
+  .board{padding:26px 32px 64px;display:grid;gap:22px;align-content:start;max-width:1120px}
+
+  /* Strategy Switcher Tabs */
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .tab{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:14px 16px;text-align:left;display:grid;gap:4px;transition:.15s}
+  .tab:hover{border-color:var(--line-strong)}
+  .tab.on{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px var(--accent-soft)}
+  .tab-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:700;color:var(--ink-2)}
+  .tab.on .tab-top{color:var(--accent-ink)}
+  .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+  .tab-grad{font-size:24px;font-weight:800;letter-spacing:-.04em}
+  .tab-meta{font-size:12.5px;color:var(--ink-2)}
+
+  /* Campus Lane Divider + Semester Cards Grid */
+  .lane{display:grid;gap:10px}
+  .lane-head{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--ink-2)}
+  .lane-pill{padding:3px 9px;border-radius:6px;background:var(--ink);color:#fff;font-size:12px}
+  .lane-pill.fx{background:#fff;color:var(--accent-ink);border:1.5px solid var(--accent)}
+  .lane-line{flex:1;height:1px;background:var(--line)}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
+  .sem{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;display:grid;gap:10px;align-content:start}
+  .sem.summer{border-style:dashed;background:#fafbfe}
+  .sem.fx{border-top:3px solid var(--accent)}
+  .sem-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .sem-h b{font-size:14.5px;font-weight:750}
+  .sem-h span{font-size:12.5px;font-weight:700;color:var(--ink-2)}
+  .sem-sub{font-size:11.5px;color:var(--ink-3);margin-top:-6px}
+  .clist{list-style:none;padding:0;display:grid;gap:5px}
+  .clist li{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;border-radius:7px;background:var(--sub);font-size:13px;font-weight:600}
+  .clist li small{font-weight:500;color:var(--ink-3);font-size:11.5px}
+  .clist li.open{background:#fff;border:1px dashed var(--line-strong);color:var(--ink-2);font-weight:550}
+  .load-bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+  .load-bar i{display:block;height:100%;background:var(--ink)}
+  .sem.fx .load-bar i{background:var(--accent)}
+
+  /* Bottom Insights Strip */
+  .bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:grid;gap:8px;align-content:start}
+  .panel h3{font-size:14px;font-weight:750}
+  .panel ul,.panel ol{padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--ink-2)}
+  .panel li b{color:var(--ink)}
+
+  @media (max-width:860px){
+    .shell{grid-template-columns:1fr}
+    .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:16px}
+    .board{padding:18px 16px 48px}
+    .tabs{grid-template-columns:1fr}
+    .bottom{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">Degree Strategy <span class="badge">시안 B · 보드형</span></div>
+    <div class="profile-box">
+      <div class="p-top">
+        <div class="ring"><span class="num">43</span></div>
+        <div class="p-info">
+          <b>Computational &amp; Data Sciences, BS</b>
+          <small class="num">취득 30 + 수강 중 13 / 120학점</small>
+        </div>
+      </div>
+      <div class="p-bars num">
+        <div><span>누적 GPA</span><b>3.31</b></div>
+        <div><span>상급 (300+)</span><b>0 / 45학점</b></div>
+        <div><span>캠퍼스 트랙</span><b>Songdo → Fairfax</b></div>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-title">조건 시뮬레이션</div>
+      <div class="field">
+        <label>다음 학기 계획</label>
+        <div class="seg" id="c-next">
+          <button class="on" data-v="study">계속 수강</button>
+          <button data-v="mil">군입대</button>
+          <button data-v="leave">휴학</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Fairfax 전환</label>
+        <div class="seg two" id="c-fx">
+          <button class="on" data-v="last2">마지막 2학기</button>
+          <button data-v="no">송도만</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rail-foot">
+      <button class="btn primary">AI 상담 받기 (동의 2개)</button>
+      <button class="btn">Academic Advisor 요약 인쇄</button>
+    </div>
+  </aside>
+
+  <main class="board">
+    <section class="tabs" id="tabs"></section>
+    <section class="lane">
+      <div class="lane-head"><span class="lane-pill">Songdo 캠퍼스 구간</span><span class="lane-line"></span><span id="mk-count">3학기</span></div>
+      <div class="cards" id="mk-cards"></div>
+    </section>
+    <section class="lane" id="fx-lane">
+      <div class="lane-head"><span class="lane-pill fx">Fairfax 전환 구간 (정규 2학기 필수)</span><span class="lane-line"></span><span id="fx-count">2학기</span></div>
+      <div class="cards" id="fx-cards"></div>
+    </section>
+    <section class="bottom">
+      <div class="panel">
+        <h3>전략 핵심 &amp; 주의할 점</h3>
+        <ul id="b-notes"></ul>
+      </div>
+      <div class="panel">
+        <h3>Academic Advisor에게 물어볼 것</h3>
+        <ol>
+          <li>6-7 계획과 7-8 계획 중 어느 쪽이고, Fairfax Transition 마감은 언제인가요?</li>
+          <li>Spring 2027에 송도에서 핵심 CDS 과목이 모두 개설되나요?</li>
+          <li>과목 미정 학점을 채울 때 상급(300+) 45학점과 전공 residency 12학점을 함께 맞추는 추천 조합이 있나요?</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const PLANS=[
+  {
+    id:'fast', name:'빠른 졸업', grad:'Summer 2028', meta:'5학기 · 여름 2회 · 최대 18학점', rec:false,
+    notes:[
+      '<b>여름 12학점(5주 세션) 주의:</b> GMU 공식 상한 14학점이나 송도 5주 세션은 강도가 높고 개설이 제한적이에요.',
+      '<b>가장 빠른 졸업:</b> 표준 속도보다 2학기 일찍 기준 학점(121학점)에 도달해요.'
+    ],
+    mk:[
+      {t:'Spring 2027',s:'4학기째 · 2학년 2학기',cr:18,cs:['CDS 303','CDS 201','CDS 205','CDS 251','CDS 292','CDS 301']},
+      {t:'Summer 2027',s:'계절학기 (5주)',cr:12,summer:true,cs:['CDS 302','CDS 321','CDS 351','CDS 403']}
+    ],
+    fx:[
+      {t:'Fall 2027',s:'5학기째 · Fairfax 1학기',cr:18,cs:['ENGH 302','STAT 344'],open:'과목 미정 12학점 (상급 포함)'},
+      {t:'Spring 2028',s:'6학기째 · Fairfax 2학기',cr:18,cs:[],open:'과목 미정 18학점 (상급 포함)'},
+      {t:'Summer 2028',s:'계절학기 · 졸업',cr:12,summer:true,cs:[],open:'과목 미정 12학점'}
+    ]
+  },
+  {
+    id:'standard', name:'표준 속도', grad:'Spring 2029', meta:'5학기 · 여름 없음 · 평균 15.6학점', rec:true,
+    notes:[
+      '<b>AI 추천:</b> GPA 3.31을 안정적으로 지키면서 여름 개설 리스크 없이 졸업하는 가장 균형 잡힌 길이에요.',
+      '<b>선수과목 체크:</b> 이번 학기 CDS 230·MATH 203·STAT 250이 C 이상이어야 Fall 2027 CDS 403 진입이 매끄러워요.'
+    ],
+    mk:[
+      {t:'Spring 2027',s:'4학기째 · 2학년 2학기',cr:15,cs:['CDS 303','CDS 201','CDS 205','CDS 251','CDS 292']},
+      {t:'Fall 2027',s:'5학기째 · 3학년 1학기',cr:15,cs:['CDS 301','CDS 302','CDS 321','CDS 351','CDS 403']},
+      {t:'Spring 2028',s:'6학기째 · 3학년 2학기',cr:15,cs:['ENGH 302','STAT 344'],open:'과목 미정 9학점 (상급 포함)'}
+    ],
+    fx:[
+      {t:'Fall 2028',s:'7학기째 · Fairfax 1학기',cr:15,cs:[],open:'과목 미정 15학점 (상급 포함)'},
+      {t:'Spring 2029',s:'8학기째 · Fairfax 2학기 · 졸업',cr:18,cs:[],open:'과목 미정 18학점 (상급 포함)'}
+    ]
+  },
+  {
+    id:'light', name:'가벼운 부담', grad:'Spring 2030', meta:'7학기 · 여름 없음 · 최대 12학점', rec:false,
+    notes:[
+      '<b>성적·병행 여유:</b> 매 학기 12학점으로 GPA 상승, 인턴십·프로젝트 병행에 가장 여유로워요.',
+      '<b>장기 개설 점검:</b> 학기가 길어지므로 상급 45학점과 전공 residency 12학점을 미리 배치해야 해요.'
+    ],
+    mk:[
+      {t:'Spring 2027',s:'4학기째',cr:12,cs:['CDS 303','CDS 201','CDS 205','CDS 251']},
+      {t:'Fall 2027',s:'5학기째',cr:12,cs:['CDS 292','CDS 301','CDS 302','CDS 321']},
+      {t:'Spring 2028',s:'6학기째',cr:12,cs:['CDS 351','CDS 403','ENGH 302','STAT 344']},
+      {t:'Fall 2028',s:'7학기째',cr:12,cs:[],open:'과목 미정 12학점 (상급 포함)'},
+      {t:'Spring 2029',s:'8학기째',cr:12,cs:[],open:'과목 미정 12학점 (상급 포함)'}
+    ],
+    fx:[
+      {t:'Fall 2029',s:'9학기째 · Fairfax 1학기',cr:12,cs:[],open:'과목 미정 12학점'},
+      {t:'Spring 2030',s:'10학기째 · Fairfax 2학기 · 졸업',cr:6,cs:[],open:'과목 미정 6학점'}
+    ]
+  }
+];
+let sel='standard', fx='last2';
+const cardHtml=(m,isFx)=>`<article class="sem${m.summer?' summer':''}${isFx?' fx':''}">
+  <div class="sem-h num"><b>${m.t}</b><span>${m.cr}학점</span></div>
+  <div class="sem-sub">${m.s}</div>
+  <div class="load-bar"><i style="width:${Math.min(100,m.cr/18*100)}%"></i></div>
+  <ul class="clist">${m.cs.map(c=>`<li><span>${c}</span><small>3cr</small></li>`).join('')}${m.open?`<li class="open">${m.open}</li>`:''}</ul>
+</article>`;
+function render(){
+  document.getElementById('tabs').innerHTML=PLANS.map(p=>`<button class="tab${p.id===sel?' on':''}" data-id="${p.id}">
+    <div class="tab-top"><span>${p.name}</span>${p.rec?'<span class="tag">AI 추천</span>':''}</div>
+    <div class="tab-grad num">${p.grad}</div>
+    <div class="tab-meta">${p.meta}</div>
+  </button>`).join('');
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{sel=b.dataset.id;render()});
+  const cur=PLANS.find(p=>p.id===sel);
+  const mkList=fx==='no'?[...cur.mk,...cur.fx]:cur.mk;
+  document.getElementById('mk-count').textContent=`${mkList.length}학기`;
+  document.getElementById('mk-cards').innerHTML=mkList.map(m=>cardHtml(m,false)).join('');
+  document.getElementById('fx-lane').style.display=fx==='no'?'none':'grid';
+  document.getElementById('fx-count').textContent=`${cur.fx.length}학기`;
+  document.getElementById('fx-cards').innerHTML=cur.fx.map(m=>cardHtml(m,true)).join('');
+  document.getElementById('b-notes').innerHTML=cur.notes.map(n=>`<li>${n}</li>`).join('');
+}
+document.querySelectorAll('#c-fx button').forEach(b=>b.onclick=()=>{fx=b.dataset.v;document.querySelectorAll('#c-fx button').forEach(x=>x.classList.toggle('on',x===b));render()});
+document.querySelectorAll('#c-next button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#c-next button').forEach(x=>x.classList.toggle('on',x===b))});
+render();
+</script>
+</body>
+</html>
