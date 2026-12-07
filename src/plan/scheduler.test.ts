@@ -93,3 +93,9 @@ describe('candidates', () => {
     expect(list.some((c) => c.policy === 'goal')).toBe(true)
   })
 })
+
+test('a stated load is a ceiling for every plan, not just the goal plan', () => {
+  for (const c of candidates(input({ perTermCredits: 15, lastN: { n: 2, campus: 'Fairfax' } }))) {
+    for (const m of c.strategy.semesters.filter((x) => x.kind !== 'summer')) expect(credits([m]), `${c.policy} ${m.term}`).toBeLessThanOrEqual(15)
+  }
+})

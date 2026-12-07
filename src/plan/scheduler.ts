@@ -129,10 +129,13 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
       // in-progress courses the audit has not applied yet, and courses already chosen for another rule
       let got = 0
       for (const a of inProgress) if (!listed.has(a.code) && matchesOption(a.code, o) === true) got += o.unit === 'courses' ? 1 : a.credits
-      for (const s of slots) if (s.kind !== 'free' && s.kind !== 'upper' && matchesOption(s.code, o) === true) got += o.unit === 'courses' ? 1 : s.credits
+      // a course planned for another requirement block does not count here too (no double counting across blocks)
+      for (const s of slots) if (s.satisfies.includes(b.title) && matchesOption(s.code, o) === true) got += o.unit === 'courses' ? 1 : s.credits
       let need = o.quantity - got
       if (need <= 0) continue
-      const pool = [...(inp.programCodes ?? [])].filter((c) => o.patterns.some((p) => matchesPattern(c, p) === true)).sort()
+      // pool courses from program knowledge: courses that sit on a prerequisite chain (bottlenecks) first
+      const onChain = (c: string) => (prereqs[c] ? 0 : 1)
+      const pool = [...(inp.programCodes ?? [])].filter((c) => o.patterns.some((p) => matchesPattern(c, p) === true)).sort((a, b) => onChain(a) - onChain(b) || a.localeCompare(b))
       const candidates = [...o.codes, ...pool].filter((c, i, a) => a.indexOf(c) === i && !have.has(c) && !planned.has(c))
       for (const code of candidates) {
         if (need <= 0) break
@@ -218,7 +221,9 @@ const KIND_RANK: Record<Slot['kind'], number> = { prereq: 0, named: 1, pool: 2, 
 
 export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slot[] = requirementSlots(inp)): StrategySemester[] {
   const c = inp.constraints
-  const load = policy.id === 'goal' && c.perTermCredits ? Math.max(6, Math.min(18, c.perTermCredits)) : policy.load
+  // a stated per-term load is a ceiling for every plan (the goal plan uses it exactly)
+  const stated = c.perTermCredits ? Math.max(6, Math.min(18, c.perTermCredits)) : undefined
+  const load = stated === undefined ? policy.load : policy.id === 'goal' ? stated : Math.min(policy.load, stated)
   const depth = downstream(slots, inp.prereqs)
   const order = [...slots].sort(
     (a, b) =>
@@ -271,8 +276,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
     const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
     semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
   }
-  // a stated per-term load is a ceiling for the goal plan; other policies may go up to the 18-credit limit
-  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs, policy.id === 'goal' && c.perTermCredits ? load : 18, inp.termCaps), c)
+  return applyLastN(mergeShortTail(semesters, policy, inp.prereqs, stated ?? 18, inp.termCaps), c)
 }
 
 /**

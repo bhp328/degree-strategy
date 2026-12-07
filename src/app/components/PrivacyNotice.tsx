@@ -10,10 +10,10 @@ import { PolicyLink } from './PrivacyPolicy'
 const T = {
   ko: {
     summary: 'AI에 보내는 내용 확인',
-    intro: '"전략 만들기"를 누르면 아래 내용이 AI 서버로 전송돼요.',
+    intro: '"AI 상담 받기"를 누르면 아래 내용이 AI 서버로 전송돼요.',
     raw: '서버가 AI에 전달하는 정보 원문 보기',
     notice:
-      '개인정보 안내: 위 내용은 해외에 있는 AI 업체(Cloudflare, Groq, 무료 모드에 동의하면 Google)의 서버로 전송돼요. 이 서비스는 AI 요청 내용과 답변을 저장하거나 기록하지 않고, 남용을 막기 위한 이용 횟수만 세요. 결과 화면에서 따로 동의한 경우에만 이름·학번을 뺀 결과를 개선용으로 저장해요. 업체의 보관·이용 방침은 업체마다 달라요. PDF는 이 브라우저 안에서만 읽고, 프로필과 계획은 이 기기의 localStorage에 보관해요(이름·학번·이메일·지도교수는 저장하지 않아요). 공용 PC에서는 사용 후 화면 위쪽 "내 데이터 지우기"를 눌러 주세요. 브라우저의 사이트 데이터를 지워도 모두 삭제돼요.',
+      '개인정보 안내: 위 내용은 해외에 있는 AI 서버(먼저 George Mason University의 PatriotAI, 안 되면 Cloudflare·Groq, 무료 모드에 동의하면 Google)로 전송돼요. 이 서비스는 AI 요청 내용과 답변을 저장하거나 기록하지 않고, 남용을 막기 위한 이용 횟수만 세요. 결과 화면에서 따로 동의한 경우에만 이름·학번을 뺀 결과를 개선용으로 저장해요. 업체의 보관·이용 방침은 업체마다 달라요. PDF는 이 브라우저 안에서만 읽고, 프로필과 계획은 이 기기의 localStorage에 보관해요(이름·학번·이메일·지도교수는 저장하지 않아요). 공용 PC에서는 사용 후 화면 위쪽 "내 데이터 지우기"를 눌러 주세요. 브라우저의 사이트 데이터를 지워도 모두 삭제돼요.',
     consentTitle: '기본 AI를 지금 쓸 수 없어요. 무료 모드로 이어서 해볼까요?',
     consentLine: '무료 모드는 이름·학번을 뺀 학점 정보가 Google의 품질 개선과 사람 검토에 쓰일 수 있어요.',
     consentGo: '동의하고 무료 모드로 계속',
@@ -22,10 +22,10 @@ const T = {
   },
   en: {
     summary: 'Review what is sent to the AI',
-    intro: 'When you press "Build strategies", the items below are sent to an AI server.',
+    intro: 'When you press "Get AI advice", the items below are sent to an AI server.',
     raw: 'Show the text the server passes to the AI',
     notice:
-      'Privacy: this content is sent to servers of AI companies abroad (Cloudflare, Groq, and Google if you agree to free mode). This service does not store or log AI requests or answers; it only counts usage to prevent abuse. A result without your name or ID is saved for improvement only if you tick the separate box on the result screen. Each company has its own retention and use policy. PDFs are read only in this browser, and your profile and plans are kept in this device\'s localStorage (name, student ID, email and advisor are not saved). On a shared computer, press "Delete my data" at the top when you finish. Clearing the browser\'s site data also removes everything.',
+      'Privacy: this content is sent to AI servers abroad (first George Mason University’s PatriotAI; if it is unavailable, Cloudflare or Groq; Google only if you agree to free mode). This service does not store or log AI requests or answers; it only counts usage to prevent abuse. A result without your name or ID is saved for improvement only if you tick the separate box on the result screen. Each company has its own retention and use policy. PDFs are read only in this browser, and your profile and plans are kept in this device\'s localStorage (name, student ID, email and advisor are not saved). On a shared computer, press "Delete my data" at the top when you finish. Clearing the browser\'s site data also removes everything.',
     consentTitle: 'The default AI is unavailable right now. Continue in free mode?',
     consentLine: 'Free mode: credit information without your name or ID may be used by Google to improve its products and may be read by human reviewers.',
     consentGo: 'Agree and continue in free mode',
