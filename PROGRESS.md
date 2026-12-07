@@ -5,7 +5,8 @@
   - 배포: 사용자 승인 후 `scripts/deploy-beta.sh --go` (Cloudflare 로그인 확인됨, Worker·D1 아직 없음, 주소 degree-strategy.reclaim-evidence.workers.dev). 마감 2026-12-11.
   - 휴대폰 실기기 흐름 확인 (390px 에뮬레이션은 통과).
   - 블라인드 비교: 한국어 사례 모두 승. 영어 2사례는 수정 후 4번 모두 승. 남은 약점은 빈칸 선택과목이 많은 것과 여름 상한 6학점 가정 (docs/research/model-eval-2026-12-07.md).
-  - 학습용 저장 동의를 필수로 할지는 사용자 결정 대기 (DIRECTIVES #13). AI 전송 동의는 필수로 구현됨.
+  - 동의 2개(AI 전송·365일 저장) 모두 필수로 구현·커밋 (493af4b, DIRECTIVES #13 완료).
+  - 디자인 R3: 시안 A(친근)·B(전문적, 추천) 사용자 선택 대기 (design/BRIEF-R3.md). 선택 전 UI 구현 안 함.
   - OpenRouter 키는 아직 없다 (무료 계정, 결제수단 등록 없이). 없으면 그 단계만 건너뛴다.
   - CDS 외 전공은 "준비 중(베타)"로 표시. 실제 Audit로 검증 안 됨.
 - **확인된 상태**

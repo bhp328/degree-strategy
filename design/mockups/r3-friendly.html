@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Strategy · R3-A 친근·귀여움</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* R3-A 친근·귀여움 — 같은 COLOR.md 팔레트(slate + indigo 1색), 둥근 모서리 20px, 큰 여백, 말 거는 문장 */
+:root{
+  --bg:#fff; --bg-sub:#f9f9fb;
+  --gray-1:#f9f9fb; --gray-2:#f0f0f3; --gray-3:#e8e8ec; --gray-5:#d9d9e0; --gray-8:#8b8d98; --gray-9:#60646c; --gray-10:#1c2024;
+  --text:#1c2024; --text-2:#60646c; --border:#d9d9e0; --border-strong:#8b8d98;
+  --accent:#3e63dd; --accent-subtle:#edf2fe; --accent-text:#3a5bc7; --danger:#ce2c31; --danger-subtle:#feebec;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--font);color:var(--text);background:var(--bg-sub);font-size:15px;line-height:1.55;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+svg{display:block;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--text-2)} .small{font-size:13px}
+
+.top{display:flex;align-items:center;gap:10px;height:60px;padding:0 28px}
+.brand{font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px}
+.logo{width:28px;height:28px;border-radius:9px;background:var(--gray-10);display:grid;place-items:center}
+.beta{font-size:11px;font-weight:700;background:var(--gray-2);border-radius:99px;padding:1px 8px;color:var(--text-2)}
+.top nav{margin-left:auto;display:flex;gap:8px;font-size:13px}
+.top nav span{background:#fff;border:1px solid var(--border);border-radius:99px;padding:5px 12px}
+
+.wrap{max-width:760px;margin:0 auto;padding:12px 20px 60px}
+
+/* hello */
+.hello{display:flex;gap:14px;align-items:flex-end}
+.bubble{background:#fff;border:1px solid var(--border);border-radius:20px 20px 20px 6px;padding:14px 18px;font-size:16px}
+.bubble b{display:block;font-size:20px;margin-bottom:2px}
+
+/* hero */
+.hero{margin-top:20px;background:#fff;border-radius:24px;padding:24px;border:1px solid var(--border)}
+.hero .k{font-size:13px;color:var(--text-2);font-weight:600}
+.hero .big{font-size:36px;font-weight:800;letter-spacing:-.03em;margin:2px 0 14px}
+.stones{display:flex;align-items:center;gap:0}
+.stone{width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+.stone.su{width:20px;height:20px;background:var(--accent-subtle);color:var(--accent-text);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.stone.goal{background:var(--gray-10)}
+.dash{flex:1;min-width:8px;height:2px;background:repeating-linear-gradient(90deg,var(--gray-5) 0 4px,transparent 4px 8px)}
+.stone-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--text-2);margin-top:6px}
+
+/* plan cards */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.plan{background:#fff;border:1px solid var(--border);border-radius:20px;padding:16px;position:relative}
+.plan.on{border:2px solid var(--accent);padding:15px}
+.plan .ico{width:40px;height:40px;border-radius:14px;background:var(--gray-2);display:grid;place-items:center;margin-bottom:10px}
+.plan.on .ico{background:var(--accent-subtle);color:var(--accent-text)}
+.plan b{display:block;font-size:15px}
+.plan .when{font-size:20px;font-weight:800;margin-top:6px}
+.dots{display:flex;gap:4px;margin-top:8px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--gray-10)}
+.dots i.su{width:6px;height:6px;margin:2px 0}
+.plan.on .dots i{background:var(--accent)}
+.ribbon{position:absolute;top:12px;right:12px;font-size:11px;font-weight:700;color:var(--accent-text);background:var(--accent-subtle);border-radius:99px;padding:2px 8px}
+
+/* section */
+.sec{margin-top:28px}
+.sec h2{font-size:18px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.count{font-size:12px;background:var(--gray-10);color:#fff;border-radius:99px;padding:0 8px;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center}
+.tile .em{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:800;flex:none}
+.em.d{background:var(--danger-subtle);color:var(--danger)}
+.em.w{background:#fff;box-shadow:inset 0 0 0 1.5px var(--text)}
+.em.i{background:var(--gray-2)}
+
+/* chips */
+.q{background:#fff;border:1px solid var(--border);border-radius:24px;padding:8px 20px}
+.qrow{padding:14px 0}
+.qrow+.qrow{border-top:1px dashed var(--gray-5)}
+.qrow p{font-weight:700;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:6px;border:1.5px solid var(--border);border-radius:99px;padding:8px 14px;font-size:14px;background:#fff}
+.chip.on{border-color:var(--accent);background:var(--accent-subtle);color:var(--accent-text);font-weight:700}
+
+/* consent + cta */
+.consent{margin-top:20px;background:#fff;border:1px solid var(--border);border-radius:20px;padding:16px 18px;display:grid;gap:8px;font-size:14px}
+.consent label{display:flex;gap:10px;align-items:flex-start}
+.consent input{width:20px;height:20px;accent-color:var(--accent);flex:none;margin-top:1px}
+.consent b{color:var(--accent-text);font-size:12px}
+.cta{display:grid;gap:10px;margin-top:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:18px;padding:16px;font-weight:800;font-size:16px;border:1.5px solid var(--border-strong);background:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+@media (max-width:720px){
+  .top{padding:0 16px;height:52px} .top nav .hide{display:none} .brand{font-size:15px;white-space:nowrap} .top nav{gap:6px;font-size:12px} .top nav span{padding:4px 10px;white-space:nowrap}
+  .wrap{padding:6px 16px 40px}
+  .bubble{font-size:14px;padding:12px 14px} .bubble b{font-size:17px}
+  .hero{padding:18px;border-radius:20px} .hero .big{font-size:30px}
+  .plans{grid-template-columns:1fr;gap:8px}
+  .plan{display:grid;grid-template-columns:40px 1fr auto;gap:2px 12px;align-items:center}
+  .plan .ico{margin:0;grid-row:span 2}
+  .plan .when{font-size:16px;margin:0;grid-column:3;grid-row:1}
+  .plan .dots{grid-column:2/-1;margin-top:2px}
+  .ribbon{display:none}
+  .tiles{grid-template-columns:1fr}
+  .q{padding:4px 16px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand"><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span>Degree Strategy</span><span class="beta">BETA</span>
+  <nav><span class="hide">의견 보내기</span><span>EN</span><span>내 데이터 지우기</span></nav>
+</header>
+
+<div class="wrap">
+  <div class="hello">
+    <!-- 캐릭터: 학사모 쓴 동그라미 -->
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="38" r="22" fill="#fff" stroke="#1c2024" stroke-width="2.5"/>
+      <circle cx="25" cy="38" r="2.8" fill="#1c2024"/><circle cx="39" cy="38" r="2.8" fill="#1c2024"/>
+      <path d="M27 46q5 4 10 0" fill="none" stroke="#1c2024" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="20" cy="44" r="3" fill="#edf2fe"/><circle cx="44" cy="44" r="3" fill="#edf2fe"/>
+      <path d="M12 16l20-9 20 9-20 9z" fill="#1c2024"/><path d="M48 18v9" stroke="#3e63dd" stroke-width="2.5" stroke-linecap="round"/><circle cx="48" cy="28" r="3" fill="#3e63dd"/>
+    </svg>
+    <div class="bubble"><b>졸업까지 길이 3가지 있어요!</b><span class="muted">Economics BA · 120학점 중 42학점 들었어요 · GPA 3.29</span></div>
+  </div>
+
+  <section class="hero">
+    <div class="k">가장 빠르면</div>
+    <div class="big num">Fall 2028에 졸업</div>
+    <div class="stones" aria-hidden="true">
+      <i class="stone">1</i><span class="dash"></span><i class="stone su"></i><span class="dash"></span><i class="stone">2</i><span class="dash"></span><i class="stone">3</i><span class="dash"></span><i class="stone su"></i><span class="dash"></span><i class="stone goal">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i>
+    </div>
+    <div class="stone-lbl"><span>지금</span><span>여름 2번 포함 · 6학기</span><span>졸업</span></div>
+
+    <div class="plans">
+      <div class="plan on"><span class="ribbon">가장 빨라요</span>
+        <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c2-6 6-10 14-14-4 8-8 12-14 14z"/><path d="M9 15l-3 3"/></svg></div>
+        <b>빠른 졸업</b><div class="when num">Fall 2028</div>
+        <div class="dots"><i></i><i class="su"></i><i></i><i></i><i class="su"></i><i></i></div>
+      </div>
+      <div class="plan">
+        <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <b>표준 속도</b><div class="when num">Spring 2029</div>
+        <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="plan">
+        <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l7-7"/></svg></div>
+        <b>여유 있게</b><div class="when num">Spring 2030</div>
+        <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>먼저 챙겨요 <span class="count">4</span></h2>
+    <div class="tiles">
+      <div class="tile"><span class="em d">!</span><span>Core 과목이 <b>1개</b> 남았어요</span></div>
+      <div class="tile"><span class="em d">!</span><span>Writing Intensive가 <b>1개</b> 남았어요</span></div>
+      <div class="tile"><span class="em w">?</span><span>MATH 213이 어디에 들어가는지 확인해요</span></div>
+      <div class="tile"><span class="em i">i</span><span>15학점씩 들으면 Fall 2029예요</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>나에게 맞게 골라 주세요</h2>
+    <div class="q">
+      <div class="qrow"><p>다음 학기엔?</p><div class="chips"><span class="chip on">평소대로</span><span class="chip">휴학</span><span class="chip">군입대</span><span class="chip">인턴</span></div></div>
+      <div class="qrow"><p>Fairfax는?</p><div class="chips"><span class="chip">아직 몰라요</span><span class="chip">안 가요</span><span class="chip on">마지막 2학기</span><span class="chip">학기 고르기</span></div></div>
+      <div class="qrow"><p>한 학기에 몇 학점?</p><div class="chips"><span class="chip on">상관없어요</span><span class="chip">12</span><span class="chip">15</span><span class="chip">18</span></div></div>
+      <div class="qrow"><p>목표는? (여러 개)</p><div class="chips"><span class="chip on">빨리 졸업</span><span class="chip">GPA</span><span class="chip">편입</span><span class="chip">취업</span></div></div>
+    </div>
+  </section>
+
+  <div class="consent">
+    <label><input type="checkbox" checked><span><b>필수</b> 이름·학번을 뺀 학점 정보를 AI에 보내도 괜찮아요</span></label>
+    <label><input type="checkbox" checked><span><b>필수</b> 이름·학번을 뺀 결과를 365일 보관해 더 좋아지는 데 써도 괜찮아요</span></label>
+  </div>
+  <div class="cta">
+    <button class="btn primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>AI에게 상담받기</button>
+    <button class="btn">계획만 볼래요</button>
+  </div>
+</div>
+</body>
+</html>
