@@ -43,3 +43,37 @@ test('no Fairfax request: no Fairfax rule note', async () => {
   const r = await runAnalysisV2(syntheticProfile(), 'Plan my next semesters.', fake(), { asOf: '2026-12-06', lang: 'en' })
   expect(r.ok && r.state.response.findings.some((f) => f.title.startsWith('Fairfax:'))).toBe(false)
 })
+
+test('auditor B1/B8 regressions: ignores unmentioned echoed constraints and drops hallucinated codes in nextActions/questions/why', async () => {
+  const hallucinating: Transport = {
+    analyze: async () => ({ ok: false, error: 'x', message: 'x' }),
+    revise: async () => ({ ok: false, error: 'x', message: 'x' }),
+    advise: async (req) => ({
+      ok: true,
+      data: {
+        understanding: 'u',
+        constraints: { leaveTerms: ['Fall 2027'], fairfaxTerms: [], lastNTermsCampus: { n: 2, campus: 'Fairfax' } },
+        findings: [],
+        options: req.candidates.map((c) => ({ id: c.id, thesis: 'ok', pros: [], cons: [], risks: [] })),
+        recommendation: { strategyId: req.candidates[0]?.id ?? '', why: 'Take XYZ 999 next term.' },
+        nextActions: ['Register for CDS 999 right away', 'Check Mason email daily for 48h waitlist overrides'],
+        advisorQuestions: ['Should I take FAKE 404?', 'Am I on the 6-7 or 7-8 plan?'],
+      },
+      meta: { provider: 'fake', model: 'fake', latencyMs: 1 },
+    }) as never,
+  }
+  const r = await runAnalysisV2(
+    syntheticProfile(),
+    '빨리 졸업하고 싶어요.',
+    hallucinating,
+    { asOf: '2026-12-06', lang: 'ko', preset: { leaveTerms: [], fairfaxTerms: [], noFairfax: true } },
+  )
+  expect(r.ok).toBe(true)
+  if (!r.ok) return
+  expect(r.state.constraints.leaveTerms).toEqual([])
+  expect(r.state.constraints.lastN).toBeUndefined()
+  expect(r.state.constraints.noFairfax).toBe(true)
+  expect(r.state.response.recommendation.why).toBe('')
+  expect(r.state.response.nextActions).toEqual(['Check Mason email daily for 48h waitlist overrides'])
+  expect(r.state.response.advisorQuestions).not.toContain('Should I take FAKE 404?')
+})

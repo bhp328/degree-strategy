@@ -10,7 +10,7 @@ import { wantsKorean } from './language.ts'
 import { codeFindings, emptyVerification, type AnalysisResult, type RunOptions, type Transport } from './pipeline.ts'
 import type { AdviseResponse, CandidatePlan, Strategy, StrategyResponse } from './schema.ts'
 import { studentCampusOf, validateStrategies, type ValidateContext } from './validate.ts'
-import { verifyAiText } from './verify.ts'
+import { codesInText, verifyAiText } from './verify.ts'
 
 /**
  * v2 analysis (docs/DESIGN-v2.md): code parses the goal and builds 3-5 candidate plans; ONE model call advises
@@ -22,6 +22,24 @@ import { verifyAiText } from './verify.ts'
 const sameConstraints = (a: GoalConstraints, b: GoalConstraints): boolean =>
   JSON.stringify([[...a.leaveTerms].sort(), [...a.fairfaxTerms].sort(), a.lastN ?? null, a.perTermCredits ?? null]) ===
   JSON.stringify([[...b.leaveTerms].sort(), [...b.fairfaxTerms].sort(), b.lastN ?? null, b.perTermCredits ?? null])
+
+const TERM_IN_TEXT = /\b(?:Spring|Summer|Fall)\s+\d{4}\b|'\d{2}|\d{2,4}\s*(?:년|학년도)?\s*(?:1학기|2학기|봄|여름|가을)|\b(?:다음\s*학기|next\s*term|next\s*semester|군|입대|휴학|leave|military|fairfax|페어팩스|송도|songdo)\b/i
+
+function filterUntrustedModelConstraints(raw: Partial<GoalConstraints>, goalText: string): Partial<GoalConstraints> {
+  const hasAny = TERM_IN_TEXT.test(goalText)
+  if (!hasAny) return {}
+  const mentionedTerm = (t: string): boolean => {
+    const m = /^(Spring|Summer|Fall)\s+(\d{4})$/.exec(t)
+    if (!m) return false
+    const yy = m[2].slice(2)
+    return new RegExp(`\\b${m[1]}\\s+(?:${m[2]}|'${yy})\\b`, 'i').test(goalText) || goalText.includes(m[2])
+  }
+  return {
+    leaveTerms: (raw.leaveTerms ?? []).filter((t) => mentionedTerm(t) || /군|입대|휴학|leave|military|intern|인턴/i.test(goalText)),
+    fairfaxTerms: (raw.fairfaxTerms ?? []).filter((t) => mentionedTerm(t) || /fairfax|페어팩스/i.test(goalText)),
+    ...(raw.lastN && /fairfax|페어팩스|songdo|송도/i.test(goalText) ? { lastN: raw.lastN } : {}),
+  }
+}
 
 function compact(c: Candidate): CandidatePlan {
   return {
@@ -122,7 +140,7 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
   const advice = res.data
 
   // the model may have read leave terms / campus rules / a credit load that the parser missed: reschedule (no new call)
-  const fromModel = cleanModelConstraints(advice.constraints)
+  const fromModel = filterUntrustedModelConstraints(cleanModelConstraints(advice.constraints), req.goal)
   const merged = withoutCapped(mergeConstraints(fromGoal, fromModel), opts.termCaps)
   const perTerm = advice.constraints?.perTermCredits
   if (!merged.perTermCredits && typeof perTerm === 'number' && perTerm >= 6 && perTerm <= 18 && /\d{1,2}\s*(?:학점|credits?\b|cr\b)/i.test(req.goal)) merged.perTermCredits = perTerm
@@ -144,15 +162,29 @@ export async function runAnalysisV2(profile: AcademicProfile, goal: string, tran
 
   const strategies = validation.strategies.map((v) => v.strategy)
   const earliest = [...list].sort((a, b) => compareTerms(a.metrics.graduationTerm, b.metrics.graduationTerm))[0]?.strategy.id
-  const recommended = strategies.some((s) => s.id === advice.recommendation.strategyId) ? advice.recommendation : { strategyId: earliest ?? strategies[0]?.id ?? '', why: '' }
+  const validCodes = new Set([
+    ...knownProgramCodes(programId),
+    ...profile.attempts.map((a) => a.code),
+    ...strategies.flatMap((s) => s.semesters.flatMap((m) => m.courses.map((c) => c.code))),
+  ])
+  const stripUnknownCodes = (text: string): string => {
+    const unknown = codesInText(text).filter((c) => !validCodes.has(c))
+    return unknown.length > 0 ? '' : text
+  }
+  const cleanList = (xs: readonly string[]): string[] =>
+    xs.map(stripUnknownCodes).filter((x) => x && (lang2 === 'ko' || !HANGUL.test(x)))
+
+  const recommended = strategies.some((s) => s.id === advice.recommendation.strategyId)
+    ? { strategyId: advice.recommendation.strategyId, why: stripUnknownCodes(advice.recommendation.why) }
+    : { strategyId: earliest ?? strategies[0]?.id ?? '', why: '' }
   const response: StrategyResponse = {
     understanding: advice.understanding,
     constraints: advice.constraints,
     findings: notedNext.findings,
     strategies,
     recommendation: recommended,
-    nextActions: advice.nextActions,
-    advisorQuestions: notedNext.advisorQuestions,
+    nextActions: cleanList(advice.nextActions),
+    advisorQuestions: cleanList(notedNext.advisorQuestions),
   }
   return { ok: true, state: { goal: req.goal, lang: req.lang, context: req.context, response, validation, constraints, findings, meta: res.meta, repaired: false, repairRounds: 0, verification } }
 }

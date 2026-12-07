@@ -250,7 +250,7 @@ export function cleanModelConstraints(raw: unknown): Partial<GoalConstraints> {
 export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<GoalConstraints> | null): GoalConstraints {
   const m = fromModel ?? {}
   const uniq = (a: string[], b: string[] | undefined) => [...new Set([...a, ...(b ?? [])])]
-  const lastN = fromGoal.lastN ?? m.lastN
+  const lastN = fromGoal.noFairfax ? undefined : (fromGoal.lastN ?? m.lastN)
   const perTermCredits = fromGoal.perTermCredits ?? m.perTermCredits
   // the goal pinned the leave start ("after Spring 2027"): a model echo that starts earlier is a misreading
   const pinned = fromGoal.military?.start
@@ -264,10 +264,11 @@ export function mergeConstraints(fromGoal: GoalConstraints, fromModel?: Partial<
   }
   return {
     leaveTerms,
-    fairfaxTerms: uniq(fromGoal.fairfaxTerms, m.fairfaxTerms).sort(compareTerms),
+    fairfaxTerms: fromGoal.noFairfax ? [...fromGoal.fairfaxTerms] : uniq(fromGoal.fairfaxTerms, m.fairfaxTerms).sort(compareTerms),
     ...(lastN ? { lastN } : {}),
     ...(perTermCredits ? { perTermCredits } : {}),
     ...(military ? { military } : {}),
+    ...(fromGoal.noFairfax ? { noFairfax: true } : {}),
     ...(fromGoal.registered?.length ? { registered: fromGoal.registered } : {}),
   }
 }

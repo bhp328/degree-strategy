@@ -1,5 +1,5 @@
 import { computeStanding, isUpperLevel, validatePlan, type PrereqExpr, type PrereqMap } from '../lib/engine.ts'
-import { gradePoints } from '../lib/grades.ts'
+import { gradePoints, isPassingGrade, meetsMinGrade } from '../lib/grades.ts'
 import { matchesOption, matchesPattern } from '../lib/match.ts'
 import { compareTerms, formatTerm, nextTerm, parseTerm } from '../lib/terms.ts'
 import { KNOWN_ATTRIBUTES } from '../knowledge/attributes.ts'
@@ -71,13 +71,29 @@ const MAX_TERMS = 24
 
 /* ---------- 1. requirement slots ---------- */
 
-function passedOrTaking(profile: AcademicProfile): Set<string> {
-  const out = new Set<string>()
+/**
+ * Courses that have already passed or are in progress. Tracks best letter grade (and whether it's an untyped
+ * pass/transfer/in-progress) so prerequisite minGrade checks do not skip required retakes.
+ */
+function passedOrTaking(profile: AcademicProfile): Map<string, string | null> {
+  const out = new Map<string, string | null>()
   for (const a of profile.attempts) {
-    if (a.status === 'in_progress' || a.status === 'transfer' || a.status === 'test') out.add(a.code)
-    else if (a.status === 'completed' && (gradePoints(a.grade) ?? 0) > 0) out.add(a.code)
+    if (a.status === 'in_progress' || a.status === 'transfer' || a.status === 'test') {
+      if (!out.has(a.code)) out.set(a.code, a.grade ?? 'TR')
+    } else if (a.status === 'completed' && isPassingGrade(a.grade)) {
+      const prev = out.get(a.code)
+      if (prev === undefined || (gradePoints(a.grade) ?? 0) >= (gradePoints(prev) ?? 0)) out.set(a.code, a.grade)
+    }
   }
   return out
+}
+
+function hasPrereqCourse(have: ReadonlyMap<string, string | null>, code: string, minGrade?: string): boolean {
+  if (!have.has(code)) return false
+  if (!minGrade) return true
+  const g = have.get(code)
+  if (g === null) return true
+  return meetsMinGrade(g, minGrade)
 }
 
 /** Generic upper-level rules ("** 3~ to ** 6~") are covered by the 45-credit total, not by named slots. */
@@ -106,14 +122,14 @@ function exprCodes(e: PrereqExpr, out: string[] = []): string[] {
 }
 
 /** Codes a prerequisite expression still needs, given what the student has (first option of each "any"). */
-function missingFor(e: PrereqExpr, have: ReadonlySet<string>): string[] {
-  if (typeof e === 'string') return have.has(e) ? [] : [e]
+function missingFor(e: PrereqExpr, have: ReadonlyMap<string, string | null>): string[] {
+  if (typeof e === 'string') return hasPrereqCourse(have, e) ? [] : [e]
   if ('all' in e) return e.all.flatMap((x) => missingFor(x, have))
   if ('any' in e) {
     if (e.any.some((x) => missingFor(x, have).length === 0)) return []
     return e.any.length > 0 ? missingFor(e.any[0] as PrereqExpr, have) : []
   }
-  return have.has(e.code) ? [] : [e.code]
+  return hasPrereqCourse(have, e.code, e.minGrade) ? [] : [e.code]
 }
 
 /**
@@ -246,8 +262,9 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
       for (const code of candidates) {
         if (need <= 0) break
         planned.add(code)
-        slots.push({ code, credits: DEFAULT_CREDITS, satisfies: [b.title], kind: o.codes.includes(code) ? 'named' : 'pool', major, note: '' })
-        need -= o.unit === 'courses' ? 1 : DEFAULT_CREDITS
+        const cr = auditCredits(profile, code)
+        slots.push({ code, credits: cr, satisfies: [b.title], kind: o.codes.includes(code) ? 'named' : 'pool', major, note: '' })
+        need -= o.unit === 'courses' ? 1 : cr
       }
       // what code cannot pick (attribute rules, pools without known courses): an open slot the student fills in
       const what = [...o.patterns, ...o.attributes].join(', ') || b.title
@@ -277,13 +294,18 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
   // prerequisites that neither the record nor the plan covers yet
   for (let round = 0; round < 4; round++) {
     let grew = false
+    const withPlanned = new Map(have)
+    for (const p of planned) if (!withPlanned.has(p)) withPlanned.set(p, 'C')
     for (const s of [...slots]) {
       const e = prereqs[s.code]
       if (!e) continue
-      for (const m of missingFor(e, new Set([...have, ...planned]))) {
-        if (planned.has(m) || have.has(m)) continue
+      for (const m of missingFor(e, withPlanned)) {
+        if (planned.has(m)) continue
+        // skip only if `have` holds `m` with a passing grade that also meets this prerequisite's minGrade
+        if (missingFor(e, have).every((req) => req !== m) && have.has(m)) continue
         planned.add(m)
-        slots.push({ code: m, credits: DEFAULT_CREDITS, satisfies: [], kind: 'prereq', major: s.major, note: ko ? `${s.code}의 선수과목` : `prerequisite for ${s.code}` })
+        withPlanned.set(m, 'C')
+        slots.push({ code: m, credits: auditCredits(profile, m), satisfies: [], kind: 'prereq', major: s.major, note: ko ? `${s.code}의 선수과목` : `prerequisite for ${s.code}` })
         grew = true
       }
     }
@@ -305,7 +327,6 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
     slots.push({ code: freeCode(false), credits: DEFAULT_CREDITS, satisfies: [], kind: 'free', major: false, note: ko ? '자유 선택 과목' : 'free elective' })
     total += DEFAULT_CREDITS
   }
-  void free
   return slots
 }
 
@@ -333,11 +354,11 @@ function downstream(slots: readonly Slot[], prereqs: PrereqMap): Map<string, num
   return memo
 }
 
-function satisfied(e: PrereqExpr, have: ReadonlySet<string>, sameTerm: ReadonlySet<string>): boolean {
-  if (typeof e === 'string') return have.has(e)
+function satisfied(e: PrereqExpr, have: ReadonlyMap<string, string | null>, sameTerm: ReadonlySet<string>): boolean {
+  if (typeof e === 'string') return hasPrereqCourse(have, e)
   if ('all' in e) return e.all.every((x) => satisfied(x, have, sameTerm))
   if ('any' in e) return e.any.some((x) => satisfied(x, have, sameTerm))
-  return have.has(e.code) || (e.coreq === true && sameTerm.has(e.code))
+  return hasPrereqCourse(have, e.code, e.minGrade) || (e.coreq === true && sameTerm.has(e.code))
 }
 
 const KIND_RANK: Record<Slot['kind'], number> = { prereq: 0, named: 1, pool: 2, open: 3, upper: 4, free: 5 }
@@ -407,7 +428,7 @@ export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slo
         taken.push({ code: s.code, credits: s.credits, why: s.note, satisfies: s.satisfies })
       } else continue
     }
-    for (const x of taken) have.add(x.code)
+    for (const x of taken) have.set(x.code, 'C')
     const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
     semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
   }
@@ -530,7 +551,7 @@ export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
     })
     if (out.length >= max) break
   }
-  return out.sort((a, b) => compareTerms(a.metrics.graduationTerm, b.metrics.graduationTerm) || 0)
+  return out.sort((a, b) => compareTerms(a.metrics.graduationTerm, b.metrics.graduationTerm))
 }
 
 /** Next study term from the student's record (re-exported for the v2 pipeline). */

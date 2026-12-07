@@ -63,7 +63,10 @@ export function toConstraints(a: QuickAnswers, nextTerm: string): GoalConstraint
   }
   if (a.fairfax === 'lastTwo') c.lastN = { n: 2, campus: 'Fairfax' }
   if (a.fairfax === 'no') c.noFairfax = true
-  if (a.fairfax === 'term' && a.fairfaxTerm && !c.leaveTerms.includes(a.fairfaxTerm)) c.fairfaxTerms = [a.fairfaxTerm]
+  if (a.fairfax === 'term' && a.fairfaxTerm && !c.leaveTerms.includes(a.fairfaxTerm)) {
+    const nextRegular = nextTerms(a.fairfaxTerm, 1, { includeSummer: false }).map(formatTerm)[0]
+    c.fairfaxTerms = nextRegular && !c.leaveTerms.includes(nextRegular) ? [a.fairfaxTerm, nextRegular] : [a.fairfaxTerm]
+  }
   if (a.load) c.perTermCredits = a.load
   return c
 }

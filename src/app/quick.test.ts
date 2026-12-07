@@ -10,7 +10,7 @@ test('military without a length: 3 regular terms from the start, marked assumed'
 test('fairfax and load answers become planner constraints', () => {
   const c = toConstraints({ ...defaultAnswers(), fairfax: 'lastTwo', load: 12 }, 'Fall 2026')
   expect(c).toMatchObject({ leaveTerms: [], lastN: { n: 2, campus: 'Fairfax' }, perTermCredits: 12 })
-  expect(toConstraints({ ...defaultAnswers(), fairfax: 'term', fairfaxTerm: 'Fall 2027' }, 'Fall 2026').fairfaxTerms).toEqual(['Fall 2027'])
+  expect(toConstraints({ ...defaultAnswers(), fairfax: 'term', fairfaxTerm: 'Fall 2027' }, 'Fall 2026').fairfaxTerms).toEqual(['Fall 2027', 'Spring 2028'])
 })
 
 test('a Fairfax term that is also a leave term is dropped', () => {

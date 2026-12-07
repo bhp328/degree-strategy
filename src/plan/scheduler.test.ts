@@ -94,6 +94,22 @@ describe('real-audit shapes (a CDS student with a registered next term)', () => 
     const rows = schedule({ ...input(merged), startTerm: 'Spring 2027' }, POLICIES.standard)
     expect(rows[0]?.courses.slice(0, 2).map((c) => c.code)).toEqual(['CDS 302', 'ENGH 201'])
   })
+
+  test('auditor B4/B5 regressions: P-graded course counts as passed and low grade triggers retake before dependent', () => {
+    const pPass: AcademicProfile = {
+      ...profile,
+      attempts: [...profile.attempts.filter((a) => a.code !== 'ECON 103'), { code: 'ECON 103', title: 'Micro', credits: 3, grade: 'P', term: 'Fall 2025', status: 'completed' }],
+    }
+    const slotsPass = requirementSlots({ ...input(), profile: pPass, prereqs: { 'ECON 330': { code: 'ECON 103', minGrade: 'C' } } })
+    expect(slotsPass.some((s) => s.code === 'ECON 103')).toBe(false)
+
+    const pLow: AcademicProfile = {
+      ...profile,
+      attempts: [...profile.attempts.filter((a) => a.code !== 'ECON 103'), { code: 'ECON 103', title: 'Micro', credits: 3, grade: 'D', term: 'Fall 2025', status: 'completed' }],
+    }
+    const slotsLow = requirementSlots({ ...input(), profile: pLow, prereqs: { 'ECON 330': { code: 'ECON 103', minGrade: 'C' } } })
+    expect(slotsLow.some((s) => s.code === 'ECON 103')).toBe(true)
+  })
 })
 
 describe('schedule', () => {
