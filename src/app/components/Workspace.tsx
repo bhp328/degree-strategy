@@ -6,7 +6,7 @@ import { courseDiffCount } from '../../ai/diff'
 import { orderFindings } from '../findingOrder'
 import { addNextSemester, startTermFor, undecidedCredits } from '../plan'
 import { useStore } from '../store'
-import { Brand, ErrorBanner, Utility } from './Chrome'
+import { Brand, ErrorBanner, StepBar, Utility } from './Chrome'
 import { Compare } from './Compare'
 import { FindingList } from './Findings'
 import { BASES, IconSend, Source, Sq } from './Glyphs'
@@ -18,6 +18,7 @@ import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
+import { fastest, regularTermsLater } from '../planStrip'
 import { MajorNotice } from './MajorNotice'
 import { LINKS } from '../help'
 
@@ -32,6 +33,13 @@ export function Workspace() {
   const findings = orderFindings([...s.localFindings, ...(s.analysis?.findings ?? [])])
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
   const undecided = strategy ? undecidedCredits(strategy) : 0
+  const graded = s.strategies.flatMap((plan) => {
+    const g = s.evals.get(plan.id)?.gradTerm
+    return g ? [{ plan, graduationTerm: g }] : []
+  })
+  const quickest = fastest(graded)
+  const behind = quickest && evaluation?.gradTerm && quickest.plan.id !== strategy?.id ? regularTermsLater(quickest.graduationTerm, evaluation.gradTerm) : 0
+  const lost = behind > 0 && quickest ? (s.lang === 'ko' ? `이 계획대로면 "${quickest.plan.name}"보다 ${behind}학기 늦게 졸업해요 (${quickest.graduationTerm} → ${evaluation?.gradTerm}).` : `With this plan you graduate ${behind} semester${behind > 1 ? 's' : ''} later than "${quickest.plan.name}" (${quickest.graduationTerm} → ${evaluation?.gradTerm}).`) : ''
   const headline = headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
 
   return <div className="app">
@@ -57,7 +65,9 @@ export function Workspace() {
         retryLabel={t('err.retry')} onClose={s.dismissError} closeLabel={t('err.dismiss')} /> : null}
       {s.error ? <ConsentPrompt lang={s.lang} disabled={!!s.busy} onContinue={() => { const last = [...s.history].reverse().find((m) => m.role === 'user'); s.dismissError(); if (s.error?.scope === 'revise' && last) void s.sendRevise(last.text); else void s.runAnalyze(s.goal) }} /> : null}
       <header className="top">
+        <StepBar at={3} />
         <h1 className="h1" aria-live="polite">{headline}</h1>
+        {lost ? <p className="loss">{lost}</p> : null}
         {rec && s.analysis?.recommendWhy ? <details className="recommend"><summary>{t('ws.recommended')} · {rec.name}</summary><p>{s.analysis.recommendWhy}</p></details> : null}
         <p className="validation-note">{t('ws.validated')}</p>
         {undecided > 0 ? <p className="undecided">{t('ws.codeFillLine', { n: undecided })}</p> : null}

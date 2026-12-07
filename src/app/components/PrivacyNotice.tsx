@@ -123,12 +123,14 @@ const SEND = {
     store: '이름·학번을 뺀 학업 정보(과목·성적·요건, 고른 답, 만든 계획)를 365일 동안 저장해 전공 지원을 넓히고 결과를 개선하는 데 쓰는 데 동의해요',
     req: '필수',
     note: '동의하지 않아도 AI 없는 계획은 볼 수 있어요. 저장한 정보는 언제든 "내 저장 데이터 삭제"로 지울 수 있어요.',
+    open: 'AI로 계획을 고치려면 필수 동의 2개가 필요해요',
   },
   en: {
     send: 'I agree to send my credit information without my name or ID (courses, grades, remaining requirements) to the AI server for advice',
     store: 'I agree that my academic data without my name or ID (courses, grades, requirements, my answers and plans) is kept for 365 days to support more majors and improve results',
     req: 'required',
     note: 'Without these you can still see the plans built without AI. You can delete saved data any time with "Delete my saved data".',
+    open: 'Changing plans with AI needs 2 required consents',
   },
 }
 
@@ -137,7 +139,7 @@ export function SendConsent({ lang, disabled, compact }: { lang: Lang; disabled?
   const t = SEND[lang === 'ko' ? 'ko' : 'en']
   const [send, setSend] = useSendConsent()
   const [store, setStore] = useStoreConsent()
-  return (
+  const boxes = (
     <div className={`send-consents${compact ? ' compact' : ''}`}>
       <label className={`send-consent${compact ? ' compact' : ''}`}>
         <input type="checkbox" checked={send} disabled={disabled} onChange={(e) => setSend(e.target.checked)} />
@@ -155,5 +157,14 @@ export function SendConsent({ lang, disabled, compact }: { lang: Lang; disabled?
       </label>
       {!(send && store) && !compact ? <small className="muted consent-note">{t.note}</small> : null}
     </div>
+  )
+  // in the chat dock the two long checkboxes would cover a third of a phone screen: one line until opened
+  return compact ? (
+    <details className="consent-fold">
+      <summary>{t.open}</summary>
+      {boxes}
+    </details>
+  ) : (
+    boxes
   )
 }

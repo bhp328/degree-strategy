@@ -125,7 +125,7 @@ export interface Store {
   /** First term a plan may use. */
   nextTerm: string
   /** Code-built plans under the current tap answers (instant, no AI). */
-  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number; openCredits: number }[]
+  preview: { id: string; name: string; graduationTerm: string; terms: number; summers: number; maxLoad: number; openCredits: number; strip: { term: string; kind: string; campus: string }[] }[]
   /* derived */
   prereqs: PrereqMap
   baseline: Strategy | null
@@ -336,7 +336,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setDocs([])
     reset()
     setGoalState('')
-    setStage('profile')
+    setStage('goal') // results first: the sample skips the profile check
+    window.scrollTo?.(0, 0)
   }, [reset])
 
   const manualProfile = useCallback(() => {
@@ -415,7 +416,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const preview = useMemo(() => {
     if (!profile || !nextTerm) return []
     try {
-      return codePlans(profile, '', { lang, preset, termCaps }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics }))
+      return codePlans(profile, '', { lang, preset, termCaps }).candidates.map((c) => ({ id: c.strategy.id, name: c.strategy.name, ...c.metrics, strip: c.strategy.semesters.map((m) => ({ term: m.term, kind: m.kind, campus: m.campus })) }))
     } catch {
       return []
     }

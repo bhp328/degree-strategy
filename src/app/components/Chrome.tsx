@@ -130,3 +130,20 @@ export function ErrorBanner({ text, onRetry, retryLabel, onClose, closeLabel }: 
     </div>
   )
 }
+
+/** "1/3" progress: record -> pick answers -> results. Shown on landing/profile (1), goal (2) and workspace (3). */
+export function StepBar({ at }: { at: 1 | 2 | 3 }) {
+  const { lang } = useStore()
+  const names = lang === 'ko' ? ['내 기록', '조건 고르기', '결과'] : ['Your record', 'Pick answers', 'Results']
+  return (
+    <ol className="stepbar" aria-label={lang === 'ko' ? `3단계 중 ${at}단계` : `Step ${at} of 3`}>
+      <li className="stepbar-n num" aria-hidden="true">{at}/3</li>
+      {names.map((n, i) => (
+        <li key={n} className={i + 1 === at ? 'on' : i + 1 < at ? 'done' : ''} aria-current={i + 1 === at ? 'step' : undefined}>
+          <i aria-hidden="true" />
+          <span>{n}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
