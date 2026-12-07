@@ -1,9 +1,11 @@
-# 다음 행동 (2026-12-07, Antigravity 검수·수정 완료 · 재배포 전)
+# 다음 행동 (2026-12-07, Swarm 개선 + Claude 독립 검수 완료 · 재배포 전)
 
-- **다음 행동 1개**: 사용자가 디자인 방향 3개(현재 통합 리파인 vs 시안 A 에디토리얼 원페이지 `design/mockups/r4-editorial-focus.html` vs 시안 B 학기 보드 `design/mockups/r4-canvas-board.html`) 중 선택하고, 재배포(`scripts/deploy-beta.sh --go`) 여부를 승인한다. 완료 기준: 선택된 방향 반영(또는 현 리파인 유지) 후 사용자 승인 받아 재배포하고 Brave에서 수정된 PDF·AI 상담 재확인.
+- **다음 행동 1개**: 사용자가 디자인 갤러리(`http://127.0.0.1:5183/design/mockups/index.html`, 로컬 서버 실행 중)에서 디자인 3안(현재 통합 리파인 / 시안 A / 시안 B)을 비교 선택하고, 재배포(`scripts/deploy-beta.sh --go`) 여부를 승인한다. 완료 기준: 선택된 방향 반영(또는 현 상태 유지) 후 사용자 승인 받아 재배포하고 Brave에서 실제 PDF·AI 상담 확인.
 - **완료 (2026-12-07, 미배포)**:
-  - Brave AI 상담 PDF 3건 검수 완료 및 결함 수정(커밋 `7e9bb1c`): `지도교수` → `Academic Advisor` 용어 통일, `PrintSheet`에 AI 추천 이유·전략 요약 추가, 여름 없는 계획의 무관한 여름 경고 제거 및 개설/상급/6-7·7-8 질문 중복 제거, AI 프롬프트에 `standard` 내부 ID 금지·`~해요` 어투 통일, GMU 공식 여름 상한 14학점(AP.1.2)·송도 5주 세션 12학점 유지 + 9–12학점 집중 부담 경고 추가, `Workspace.tsx:66` v1 `runAnalyze` → `runAdvise` 수정, EN 단수/복수(`1 term earlier`) 수정.
-  - 2/3↔3/3 통합 UI·모바일 390px·KO/EN 실사 개선 및 새 디자인 시안 2종(`r4-editorial-focus.html`, `r4-canvas-board.html`) 제작 완료. 테스트 309 통과, `tsc -b`·`vite build` 통과, 데스크톱 1440px·모바일 390px(KO/EN) 콘솔·네트워크·가로 넘침 0건 확인.
+  - 웹검색 기반 학비·수강신청 마감 규정 반영 (`4e6b525`): 12–16학점 정규 등록금 구간(>16학점 초과 비용), 여름 별도 학비, **Fairfax 3학기 이상 시 본교 Out-of-State 학비 전환**(2학기만 송도 학비 적용), Waitlist 48시간 이메일 오버라이드 및 대체과목 Plan B (`src/plan/costAndBackup.ts` + Compare/Workspace/PrintSheet/AI 프롬프트 연동), Patriot Web `Student Self-Service → Student Dashboard → Additional Links` PDF 경로 안내 수정.
+  - Claude Opus 5.5 독립 검수 및 P0/P1 버그 수정 (`cfba8c8`): 모델 constraint echo 차단·`noFairfax` 보존, Fairfax "학기 지정" 2학기 배치, `P/S` 이수 인정 + `minGrade` 재수강 반영, 과목별 실제 학점(1cr/4cr) 슬롯 반영, `nextActions`/`advisorQuestions`/`recommendation.why` 미검증 코드 필터링.
+  - 원클릭 디자인 갤러리 (`2099f10`): `design/mockups/index.html` 생성 (데스크톱/390px 토글 + 3개 안 실시간 전환). `npm test` 320 통과, `tsc -b`·`vite build`·브라우저(KO/EN, 1440px/390px) 통과.
+- **독립 검수 후속 과제(사용자 결정 대기)**: ① `src/knowledge/programs.json` CDS 전체 선수과목·실제 개설표 보강, ② 채팅 수정(`sendRevise`)을 v2 코드 재계산 구조로 통합 + v1 레거시 제거, ③ 서버 측 `consent` 강제·한글 이름 스크럽·Turnstile hostname 확인.
 - 진행 중이던 작업: 없음. 브랜치 `rebuild`, **재배포 전** (현재 배포 버전 `b8f56029`), 푸시 안 함.
 - 인계 문서: `docs/HANDOFF-ANTIGRAVITY.md`, 규칙: `AGENTS.md`.
 
