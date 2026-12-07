@@ -1,0 +1,354 @@
+import { computeStanding, isUpperLevel, validatePlan, type PrereqExpr, type PrereqMap } from '../lib/engine.ts'
+import { gradePoints } from '../lib/grades.ts'
+import { matchesOption, matchesPattern } from '../lib/match.ts'
+import { compareTerms, formatTerm, nextTerm, parseTerm } from '../lib/terms.ts'
+import type { AcademicProfile, RequirementBlock, StillNeededOption } from '../lib/types.ts'
+import type { GoalConstraints, RuleCampus } from '../ai/constraints.ts'
+import type { Claim, Strategy, StrategyCourse, StrategySemester } from '../ai/schema.ts'
+
+/**
+ * v2 planner (docs/DESIGN-v2.md): code builds the semester plans, the AI only advises.
+ *  1. requirementSlots: open "take at least" audit rules -> concrete courses (explicit codes, then program codes that
+ *     match a pool pattern), missing prerequisites, then FREE slots for pools/attributes code cannot pick and for the
+ *     120 / 45 upper-level totals.
+ *  2. schedule: topological order (longest downstream prerequisite chain first) + greedy fill under a load policy,
+ *     leave terms, Fairfax terms and "last N terms" campus rules.
+ *  3. candidates: several policies, de-duplicated by their term structure, so the options really differ.
+ * Course offerings are unknown: every course is assumed to be offered every regular term (labelled).
+ */
+
+export interface Slot {
+  code: string
+  credits: number
+  /** Requirement block titles this course is meant to satisfy. */
+  satisfies: string[]
+  kind: 'named' | 'pool' | 'prereq' | 'open' | 'upper' | 'free'
+  /** Belongs to the declared major (scheduled earlier by the major-first policy). */
+  major: boolean
+  /** Human note on why it is in the plan (requirement text for open slots). */
+  note: string
+}
+
+export interface ScheduleInput {
+  profile: AcademicProfile
+  constraints: GoalConstraints
+  prereqs: PrereqMap
+  /** First term that may hold planned courses ("Fall 2026"). */
+  startTerm: string
+  studentCampus: RuleCampus | null
+  lang: 'ko' | 'en'
+  /** Course codes from the program knowledge base, used to pick concrete courses for pool rules. */
+  programCodes?: ReadonlySet<string>
+}
+
+export type PolicyId = 'standard' | 'fast' | 'light' | 'major-first' | 'goal'
+
+export interface Policy {
+  id: PolicyId
+  /** Credit cap for fall/spring terms. */
+  load: number
+  /** Credits per summer term (0 = no summer). */
+  summer: number
+  majorFirst: boolean
+}
+
+export const POLICIES: Record<PolicyId, Policy> = {
+  standard: { id: 'standard', load: 15, summer: 0, majorFirst: false },
+  fast: { id: 'fast', load: 18, summer: 6, majorFirst: false },
+  light: { id: 'light', load: 12, summer: 0, majorFirst: false },
+  'major-first': { id: 'major-first', load: 15, summer: 0, majorFirst: true },
+  goal: { id: 'goal', load: 15, summer: 0, majorFirst: false },
+}
+
+const DEFAULT_CREDITS = 3
+const MAX_TERMS = 24
+
+/* ---------- 1. requirement slots ---------- */
+
+function passedOrTaking(profile: AcademicProfile): Set<string> {
+  const out = new Set<string>()
+  for (const a of profile.attempts) {
+    if (a.status === 'in_progress' || a.status === 'transfer' || a.status === 'test') out.add(a.code)
+    else if (a.status === 'completed' && (gradePoints(a.grade) ?? 0) > 0) out.add(a.code)
+  }
+  return out
+}
+
+/** Generic upper-level rules ("** 3~ to ** 6~") are covered by the 45-credit total, not by named slots. */
+const isGenericLevelRule = (o: StillNeededOption): boolean => o.codes.length === 0 && o.patterns.length > 0 && o.patterns.every((p) => /^\*/.test(p.trim()))
+
+function openBlocksWithMajor(blocks: readonly RequirementBlock[], inMajor = false, out: { b: RequirementBlock; major: boolean }[] = []) {
+  for (const b of blocks) {
+    const major = inMajor || b.kind === 'major'
+    if (b.status !== 'complete') out.push({ b, major })
+    openBlocksWithMajor(b.children, major, out)
+  }
+  return out
+}
+
+const levelOfPool = (o: StillNeededOption): number => {
+  const digits = o.patterns.flatMap((p) => [...p.matchAll(/(\d)(?:XX|~|--)/gi)].map((m) => Number(m[1])))
+  return digits.length > 0 ? Math.min(...digits) : 1
+}
+
+function exprCodes(e: PrereqExpr, out: string[] = []): string[] {
+  if (typeof e === 'string') out.push(e)
+  else if ('all' in e) for (const x of e.all) exprCodes(x, out)
+  else if ('any' in e) for (const x of e.any) exprCodes(x, out)
+  else out.push(e.code)
+  return out
+}
+
+/** Codes a prerequisite expression still needs, given what the student has (first option of each "any"). */
+function missingFor(e: PrereqExpr, have: ReadonlySet<string>): string[] {
+  if (typeof e === 'string') return have.has(e) ? [] : [e]
+  if ('all' in e) return e.all.flatMap((x) => missingFor(x, have))
+  if ('any' in e) {
+    if (e.any.some((x) => missingFor(x, have).length === 0)) return []
+    return e.any.length > 0 ? missingFor(e.any[0] as PrereqExpr, have) : []
+  }
+  return have.has(e.code) ? [] : [e.code]
+}
+
+export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' | 'programCodes' | 'lang'>): Slot[] {
+  const { profile, prereqs } = inp
+  const ko = inp.lang === 'ko'
+  const have = passedOrTaking(profile)
+  const inProgress = profile.attempts.filter((a) => a.status === 'in_progress')
+  const slots: Slot[] = []
+  const planned = new Set<string>()
+  let free = { low: 100, up: 300 }
+  const freeCode = (upper: boolean) => (upper ? `FREE ${free.up++}` : `FREE ${free.low++}`)
+
+  for (const { b, major } of openBlocksWithMajor(profile.requirements)) {
+    for (const o of b.stillNeeded.options) {
+      if (o.mode !== 'atLeast' || isGenericLevelRule(o)) continue
+      const listed = new Set(b.courses.map((c) => c.code))
+      // in-progress courses the audit has not applied yet, and courses already chosen for another rule
+      let got = 0
+      for (const a of inProgress) if (!listed.has(a.code) && matchesOption(a.code, o) === true) got += o.unit === 'courses' ? 1 : a.credits
+      for (const s of slots) if (s.kind !== 'free' && s.kind !== 'upper' && matchesOption(s.code, o) === true) got += o.unit === 'courses' ? 1 : s.credits
+      let need = o.quantity - got
+      if (need <= 0) continue
+      const pool = [...(inp.programCodes ?? [])].filter((c) => o.patterns.some((p) => matchesPattern(c, p) === true)).sort()
+      const candidates = [...o.codes, ...pool].filter((c, i, a) => a.indexOf(c) === i && !have.has(c) && !planned.has(c))
+      for (const code of candidates) {
+        if (need <= 0) break
+        planned.add(code)
+        slots.push({ code, credits: DEFAULT_CREDITS, satisfies: [b.title], kind: o.codes.includes(code) ? 'named' : 'pool', major, note: '' })
+        need -= o.unit === 'courses' ? 1 : DEFAULT_CREDITS
+      }
+      // what code cannot pick (attribute rules, pools without known courses): an open slot the student fills in
+      const what = [...o.patterns, ...o.attributes].join(', ') || b.title
+      while (need > 0) {
+        const upper = levelOfPool(o) >= 3
+        slots.push({ code: freeCode(upper), credits: DEFAULT_CREDITS, satisfies: [b.title], kind: 'open', major, note: ko ? `${b.title}: ${what} 중 1과목 (직접 선택)` : `${b.title}: one course from ${what} (your choice)` })
+        need -= o.unit === 'courses' ? 1 : DEFAULT_CREDITS
+      }
+    }
+  }
+
+  // prerequisites that neither the record nor the plan covers yet
+  for (let round = 0; round < 4; round++) {
+    let grew = false
+    for (const s of [...slots]) {
+      const e = prereqs[s.code]
+      if (!e) continue
+      for (const m of missingFor(e, new Set([...have, ...planned]))) {
+        if (planned.has(m) || have.has(m)) continue
+        planned.add(m)
+        slots.push({ code: m, credits: DEFAULT_CREDITS, satisfies: [], kind: 'prereq', major: s.major, note: ko ? `${s.code}의 선수과목` : `prerequisite for ${s.code}` })
+        grew = true
+      }
+    }
+    if (!grew) break
+  }
+
+  // credit totals: upper-level first, then free electives up to 120
+  const base = validatePlan(profile, [], { prereqs })
+  let total = base.projectedTotalCredits + slots.reduce((n, s) => n + s.credits, 0)
+  let upper = base.projectedUpperCredits + slots.filter((s) => isUpperLevel(s.code) || /^FREE 3/.test(s.code)).reduce((n, s) => n + s.credits, 0)
+  while (upper < 45) {
+    slots.push({ code: freeCode(true), credits: DEFAULT_CREDITS, satisfies: [], kind: 'upper', major: false, note: ko ? '300·400 단위 선택 과목' : 'upper-level elective' })
+    upper += DEFAULT_CREDITS
+    total += DEFAULT_CREDITS
+  }
+  while (total < 120) {
+    slots.push({ code: freeCode(false), credits: DEFAULT_CREDITS, satisfies: [], kind: 'free', major: false, note: ko ? '자유 선택 과목' : 'free elective' })
+    total += DEFAULT_CREDITS
+  }
+  void free
+  return slots
+}
+
+/* ---------- 2. scheduling ---------- */
+
+/** Number of slots that (transitively) wait on this code: longer chains go first. */
+function downstream(slots: readonly Slot[], prereqs: PrereqMap): Map<string, number> {
+  const codes = new Set(slots.map((s) => s.code))
+  const children = new Map<string, string[]>()
+  for (const s of slots) {
+    const e = prereqs[s.code]
+    if (!e) continue
+    for (const p of exprCodes(e)) if (codes.has(p)) children.set(p, [...(children.get(p) ?? []), s.code])
+  }
+  const memo = new Map<string, number>()
+  const depth = (c: string, seen: Set<string>): number => {
+    if (memo.has(c)) return memo.get(c) as number
+    if (seen.has(c)) return 0
+    seen.add(c)
+    const d = Math.max(0, ...(children.get(c) ?? []).map((k) => 1 + depth(k, seen)))
+    memo.set(c, d)
+    return d
+  }
+  for (const c of codes) depth(c, new Set())
+  return memo
+}
+
+function satisfied(e: PrereqExpr, have: ReadonlySet<string>, sameTerm: ReadonlySet<string>): boolean {
+  if (typeof e === 'string') return have.has(e)
+  if ('all' in e) return e.all.every((x) => satisfied(x, have, sameTerm))
+  if ('any' in e) return e.any.some((x) => satisfied(x, have, sameTerm))
+  return have.has(e.code) || (e.coreq === true && sameTerm.has(e.code))
+}
+
+const KIND_RANK: Record<Slot['kind'], number> = { prereq: 0, named: 1, pool: 2, open: 3, upper: 4, free: 5 }
+
+export function schedule(inp: ScheduleInput, policy: Policy, slots: readonly Slot[] = requirementSlots(inp)): StrategySemester[] {
+  const c = inp.constraints
+  const load = policy.id === 'goal' && c.perTermCredits ? Math.max(6, Math.min(18, c.perTermCredits)) : policy.load
+  const depth = downstream(slots, inp.prereqs)
+  const order = [...slots].sort(
+    (a, b) =>
+      (depth.get(b.code) ?? 0) - (depth.get(a.code) ?? 0) ||
+      (policy.majorFirst ? Number(b.major) - Number(a.major) : 0) ||
+      KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
+      // lower-level free credits before upper-level ones keeps early terms realistic
+      a.code.localeCompare(b.code),
+  )
+  const have = passedOrTaking(inp.profile)
+  const left = [...order]
+  const semesters: StrategySemester[] = []
+  const home: RuleCampus = inp.studentCampus ?? 'Fairfax'
+  let t = parseTerm(inp.startTerm)
+  for (let i = 0; t && left.length > 0 && i < MAX_TERMS; i++, t = nextTerm(t, { includeSummer: true })) {
+    const term = formatTerm(t)
+    const summer = t.season === 'Summer'
+    if (c.leaveTerms.includes(term)) {
+      if (!summer) semesters.push({ term, campus: 'None', kind: 'leave', courses: [] })
+      continue
+    }
+    const cap = summer ? policy.summer : load
+    if (cap <= 0) continue
+    // no summer classes right before or after a leave term (military service, leave of absence)
+    if (summer) {
+      const prev = formatTerm({ season: 'Spring', year: t.year })
+      const next = formatTerm({ season: 'Fall', year: t.year })
+      if (c.leaveTerms.includes(prev) || c.leaveTerms.includes(next)) continue
+    }
+    const taken: StrategyCourse[] = []
+    const sameTerm = new Set<string>()
+    let credits = 0
+    for (const s of [...left]) {
+      if (credits + s.credits > cap) continue
+      const e = inp.prereqs[s.code]
+      if (e && !satisfied(e, have, sameTerm)) continue
+      taken.push({ code: s.code, credits: s.credits, why: s.note, satisfies: s.satisfies, ...(s.kind === 'open' || s.kind === 'upper' || s.kind === 'free' ? { source: 'code-fill' as const } : {}) })
+      sameTerm.add(s.code)
+      credits += s.credits
+      left.splice(left.indexOf(s), 1)
+    }
+    if (taken.length === 0) {
+      // every remaining slot waits on a prerequisite that cannot be met: place the next one anyway (flagged by validation)
+      if (!summer && left[0]) {
+        const s = left.shift() as Slot
+        taken.push({ code: s.code, credits: s.credits, why: s.note, satisfies: s.satisfies })
+      } else continue
+    }
+    for (const x of taken) have.add(x.code)
+    const campus: StrategySemester['campus'] = c.fairfaxTerms.includes(term) ? 'Fairfax' : home
+    semesters.push({ term, campus, kind: summer ? 'summer' : 'study', courses: taken })
+  }
+  return applyLastN(semesters, c)
+}
+
+/** "Last N regular study terms on campus X": set them after the graduation term is known. */
+function applyLastN(rows: StrategySemester[], c: GoalConstraints): StrategySemester[] {
+  if (!c.lastN) return rows
+  let n = c.lastN.n
+  const out = [...rows]
+  for (let i = out.length - 1; i >= 0 && n > 0; i--) {
+    const m = out[i] as StrategySemester
+    if (m.kind !== 'study') continue
+    out[i] = { ...m, campus: c.lastN.campus }
+    n--
+  }
+  return out
+}
+
+/* ---------- 3. candidates ---------- */
+
+export interface Metrics {
+  graduationTerm: string
+  terms: number
+  summers: number
+  maxLoad: number
+  openCredits: number
+}
+
+export function metricsOf(semesters: readonly StrategySemester[]): Metrics {
+  const study = semesters.filter((m) => m.courses.length > 0)
+  const credits = (m: StrategySemester) => m.courses.reduce((n, x) => n + x.credits, 0)
+  return {
+    graduationTerm: study.at(-1)?.term ?? '',
+    terms: study.length,
+    summers: study.filter((m) => m.kind === 'summer').length,
+    maxLoad: Math.max(0, ...study.filter((m) => m.kind !== 'summer').map(credits)),
+    openCredits: study.flatMap((m) => m.courses).filter((x) => x.source === 'code-fill').reduce((n, x) => n + x.credits, 0),
+  }
+}
+
+const NAMES: Record<PolicyId, { ko: [string, string]; en: [string, string] }> = {
+  standard: { ko: ['표준 속도', '학기당 15학점, 여름학기 없이 졸업'], en: ['Steady pace', '15 credits a term, no summer'] },
+  fast: { ko: ['빠른 졸업', '학기당 최대 18학점과 여름학기로 졸업을 당김'], en: ['Graduate sooner', 'Up to 18 credits and summer terms'] },
+  light: { ko: ['가벼운 부담', '학기당 12학점, 성적·병행 활동에 여유'], en: ['Lighter load', '12 credits a term, room for grades and other work'] },
+  'major-first': { ko: ['전공 먼저', '전공 요건을 앞 학기에 몰아 일찍 끝냄'], en: ['Major first', 'Front-loads major requirements'] },
+  goal: { ko: ['내 목표 맞춤', '말한 학점 선호를 그대로 반영'], en: ['Your stated pace', 'Uses the credit load you asked for'] },
+}
+
+const signature = (rows: readonly StrategySemester[]): string => rows.map((m) => `${m.term}:${m.courses.length}:${m.kind}`).join('|')
+const majorSignature = (rows: readonly StrategySemester[]): string => rows.map((m) => m.courses.filter((x) => !x.source).map((x) => x.code).sort().join(',')).join('|')
+
+export interface Candidate {
+  policy: PolicyId
+  strategy: Strategy
+  metrics: Metrics
+}
+
+/** 3-5 different plans. Policies whose plan matches an earlier one (same terms and same course placement) are dropped. */
+export function candidates(inp: ScheduleInput, max = 5): Candidate[] {
+  const slots = requirementSlots(inp)
+  const ids: PolicyId[] = inp.constraints.perTermCredits ? ['goal', 'fast', 'light', 'major-first', 'standard'] : ['standard', 'fast', 'light', 'major-first']
+  const out: Candidate[] = []
+  const seen = new Set<string>()
+  const lang = inp.lang
+  const assumption: Claim = { text: lang === 'ko' ? '모든 과목이 매 학기 열린다고 가정했어요. 개설 여부는 확인이 필요해요.' : 'Assumes every course is offered every term. Check the schedule.', basis: 'assumption' }
+  for (const id of ids) {
+    const rows = schedule(inp, POLICIES[id], slots)
+    const key = `${signature(rows)}#${majorSignature(rows)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const metrics = metricsOf(rows)
+    const [name, thesis] = NAMES[id][lang]
+    out.push({
+      policy: id,
+      metrics,
+      strategy: { id: `s${out.length + 1}`, name, thesis, semesters: rows, pros: [], cons: [], risks: [assumption], graduationTermClaim: metrics.graduationTerm },
+    })
+    if (out.length >= max) break
+  }
+  return out.sort((a, b) => compareTerms(a.metrics.graduationTerm, b.metrics.graduationTerm) || 0)
+}
+
+/** Next study term from the student's record (re-exported for the v2 pipeline). */
+export const standingOf = computeStanding

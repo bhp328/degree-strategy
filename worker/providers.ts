@@ -310,7 +310,8 @@ async function callPatriot(env: Env, model: string, req: LlmRequest, fetchFn: ty
           { role: 'system', content: req.system },
           { role: 'user', content: req.user },
         ],
-        max_completion_tokens: req.maxOutputTokens,
+        // reasoning tokens count against this limit on GPT-5.x: leave room for them on top of the answer
+        max_completion_tokens: Math.min(req.maxOutputTokens * 2 + 4000, 64_000),
         ...extra,
       }),
       signal: signal(),
