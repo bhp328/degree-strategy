@@ -40,7 +40,7 @@ say "3. Existing resources"
 DBID=$(W d1 list --json 2>/dev/null | js "console.log((j.find(d=>d.name==='$NAME')||{}).uuid??'')")
 echo "  D1 $NAME: ${DBID:-not created}"
 WID=$(api "https://api.cloudflare.com/client/v4/accounts/$ACC/challenges/widgets" | js "console.log((j.result||[]).find(w=>(w.domains||[]).includes('$HOST'))?.sitekey??'')")
-echo "  Turnstile widget for $HOST: ${WID:+exists}${WID:-not created}"
+if [ -n "$WID" ]; then echo "  Turnstile widget for $HOST: exists"; else echo "  Turnstile widget for $HOST: not created"; fi
 
 if [ $GO -eq 0 ]; then echo; echo "Check done. Nothing changed. Run with --go to deploy."; exit 0; fi
 
