@@ -92,10 +92,11 @@ const L = {
     plansOnly: '계획만 보기',
     profile: '프로필 확인',
     credits: '취득',
+    inprog: '수강 중',
     upper: '상급 300+',
     phases: ['기록과 조건을 정리하고 있어요', '계획들을 비교하고 있어요', '위험과 다음 할 일을 찾고 있어요', '거의 다 됐어요 · 보통 30초 안팎'],
     cancel: '취소',
-    needConsent: 'AI 상담은 필수 동의 2개 후 ↑',
+    needConsent: '필수 동의 2개 체크하기 ↓',
   },
   en: {
     answer: 'Projected graduation · by credits',
@@ -112,7 +113,7 @@ const L = {
     away: { leave: 'Leave', intern: 'Intern' } as Record<string, string>,
     cr: (n: number) => `${n} cr`,
     summerTag: 'Summer',
-    yourGrad: (o: string, summer: boolean) => (summer ? `graduate in the summer after ${o}` : `graduate in ${o}`),
+    yourGrad: (o: string, summer: boolean) => (summer ? `Graduate in the summer after ${o}` : `Graduate in ${o}`),
     findings: 'Look at these first',
     none: 'No issues found automatically.',
     ask: 'Try other conditions',
@@ -139,10 +140,11 @@ const L = {
     plansOnly: 'Just show plans',
     profile: 'Check profile',
     credits: 'Earned',
+    inprog: 'In progress',
     upper: 'Upper 300+',
     phases: ['Organizing your record and answers', 'Comparing the plans', 'Finding risks and next steps', 'Almost done · usually about 30s'],
     cancel: 'Cancel',
-    needConsent: 'AI advice needs the 2 required consents ↑',
+    needConsent: 'Check 2 required consents ↓',
   },
 }
 
@@ -206,6 +208,7 @@ export function GoalStep() {
             {st ? (
               <dl className="g2-stats num">
                 <div><dt>GPA</dt><dd>{st.gpa === null ? '–' : st.gpa.toFixed(2)}</dd></div>
+                {st.inProgressCredits > 0 ? <div><dt>{l.inprog}</dt><dd>+{st.inProgressCredits}</dd></div> : null}
                 <div><dt>{l.upper}</dt><dd>{st.upperLevelCredits} / 45</dd></div>
               </dl>
             ) : null}

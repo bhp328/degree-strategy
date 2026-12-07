@@ -29,7 +29,8 @@ export function Workspace() {
   const strategy = s.strategies.find((plan) => plan.id === s.selectedId)
   const evaluation = strategy ? s.evals.get(strategy.id) : undefined
   const name = resolveProgram(profile.student)?.name ?? profile.student.majors[0] ?? profile.student.program[0] ?? t('prof.major')
-  const gpa = computeStanding(profile.attempts).gpa
+  const standing = computeStanding(profile.attempts)
+  const gpa = standing.gpa
   const findings = orderFindings([...s.localFindings, ...(s.analysis?.findings ?? [])])
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
   const undecided = strategy ? undecidedCredits(strategy) : 0
@@ -47,7 +48,11 @@ export function Workspace() {
       <Brand onClick={() => s.go('landing')} />
       <div className="prof">
         <RingFor profile={profile} t={t} />
-        <div><strong>{name}</strong><p className="muted num">Mason Korea{gpa === null ? '' : ` · GPA ${gpa.toFixed(2)}`}</p></div>
+        <div>
+          <strong>{name}</strong>
+          <p className="muted num">Mason Korea{gpa === null ? '' : ` · GPA ${gpa.toFixed(2)}`}</p>
+          {standing.inProgressCredits > 0 ? <p className="muted num side-ip">{s.lang === 'ko' ? `수강 중 +${standing.inProgressCredits}학점` : `+${standing.inProgressCredits} cr in progress`}</p> : null}
+        </div>
       </div>
       {s.isSample ? <span className="sample-tag">{t('prof.sample')}</span> : null}
       <MajorNotice compact />
@@ -77,9 +82,12 @@ export function Workspace() {
       {strategy ? <>
         <section aria-label={t('ws.compare')}>
           <div className="key">
-            <span><Sq kind="study" />{t('kind.study')}</span><span><Sq kind="leave" />{t('kind.leave')}</span>
-            <span><Sq kind="summer" />{t('kind.summer')}</span><span><Sq kind="study" fx />{t('kind.fx')}</span>
+            <span><Sq kind="study" />{s.lang === 'ko' ? '송도 학기' : 'Songdo term'}</span>
+            <span><Sq kind="study" fx />{s.lang === 'ko' ? 'Fairfax 학기' : 'Fairfax term'}</span>
+            <span><Sq kind="summer" />{s.lang === 'ko' ? '여름' : 'Summer'}</span>
+            <span><Sq kind="leave" />{t('kind.leave')}</span>
             <span><Sq kind="study" fx grad />{t('ws.creditTarget')}</span>
+            <span className="key-base">{s.lang === 'ko' ? '비교 기준: 기본 15학점·무휴학' : 'vs. 15 cr/term baseline, no breaks'}</span>
           </div>
           <Compare strategies={s.strategies} evals={s.evals} baselineGrad={s.baselineEval?.gradTerm ?? null} selectedId={strategy.id}
             recommendedId={rec?.id} onSelect={s.select} t={t} nameOf={(plan) => plan.name} />

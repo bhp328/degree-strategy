@@ -9,25 +9,55 @@ import { IconChev, Sq } from './Glyphs'
 
 const kinds: Semester['kind'][] = ['study', 'leave', 'summer', 'intern']
 
+const isOpenCourse = (c: Semester['courses'][number]): boolean => c.source === 'code-fill' || /^FREE\b/.test(c.code)
+
+/** Compact summary for a semester row: named courses first, then open/FREE slots grouped into one clear badge. */
+export function summarizeTermCourses(term: Semester, lang: 'ko' | 'en', t: (k: 'kind.leave' | 'ws.emptyTerm' | 'ws.codesMore', vars?: Record<string, string | number>) => string): { main: string; extra: number } {
+  if (term.kind === 'leave') return { main: t('kind.leave'), extra: 0 }
+  if (term.courses.length === 0) return { main: t('ws.emptyTerm'), extra: 0 }
+  const open = term.courses.filter(isOpenCourse)
+  const named = term.courses.filter((c) => !isOpenCourse(c))
+  const openCr = open.reduce((n, c) => n + c.credits, 0)
+  const hasUpperOpen = open.some((c) => /^FREE 3/.test(c.code))
+  const openTag =
+    openCr > 0
+      ? lang === 'ko'
+        ? `과목 미정 ${openCr}학점${hasUpperOpen ? ' (상급 300+ 포함)' : ''}`
+        : `${openCr} cr to choose${hasUpperOpen ? ' (incl. 300+)' : ''}`
+      : null
+  const shown = named.slice(0, openTag ? 3 : 4).map((c) => c.code)
+  const extra = Math.max(0, named.length - shown.length)
+  if (openTag) shown.push(openTag)
+  return { main: shown.join(' · '), extra }
+}
+
 export function TermPlan({ strategy }: { strategy: Strategy }) {
   const s = useStore()
   const { t } = s
   const evaluation = s.evals.get(strategy.id)
-  const courseName = (c: Semester['courses'][number]) => courseLabel(c, t)
 
   return <ol className="tl">
-    {strategy.semesters.map((term) => (
+    {strategy.semesters.map((term) => {
+      const cr = term.kind === 'leave' ? 0 : term.courses.reduce((n, c) => n + c.credits, 0)
+      const summary = summarizeTermCourses(term, s.lang, t)
+      return (
       <li className={term.kind === 'leave' ? 'lv' : ''} key={term.term}>
         <details>
           <summary className="rowbtn">
-            <span className="t-term num">{term.term}<small>{term.campus || t(`kind.${term.kind}`)}</small></span>
+            <span className="t-term num">
+              {term.term}
+              <small>
+                {term.campus || t(`kind.${term.kind}`)}
+                <span className="cr-m"> · {cr}{t('ws.credits')}</span>
+              </small>
+            </span>
             <span className="mk"><Sq kind={sqKind(term)} fx={isFairfax(term)} grad={evaluation?.gradTerm === term.term} /></span>
             <span className="codes">
-              {term.kind === 'leave' ? t('kind.leave') : term.courses.slice(0, 3).map(courseName).join(' · ') || t('ws.emptyTerm')}
-              {term.kind !== 'leave' && term.courses.length > 3 ? <em> {t('ws.codesMore', { n: term.courses.length - 3 })}</em> : null}
+              {summary.main}
+              {summary.extra > 0 ? <em> {t('ws.codesMore', { n: summary.extra })}</em> : null}
             </span>
-            <span className="cr num">{term.kind === 'leave' ? 0 : term.courses.reduce((n, c) => n + c.credits, 0)} <small>{t('ws.credits')}</small></span>
-            <span className="edit-hint">{s.lang === 'ko' ? '계획 수정' : 'Edit plan'}<IconChev /></span>
+            <span className="cr num">{cr} <small>{t('ws.credits')}</small></span>
+            <span className="edit-hint">{s.lang === 'ko' ? '수정' : 'Edit'}<IconChev /></span>
           </summary>
           <TermEditor strategy={strategy} term={term} />
           {(evaluation?.issuesByTerm.get(term.term) ?? []).map((issue, i) => (
@@ -35,7 +65,8 @@ export function TermPlan({ strategy }: { strategy: Strategy }) {
           ))}
         </details>
       </li>
-    ))}
+      )
+    })}
   </ol>
 }
 

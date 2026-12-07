@@ -42,7 +42,7 @@ export const IconCopy = () => (
 
 /** Semester square. The strip, the timeline and the legend all use the same glyph. */
 export function Sq({ kind, fx, grad, title }: { kind: 'study' | 'leave' | 'summer' | 'none'; fx?: boolean; grad?: boolean; title?: string }) {
-  const cls = `sq ${fx ? 'fx' : kind}`
+  const cls = `sq ${fx ? 'fx' : kind}${grad ? ' grad' : ''}`
   return (
     <i className={cls} title={title}>
       {grad ? <IconCheck size={14} /> : null}
