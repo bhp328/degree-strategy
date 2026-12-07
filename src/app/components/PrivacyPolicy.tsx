@@ -74,7 +74,7 @@ export function renderPolicy(md: string): ReactNode[] {
   return out
 }
 
-const LABEL = { ko: '개인정보 처리방침(초안)', en: 'Privacy policy (draft, Korean)' } as const
+const LABEL = { ko: '개인정보 처리방침', en: 'Privacy policy (Korean)' } as const
 const CLOSE = { ko: '닫기', en: 'Close' } as const
 
 /** Text button that opens docs/PRIVACY.md in a modal dialog (portaled to <body>, so it may sit inside a <p>). */

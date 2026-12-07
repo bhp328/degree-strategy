@@ -56,7 +56,8 @@ export interface Policy {
 
 export const POLICIES: Record<PolicyId, Policy> = {
   standard: { id: 'standard', load: 15, summer: 0, majorFirst: false },
-  fast: { id: 'fast', load: 18, summer: 6, majorFirst: false },
+  // official summer max is 14 (College of Science, Business); plans use 12: Mason Korea summer is one 5-week session
+  fast: { id: 'fast', load: 18, summer: 12, majorFirst: false },
   light: { id: 'light', load: 12, summer: 0, majorFirst: false },
   'major-first': { id: 'major-first', load: 15, summer: 0, majorFirst: true },
   goal: { id: 'goal', load: 15, summer: 0, majorFirst: false },

@@ -82,9 +82,9 @@ test('sendCase uses the same token; deleteStored deletes by token and forgets it
   expect(sentCounts()).toEqual({ cases: 0, feedback: 0 })
 })
 
-test('the privacy policy draft renders and covers the required topics', () => {
+test('the privacy policy renders and covers the required topics', () => {
   const nodes = renderPolicy(policyText)
   expect(nodes.length).toBeGreaterThan(10)
   expect(nodes.every((n) => isValidElement(n))).toBe(true)
-  for (const word of ['초안', '브라우저', '무료 모드', '동의', '365일', '내 저장 데이터 삭제', '국외 이전', '연락처']) expect(policyText).toContain(word)
+  for (const word of ['시행일', '브라우저', '무료 모드', '동의', '365일', '내 저장 데이터 삭제', '국외 이전', '연락처']) expect(policyText).toContain(word)
 })
