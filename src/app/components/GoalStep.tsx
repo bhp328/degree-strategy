@@ -6,7 +6,6 @@ import { computeStanding } from '../../lib/engine'
 import { cellKind, changeLine, fastest, lossLine, ordinalLabel, ordinals, regularTermsDone, shortTerm, stripColumns } from '../planStrip'
 import { StepBar, TopBar } from './Chrome'
 import { RingFor } from './ProfileCheck'
-import { FindingList } from './Findings'
 import { HelpLinks } from './HelpLinks'
 import { MajorNotice } from './MajorNotice'
 import { useSendConsent, useStoreConsent } from '../consent'
@@ -68,8 +67,6 @@ const L = {
     cr: (n: number) => `${n}학점`,
     summerTag: '여름',
     yourGrad: (o: string, summer: boolean) => (summer ? `${o} 뒤 여름 졸업` : `${o} 졸업`),
-    findings: '먼저 볼 것',
-    none: '자동으로 찾은 문제가 없어요.',
     ask: '조건 설정',
     askNote: '선택 즉시 위 졸업 시점이 다시 계산돼요.',
     next: '다음 학기',
@@ -123,8 +120,6 @@ const L = {
     cr: (n: number) => `${n} cr`,
     summerTag: 'Summer',
     yourGrad: (o: string, summer: boolean) => (summer ? `Summer after ${o}` : `In ${o}`),
-    findings: 'Look at these first',
-    none: 'No issues found automatically.',
     ask: 'Conditions',
     askNote: 'Updates projected graduation above immediately.',
     next: 'Next term',
@@ -395,11 +390,6 @@ export function GoalStep() {
               </section>
             </div>
             </details>
-
-            <section className="g2-sec" aria-label={l.findings}>
-              <h2 className="h2">{l.findings}</h2>
-              {s.localFindings.length === 0 ? <p className="muted">{l.none}</p> : <FindingList items={s.localFindings} t={s.t} max={4} />}
-            </section>
 
             <HelpLinks />
 

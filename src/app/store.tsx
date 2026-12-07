@@ -15,6 +15,7 @@ import { prereqMapFor, resolveProgram } from '../ai/knowledge'
 import { computeFindings } from '../lib/findings'
 import type { AcademicProfile } from '../lib/types'
 import { emptyProfile } from '../lib/types'
+import { compareTerms } from '../lib/terms'
 import type { PrereqMap } from '../lib/engine'
 import * as api from './api'
 import { ApiError } from './api'
@@ -485,7 +486,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const goalFor = useCallback((extra: string) => toGoalText(quick, nextTerm, lang, extra), [quick, nextTerm, lang])
 
   const adopt = useCallback(
-    (g: string, response: Parameters<typeof readResponse>[0], cons: GoalConstraints, prov: string | null, validIds: string[]) => {
+    (g: string, response: Parameters<typeof readResponse>[0], cons: GoalConstraints, prov: string | null, validIds: string[], openId?: string) => {
       const parsed = readResponse(response)
       if (!validIds.includes(parsed.analysis.recommendedId ?? '')) {
         parsed.analysis.recommendedId = undefined
@@ -493,7 +494,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       setGoalState(g)
       setStrategies(parsed.strategies)
-      setSelectedId(parsed.analysis.recommendedId ?? validIds[0] ?? parsed.strategies[0]?.id ?? null)
+      setSelectedId((openId && parsed.strategies.some((x) => x.id === openId) ? openId : undefined) ?? parsed.analysis.recommendedId ?? validIds[0] ?? parsed.strategies[0]?.id ?? null)
       setAnalysis(parsed.analysis)
       setConstraints(cons)
       setProvider(prov)
@@ -520,7 +521,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const want = preferredPlan(quick)
       const pick = want && ok.includes(want) ? want : ''
       const why = !pick ? '' : lang === 'ko' ? '고른 답(학점·목표)에 가장 가까운 계획이에요.' : 'Closest to the answers you picked (load, goals).'
-      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok)
+      // open on the earliest-graduating valid plan: the same plan as the big number on step 2
+      const evOk = r.validation.strategies.filter((v) => ok.includes(v.strategy.id))
+      const first = evOk.reduce<(typeof evOk)[number] | undefined>((b, v) => {
+        const g1 = v.strategy.graduationTermClaim
+        const g0 = b?.strategy.graduationTermClaim
+        return !b || (g1 && g0 && compareTerms(g1, g0) < 0) ? v : b
+      }, undefined)
+      adopt(g, { understanding: '', findings: [], strategies, recommendation: { strategyId: pick, why }, nextActions: [], advisorQuestions: [] }, r.constraints, null, ok, first?.strategy.id)
     },
     [profile, quick, nextTerm, lang, preset, termCaps, adopt],
   )

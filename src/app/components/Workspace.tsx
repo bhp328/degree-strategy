@@ -18,7 +18,7 @@ import { PrintButton, PrintSheet } from './PrintSheet'
 import { RingFor } from './ProfileCheck'
 import { TermPlan } from './TermPlan'
 import { HelpLinks } from './HelpLinks'
-import { fastest, regularTermsDone, regularTermsLater } from '../planStrip'
+import { gradOrdinal, ordinalLabel, regularTermsDone } from '../planStrip'
 import { backupPlanFor } from '../../plan/costAndBackup'
 import { MajorNotice } from './MajorNotice'
 import { LINKS } from '../help'
@@ -38,19 +38,9 @@ export function Workspace() {
   const rec = s.strategies.find((plan) => plan.id === s.analysis?.recommendedId && !s.evals.get(plan.id)?.errors && s.evals.get(plan.id)?.gradTerm)
   const undecided = strategy ? undecidedCredits(strategy) : 0
   const backup = strategy ? backupPlanFor(strategy, profile, s.prereqs, s.lang) : null
-  const graded = s.strategies.flatMap((plan) => {
-    const g = s.evals.get(plan.id)?.gradTerm
-    return g ? [{ plan, graduationTerm: g }] : []
-  })
-  const quickest = fastest(graded)
-  const behind = quickest && evaluation?.gradTerm && quickest.plan.id !== strategy?.id ? regularTermsLater(quickest.graduationTerm, evaluation.gradTerm) : 0
-  const lost =
-    behind > 0 && quickest
-      ? ko
-        ? `이 계획대로면 "${quickest.plan.name}"보다 ${behind}학기 늦게 졸업해요 (${quickest.graduationTerm} → ${evaluation?.gradTerm}).`
-        : `With this plan you graduate ${behind} semester${behind > 1 ? 's' : ''} later than "${quickest.plan.name}" (${quickest.graduationTerm} → ${evaluation?.gradTerm}).`
-      : ''
-  const headline = headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
+  // the headline always describes the plan on screen (the selected card), never a different one
+  const gradOrd = strategy && evaluation?.gradTerm && !evaluation.errors ? gradOrdinal(strategy.semesters, regularTermsDone(profile.attempts)) : null
+  const headline = strategy && evaluation?.gradTerm && !evaluation.errors ? (ko ? `${evaluation.gradTerm} 졸업` : `Graduate ${evaluation.gradTerm}`) : headlineFor(evaluation ? { errors: evaluation.errors, gradTerm: evaluation.gradTerm, shortfall: evaluation.shortfall, upperShortfall: evaluation.validation.upperShortfall } : undefined, t)
   const hasFairfaxTrack = strategy ? strategy.semesters.some(isFairfax) : s.quick.fairfax !== 'no'
   const nextSem = backup?.term ? strategy?.semesters.find((m) => m.term === backup.term) : undefined
   const nextCr = nextSem ? nextSem.courses.reduce((n, c) => n + c.credits, 0) : 0
@@ -156,20 +146,29 @@ export function Workspace() {
               {ko ? '처음부터' : 'Start over'}
             </button>
           </div>
+          {strategy ? (
+            <p className="h1-kicker">
+              {ko ? '보고 있는 계획' : 'Viewing'} · <b>{strategy.name}</b>
+              {rec?.id === strategy.id ? <span className="rec">{t('ws.recommended')}</span> : null}
+            </p>
+          ) : null}
           <h1 className="h1" aria-live="polite">
             {headline}
+            {gradOrd ? <small className="h1-ord num">{ordinalLabel(gradOrd, ko ? 'ko' : 'en')}</small> : null}
           </h1>
-          {lost ? <p className="loss">{lost}</p> : null}
           <p className="cond-line">
             <b>{s.isSample ? (ko ? '예시 학생 조건' : 'Sample student') : ko ? '조건' : 'Conditions'}</b> · {cond}{' '}
             <button type="button" className="link" disabled={!!s.busy} onClick={() => s.go('goal')}>
               {ko ? '바꾸기' : 'Change'}
             </button>
           </p>
-          <p className="validation-note">
-            {t('ws.validated')}
-            {undecided > 0 ? ` · ${t('ws.codeFillLine', { n: undecided })}` : ''}
-          </p>
+          <details className="calc-basis">
+            <summary>{ko ? '계산 기준' : 'How this is calculated'}</summary>
+            <p>
+              {t('ws.validated')}
+              {undecided > 0 ? ` · ${t('ws.codeFillLine', { n: undecided })}` : ''}
+            </p>
+          </details>
           {s.analysis?.understanding ? (
             <details className="understood">
               <summary>{t('ws.understood')}</summary>
@@ -196,6 +195,11 @@ export function Workspace() {
                 {backup.backups.map((b) => b.code).join(' · ')}
               </p>
             ) : null}
+            <p className="next-go">
+              <a href={LINKS.patriotWeb} target="_blank" rel="noopener noreferrer">
+                {ko ? 'Patriot Web에서 수강신청 ↗' : 'Register in Patriot Web ↗'}
+              </a>
+            </p>
           </section>
         ) : null}
 
@@ -395,6 +399,10 @@ function RevisionDock() {
   }, [])
   const { t, lastChange: change } = s
   const [message, setMessage] = useState('')
+  // on phones the dock starts as one small button, so it never covers a tenth of the results
+  const [phone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches)
+  const [open, setOpen] = useState(!phone)
+  const ko = s.lang === 'ko'
   const [sendOn] = useSendConsent()
   const [storeOn] = useStoreConsent()
   const sendOk = sendOn && storeOn
@@ -404,6 +412,14 @@ function RevisionDock() {
     void s.sendRevise(message)
     setMessage('')
   }
+  if (!open && !change && !s.busy)
+    return (
+      <div className="dock min" ref={ref}>
+        <button type="button" className="btn primary dock-open" onClick={() => setOpen(true)}>
+          {ko ? 'AI에게 계획 수정 요청' : 'Ask AI to adjust'}
+        </button>
+      </div>
+    )
   return (
     <div className="dock" ref={ref}>
       <div className="dock-in">
@@ -460,6 +476,11 @@ function RevisionDock() {
               </details>
             ) : null}
           </div>
+        ) : null}
+        {phone && !s.busy ? (
+          <button type="button" className="tbtn dock-fold" onClick={() => setOpen(false)}>
+            {ko ? '접기' : 'Hide'}
+          </button>
         ) : null}
         {sendOk ? null : <SendConsent lang={s.lang} disabled={!!s.busy} compact />}
         <form className="ask" onSubmit={submit}>

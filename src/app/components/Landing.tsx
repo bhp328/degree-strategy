@@ -42,7 +42,7 @@ export function Landing() {
         manualSub: '이수한 과목을 직접 입력해 시작해요',
         resume: '저장된 계획 이어서 보기',
         resumeSub: '이 기기에 저장된 계획 불러오기',
-        beta: '베타 · Computational and Data Sciences (BS) 기준 검증 완료',
+        beta: '베타 · Computational and Data Sciences (BS) 실제 Audit로 검증 · 2026년 12월 업데이트',
       }
     : {
         title: 'When can you graduate?',
@@ -56,7 +56,7 @@ export function Landing() {
         manualSub: 'Add completed courses one by one',
         resume: 'Continue saved plan',
         resumeSub: 'Resume plan stored on this device',
-        beta: 'Beta · Verified for Computational and Data Sciences (BS)',
+        beta: 'Beta · Verified against a real CDS (BS) audit · Updated Dec 2026',
       }
   const canResume = s.hasSaved && !!s.profile
 

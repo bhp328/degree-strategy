@@ -3250,3 +3250,66 @@ dialog.policy::backdrop {
   font-size: var(--t-sm);
   font-weight: 600;
 }
+
+/* ---------- research pass: headline names the plan on screen, quieter notes, compact phone dock ---------- */
+.h1-kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--t-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+}
+.h1-kicker b {
+  color: var(--text);
+}
+.h1-ord {
+  display: block;
+  margin-top: var(--sp-1);
+  font-size: var(--t-md);
+  line-height: var(--lh-md);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.calc-basis {
+  margin-top: var(--sp-2);
+  font-size: var(--t-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+}
+.calc-basis > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 24px;
+}
+.calc-basis > p {
+  margin-top: var(--sp-1);
+}
+.next-go {
+  margin-top: var(--sp-2);
+  font-size: var(--t-sm);
+}
+.next-go a {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.dock.min {
+  left: auto;
+  right: var(--sp-4);
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.dock-open {
+  min-height: 44px;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(28, 32, 36, 0.18);
+}
+.dock-fold {
+  justify-self: end;
+  min-height: 32px;
+}
