@@ -1,4 +1,8 @@
 import type { PrereqExpr, PrereqMap } from '../lib/engine.ts'
+import core from '../knowledge/masonCore.json' with { type: 'json' }
+
+/** "an approved literature course" (ENGH 302): any course on the official Mason Core Literature list. */
+const LITERATURE: string[] = (core.courses as string[][]).filter((c) => c[3] === 'ULIT').map((c) => c[0]!)
 
 /** One entry of `prereqChains` in src/knowledge/programs.json. */
 export interface RawChain {
@@ -112,7 +116,9 @@ export function buildPrereqMap(chains: readonly RawChain[], opts: { recommended?
       const grade = opts.recommended ? (p.minGrade === 'rec' ? 'D' : undefined) : p.minGrade
       if (!grade || !GRADED.has(grade)) continue
       const toks = tokenize(p.code)
-      const e = toks ? parseExpr(toks, grade, p.concurrent === true) : null
+      const e = /approved literature course/i.test(p.code) && LITERATURE.length
+        ? { any: LITERATURE.map((code) => ({ code, minGrade: grade })) }
+        : toks ? parseExpr(toks, grade, p.concurrent === true) : null
       if (e) items.push(e)
       else skipped.push(`${ch.course} <- ${p.code}`)
     }
@@ -137,6 +143,8 @@ export function prereqText(e: PrereqExpr, ko: boolean, top = true): string {
   if (typeof e === 'string') return e
   if ('code' in e) return e.minGrade && e.minGrade !== 'D' ? `${e.code} ${ko ? `${e.minGrade} 이상` : `≥${e.minGrade}`}` : e.code
   if ('all' in e) return e.all.map((x) => prereqText(x, ko, false)).join(' · ')
-  const any = e.any.map((x) => prereqText(x, ko, false)).join(ko ? ' 또는 ' : ' or ')
+  // a long list (e.g. any Mason Core literature course): two examples and the count
+  const parts = e.any.map((x) => prereqText(x, ko, false))
+  const any = parts.length > 5 ? (ko ? `${parts.slice(0, 2).join(' · ')} 등 ${parts.length}과목 중 하나` : `one of ${parts.length} (e.g. ${parts.slice(0, 2).join(', ')})`) : parts.join(ko ? ' 또는 ' : ' or ')
   return top ? any : `(${any})`
 }

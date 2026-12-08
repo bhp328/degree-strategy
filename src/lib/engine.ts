@@ -430,7 +430,8 @@ function evalPrereq(
       for (const a of localAssumed) assumed.add(a)
       return true
     }
-    unmet.push(`one of (${local.join(' or ') || '?'})`)
+    // a long list (any Mason Core literature course): two examples and the count
+    unmet.push(local.length > 5 ? `one of ${local.length} courses (e.g. ${local.slice(0, 2).join(', ')})` : `one of (${local.join(' or ') || '?'})`)
     return false
   }
   const h = have.get(expr.code)

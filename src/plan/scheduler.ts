@@ -379,6 +379,8 @@ export function requirementSlots(inp: Pick<ScheduleInput, 'profile' | 'prereqs' 
     let grew = false
     const withPlanned = new Map(have)
     for (const p of planned) if (!withPlanned.has(p)) withPlanned.set(p, 'C')
+    // Mason Core picks already in a slot also count (ENGH 201 covers "any literature course" before ENGH 302)
+    for (const s of slots) if (!withPlanned.has(s.code)) withPlanned.set(s.code, 'C')
     for (const s of [...slots]) {
       const e = prereqs[s.code]
       if (!e) continue
