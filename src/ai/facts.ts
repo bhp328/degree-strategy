@@ -16,7 +16,8 @@ import { prereqText } from './prereqs.ts'
 const MAX = 40
 const cut = (s: string): string => (s.length > 230 ? `${s.slice(0, 229)}…` : s)
 
-export function adviceFacts(profile: AcademicProfile, goal: string, opts: V2Options = {}, today?: string): string[] {
+/** `plan`: the policy id of the plan the student's answers point to (facts follow that plan; default the first). */
+export function adviceFacts(profile: AcademicProfile, goal: string, opts: V2Options & { plan?: string } = {}, today?: string): string[] {
   const out: string[] = []
   let r: ReturnType<typeof codePlans>
   try {
@@ -28,7 +29,7 @@ export function adviceFacts(profile: AcademicProfile, goal: string, opts: V2Opti
   const prereqs = prereqMapFor(programId).map
   const st = computeStanding(profile.attempts)
   const upperNow = st.upperLevelCredits + profile.attempts.filter((a) => a.status === 'in_progress' && isUpperLevel(a.code)).reduce((n, a) => n + (a.credits ?? 0), 0)
-  const first = r.candidates[0]
+  const first = r.candidates.find((c) => c.policy === opts.plan) ?? r.candidates[0]
 
   // 1. grade branches (computed by re-running the plans with each grade)
   let gate: { code: string; minGrade: string; unlocks: string } | null = null

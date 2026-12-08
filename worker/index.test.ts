@@ -192,3 +192,34 @@ test('/api/advise validates candidates, respects consent gating, and forwards ad
   expect(run).toHaveBeenCalledTimes(1)
   expect(run.mock.calls[0]?.[1]).toMatchObject({ schemaName: 'advise_response' })
 })
+
+test('/api/strategy validates the request, allows a larger body, and asks for the strategy document with more output', async () => {
+  const env: Env = { PATRIOTAI_ENDPOINT: 'https://gw.example.test/', PATRIOTAI_API_KEY: 'k1', PROVIDER_ORDER: 'patriotai' }
+  const bad = await handle(post('/api/strategy', { ...body(), life: [], facts: [] }, '198.51.100.21'), env, { callChain: okChain() as unknown as typeof callChain })
+  expect(bad.status).toBe(400) // no candidates key
+  const payload = {
+    ...body(),
+    life: ['Goal after graduation: a job in the US'],
+    facts: Array.from({ length: 40 }, (_, i) => `DATE 2027-03-0${i % 9}: fact ${i} `.padEnd(230, 'x')),
+    candidates: [{ id: 'standard', name: 'Steady pace', graduationTerm: 'Fall 2029', terms: 6, summers: 0, maxLoad: 15, openCredits: 0, semesters: [] }],
+    question: 'What if I fail MATH 114?',
+    previous: {
+      keyLines: ['a', 'b', 'c'],
+      understanding: 'u'.repeat(800),
+      priorities: Array.from({ length: 6 }, () => ({ title: 't', why: 'w'.repeat(400) })),
+      nextTerm: { term: 'Spring 2027', courses: [{ code: 'MATH 203', why: 'y' }], alternatives: [] },
+      branches: Array.from({ length: 8 }, () => ({ when: 'w'.repeat(200), action: 'a'.repeat(300) })),
+      schedule: Array.from({ length: 10 }, (_, i) => ({ term: `Fall ${2027 + i}`, campus: 'Songdo', kind: 'study', courses: ['CDS 230', 'MATH 203'], note: 'n'.repeat(200) })),
+      calendar: [],
+      risks: Array.from({ length: 8 }, () => ({ title: 't', detail: 'd'.repeat(400) })),
+      advisorQuestions: Array.from({ length: 8 }, () => 'q'.repeat(300)),
+    },
+  }
+  expect(JSON.stringify(payload).length).toBeGreaterThan(24 * 1024)
+  const run = okChain()
+  const res = await handle(post('/api/strategy', payload, '198.51.100.22'), env, { callChain: run as unknown as typeof callChain })
+  expect(res.status).toBe(503)
+  expect(run).toHaveBeenCalledTimes(1)
+  expect(run.mock.calls[0]?.[1]).toMatchObject({ schemaName: 'strategy_document' })
+  expect((run.mock.calls[0]?.[1] as { maxOutputTokens: number }).maxOutputTokens).toBeGreaterThanOrEqual(12000)
+})

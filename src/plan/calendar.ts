@@ -148,7 +148,7 @@ export function decisionCalendar(inp: CalendarInput): CalItem[] {
     const d = termDates(leave.term)
     out.push({
       date: null,
-      when: ko ? `${leave.term} 시작 전 (입대 전)` : `Before ${leave.term} (before enlisting)`,
+      when: inp.military ? (ko ? `${leave.term} 시작 전 (입대 전)` : `Before ${leave.term} (before enlisting)`) : ko ? `${leave.term} 시작 전` : `Before ${leave.term}`,
       what: inp.military
         ? ko
           ? '군휴학 신청: 입영통지서를 Mason Korea 학사팀(MKAA)에 제출'

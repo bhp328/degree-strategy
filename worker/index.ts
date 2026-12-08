@@ -18,7 +18,7 @@
  * and only what the student explicitly sends there (storage.ts). The only per-request state is
  * an IP-keyed rate-limit counter (binding or memory) and a daily integer counter.
  */
-import { buildAdviseMessages, buildAnalyzeMessages, buildReviseMessages } from '../src/ai/prompt.ts'
+import { buildAdviseMessages, buildAnalyzeMessages, buildReviseMessages, buildStrategyMessages } from '../src/ai/prompt.ts'
 import {
   AdviseRequestSchema,
   AnalyzeRequestSchema,
@@ -27,6 +27,8 @@ import {
   jsonSchemaFor,
   parseReviseResponse,
   parseStrategyResponse,
+  parseStrategyDoc,
+  StrategyRequestSchema,
   type ApiErr,
   type ApiOk,
   type ProviderMeta,
@@ -52,6 +54,14 @@ function json(body: unknown, status = 200): Response {
 function fail(status: number, error: string, message: string, extra: Partial<ApiErr> = {}): Response {
   const body: ApiErr = { ok: false, error, message, ...extra }
   return json(body, status)
+}
+
+/** Request body limit for /api/strategy (context + facts + reference plans + the previous document). */
+export const STRATEGY_BODY_BYTES = 64 * 1024
+
+/** The strategy document is long (full schedule, branches, calendar): at least 12k output tokens, at most 16k. */
+function docOutputTokens(env: Env): number {
+  return Math.min(16000, Math.max(12000, maxOutputTokens(env)))
 }
 
 function maxOutputTokens(env: Env): number {
@@ -168,10 +178,24 @@ export async function handle(request: Request, env: Env, deps: Deps = {}): Promi
       return health(env)
     }
     if (path === '/api/cases' || path === '/api/feedback') return await storageRoute(request, env, path, deps)
-    if (path !== '/api/analyze' && path !== '/api/revise' && path !== '/api/advise') throw new HttpError(404, 'not_found', 'Unknown endpoint.')
+    if (path !== '/api/analyze' && path !== '/api/revise' && path !== '/api/advise' && path !== '/api/strategy') throw new HttpError(404, 'not_found', 'Unknown endpoint.')
     if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'POST only.')
 
-    const raw = deepSanitize(await readJson(request))
+    // the strategy document carries the previous document on follow-ups: a larger body limit for that endpoint only
+    const raw = deepSanitize(await readJson(request, path === '/api/strategy' ? STRATEGY_BODY_BYTES : MAX_BODY_BYTES))
+
+    if (path === '/api/strategy') {
+      // v3: the AI writes the whole strategy document; the client verifies it with code and may send it back once.
+      const parsed = StrategyRequestSchema.safeParse(raw)
+      if (!parsed.success) throw new HttpError(400, 'invalid_request', `Invalid request: ${parsed.error.issues[0]?.path.join('.') ?? ''} ${parsed.error.issues[0]?.message ?? ''}`.trim())
+      const consent = parsed.data.consent === true
+      await guarded(request, env, { endpoint: 'analyze', token: parsed.data.turnstileToken, consent }, deps)
+      const m = buildStrategyMessages(parsed.data)
+      return await runModel(env, deps, { ...m, schema: jsonSchemaFor('doc'), schemaName: 'strategy_document', maxOutputTokens: docOutputTokens(env) }, (t) => {
+        const r = parseStrategyDoc(t)
+        return r.ok && r.data.schedule.length === 0 ? { ok: false, error: 'no schedule' } : r
+      }, consent)
+    }
 
     if (path === '/api/analyze') {
       const parsed = AnalyzeRequestSchema.safeParse(raw)

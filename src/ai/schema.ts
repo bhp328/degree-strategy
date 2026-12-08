@@ -116,10 +116,10 @@ function stripKey(node: unknown, key: string): void {
 }
 
 /** JSON Schema handed to providers (draft-07 subset, no $schema key). Cached: building it costs CPU. */
-export function jsonSchemaFor(kind: 'strategy' | 'revise' | 'advise'): Record<string, unknown> {
+export function jsonSchemaFor(kind: 'strategy' | 'revise' | 'advise' | 'doc'): Record<string, unknown> {
   const hit = schemaCache.get(kind)
   if (hit) return hit
-  const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : kind === 'advise' ? AdviseResponseSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
+  const js = z.toJSONSchema(kind === 'strategy' ? StrategyResponseSchema : kind === 'advise' ? AdviseResponseSchema : kind === 'doc' ? StrategyDocSchema : ReviseResponseSchema, { target: 'draft-7' }) as Record<string, unknown>
   delete js['$schema']
   stripKey(js, 'source') // "source" is set by code only; the model must not see it, or it would echo it on every course
   stripKey(js, 'alts')
@@ -398,3 +398,75 @@ export type ApiResult<T> = ApiOk<T> | ApiErr
 export function clampText(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s
 }
+
+/* ---------- v3: AI strategy document (code facts + life context -> full plan; code verifies it) ---------- */
+
+const WhenAction = z.object({ when: z.string(), action: z.string() })
+
+/**
+ * The strategy document the AI writes (structure of a counselor's written plan): 3 key lines first, then priorities,
+ * next term with alternatives, grade branches, the full term-by-term schedule, a dated calendar, risks and advisor
+ * questions. Code checks every course, credit and prerequisite in "schedule" (src/ai/strategyDoc.ts).
+ */
+export const StrategyDocSchema = z.object({
+  keyLines: z.array(z.string()),
+  understanding: z.string(),
+  priorities: z.array(z.object({ title: z.string(), why: z.string() })),
+  nextTerm: z.object({
+    term: z.string(),
+    courses: z.array(z.object({ code: z.string(), why: z.string() })),
+    alternatives: z.array(WhenAction),
+  }),
+  branches: z.array(WhenAction),
+  schedule: z.array(
+    z.object({
+      term: z.string(),
+      campus: z.string(),
+      kind: z.enum(['study', 'leave', 'summer', 'intern']),
+      courses: z.array(z.string()),
+      note: z.string().optional(),
+    }),
+  ),
+  calendar: z.array(z.object({ date: z.string(), what: z.string() })),
+  risks: z.array(z.object({ title: z.string(), detail: z.string() })),
+  advisorQuestions: z.array(z.string()),
+  /** Follow-ups and repairs: what changed from the previous document, one line each. */
+  changes: z.array(z.string()).optional(),
+})
+export type StrategyDoc = z.infer<typeof StrategyDocSchema>
+export const parseStrategyDoc = (text: string): ParseResult<StrategyDoc> => parseWith(StrategyDocSchema, text)
+
+/** Same shape with length limits, for a previous document the client sends back (follow-up / repair). */
+const PrevDocSchema = z.object({
+  keyLines: list(3, 300),
+  understanding: short(800),
+  priorities: z.array(z.object({ title: short(120), why: short(400) })).max(6),
+  nextTerm: z.object({ term: short(20), courses: z.array(z.object({ code: short(24), why: short(240) })).max(10), alternatives: z.array(z.object({ when: short(200), action: short(300) })).max(6) }),
+  branches: z.array(z.object({ when: short(200), action: short(300) })).max(8),
+  schedule: z.array(z.object({ term: short(20), campus: short(12), kind: z.enum(['study', 'leave', 'summer', 'intern']), courses: list(10, 24), note: short(200).optional() })).max(20),
+  calendar: z.array(z.object({ date: short(40), what: short(240) })).max(12),
+  risks: z.array(z.object({ title: short(120), detail: short(400) })).max(8),
+  advisorQuestions: list(8, 300),
+  changes: list(10, 240).optional(),
+})
+
+export const StrategyRequestSchema = z.object({
+  goal: goalField,
+  lang,
+  context: ContextPayloadSchema,
+  /** Life context from the interview ("Goal after graduation: job in the US", ...). */
+  life: list(12, 200),
+  /** Code-computed facts (src/ai/facts.ts). */
+  facts: list(40, 240),
+  /** Code-verified reference plans the AI may start from. */
+  candidates: z.array(CandidatePlanSchema).max(5),
+  /** Follow-up ("what if ...?") or repair: the document to update. */
+  previous: PrevDocSchema.optional(),
+  /** Code verification issues the AI must fix (repair round). */
+  issues: list(20, 240).optional(),
+  /** The student's follow-up question. */
+  question: short(1000).optional(),
+  turnstileToken: short(2100).optional(),
+  consent: z.boolean().optional(),
+})
+export type StrategyRequest = z.infer<typeof StrategyRequestSchema>

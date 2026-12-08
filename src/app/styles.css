@@ -3636,3 +3636,56 @@ dialog.policy::backdrop {
     gap: 2px;
   }
 }
+
+/* v3 AI strategy document */
+.doc-badge {
+  margin-left: var(--sp-2);
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  vertical-align: middle;
+  border: 1px solid var(--border);
+}
+.doc-badge.ok {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.doc-badge.warn {
+  color: var(--text-1);
+  background: var(--bg-sub);
+}
+.doc-issues,
+.doc-changes {
+  margin-top: var(--sp-2);
+  font-size: var(--t-sm);
+}
+.doc-box h3 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--t-sm);
+}
+.doc-under {
+  color: var(--text-2);
+}
+.doc-pri,
+.doc-next {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.doc-ask {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.doc-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: var(--t-sm);
+}
+.life-card .q-label small {
+  font-weight: 500;
+}

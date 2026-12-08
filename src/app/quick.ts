@@ -1,5 +1,6 @@
 import { emptyConstraints, regularTermsFrom, type GoalConstraints } from '../ai/constraints'
 import { formatTerm, nextTerms } from '../lib/terms'
+import type { LifeContext } from '../ai/life'
 
 /**
  * Tap answers that replace most of the goal typing (docs/DESIGN-v2.md). They map straight to the code planner's
@@ -22,6 +23,8 @@ export interface QuickAnswers {
   /** Credits per regular term; null = no preference. */
   load: 12 | 15 | 18 | null
   aims: Aim[]
+  /** Life-context interview (v3): every question skippable; goes to the AI strategy document only. */
+  life?: LifeContext
 }
 
 export const defaultAnswers = (): QuickAnswers => ({ next: 'study', fairfax: 'unsure', load: null, aims: [] })

@@ -26,6 +26,10 @@ describe('decisionCalendar', () => {
     const dated = items.map((x) => x.date).filter(Boolean) as string[]
     expect(dated.slice(0, 4)).toEqual([...dated.slice(0, 4)].sort())
   })
+  it('does not call an internship leave enlisting', () => {
+    const items = decisionCalendar({ ...base, military: false, today: '2026-12-08', gpa: 3.4 })
+    expect(items.map((x) => `${x.when ?? ''} ${x.what}`).join('\n')).not.toMatch(/입대|군휴학/)
+  })
   it("skips Dean's Merit below 3.5 or after the deadline", () => {
     expect(decisionCalendar({ ...base, today: '2026-12-08', gpa: 3.4 }).some((x) => /Dean/.test(x.what))).toBe(false)
     expect(decisionCalendar({ ...base, today: '2026-12-14', gpa: 3.9 }).some((x) => /Dean/.test(x.what))).toBe(false)

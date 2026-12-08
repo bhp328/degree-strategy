@@ -22,6 +22,13 @@ describe('adviceFacts', () => {
     expect(facts.length).toBeLessThanOrEqual(40)
     for (const f of facts) expect(f.length).toBeLessThanOrEqual(240)
   })
+  it("follows the student's preferred plan (not always the first)", () => {
+    const light = adviceFacts(profile, goal, { lang: 'ko', plan: 'light' }, '2026-12-08')
+    const chains = light.filter((x) => x.startsWith('CHAIN '))
+    expect(chains.length).toBeGreaterThan(0)
+    const first = facts.find((x) => x.startsWith('CHAIN '))!.match(/, (.+?)\) <-/)![1]
+    for (const c of chains) expect(c).not.toContain(`, ${first})`)
+  })
   it('fits the advise request and appears in the prompt', () => {
     const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-08', lang: 'ko' })
     const body = { goal: req.goal, lang: req.lang, context: req.context, candidates: [{ id: 'standard', name: '표준 속도', graduationTerm: 'Spring 2031', terms: 6, summers: 0, maxLoad: 16, openCredits: 0, semesters: [] }], facts }

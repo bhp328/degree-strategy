@@ -477,6 +477,149 @@ function GradeBranches() {
   )
 }
 
+/** v3: the AI strategy document. Key lines first; everything else folded; "what if" updates it (verified again). */
+function DocBox() {
+  const s = useStore()
+  const ko = s.lang === 'ko'
+  const [q, setQ] = useState('')
+  const busy = s.busy?.kind === 'revise'
+  const elapsed = useElapsed(busy ? s.busy?.startedAt : undefined)
+  const d = s.doc
+  if (!d) return null
+  const doc = d.doc
+  const send = (e: FormEvent) => {
+    e.preventDefault()
+    if (!q.trim() || s.busy) return
+    void s.askDoc(q)
+    setQ('')
+  }
+  const pairList = (xs: { when: string; action: string }[]) => (
+    <dl className="ai-ifthen">
+      {xs.map((x, i) => (
+        <div key={i}>
+          <dt>{x.when}</dt>
+          <dd>{x.action}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  return (
+    <section className="ai-box done doc-box" aria-label={ko ? 'AI 전략' : 'AI strategy'}>
+      <h2 className="h2">
+        {ko ? 'AI 전략' : 'AI strategy'} <span className="ai-tag">AI</span>
+        {d.issues.length ? (
+          <span className="doc-badge warn">{ko ? `확인 필요 ${d.issues.length}` : `${d.issues.length} to check`}</span>
+        ) : (
+          <span className="doc-badge ok">{ko ? '코드 검증 통과' : 'Verified by code'}</span>
+        )}
+      </h2>
+      <ol className="ai-lines">
+        {doc.keyLines.slice(0, 3).map((x, i) => (
+          <li key={i}>{x}</li>
+        ))}
+      </ol>
+      {d.issues.length ? (
+        <details className="doc-issues">
+          <summary>{ko ? '코드 검증에서 남은 문제 (Advisor와 확인)' : 'Left open by code verification (check with your advisor)'}</summary>
+          <ul>
+            {d.issues.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {doc.changes?.length ? (
+        <p className="doc-changes">
+          <b>{ko ? '바뀐 점: ' : 'Changed: '}</b>
+          {doc.changes.join(' · ')}
+        </p>
+      ) : null}
+      <details className="ai-deep">
+        <summary>{ko ? '전략 문서 전체 보기' : 'Read the full strategy'}</summary>
+        {doc.understanding ? <p className="doc-under">{doc.understanding}</p> : null}
+        {doc.priorities.length ? (
+          <>
+            <h3>{ko ? '우선순위' : 'Priorities'}</h3>
+            <ol className="doc-pri">
+              {doc.priorities.map((p, i) => (
+                <li key={i}>
+                  <b>{p.title}</b> {p.why}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+        <h3>{ko ? `다음 학기 ${doc.nextTerm.term}` : `Next term ${doc.nextTerm.term}`}</h3>
+        <ul className="doc-next">
+          {doc.nextTerm.courses.map((c, i) => (
+            <li key={i}>
+              <b className="num">{c.code}</b> {c.why}
+            </li>
+          ))}
+        </ul>
+        {doc.nextTerm.alternatives.length ? pairList(doc.nextTerm.alternatives) : null}
+        {doc.branches.length ? (
+          <>
+            <h3>{ko ? '경우별로 할 일' : 'In each case'}</h3>
+            {pairList(doc.branches)}
+          </>
+        ) : null}
+        {doc.calendar.length ? (
+          <>
+            <h3>{ko ? '결정 달력' : 'Decision calendar'}</h3>
+            <ol className="cal-list">
+              {doc.calendar.map((c, i) => (
+                <li key={i}>
+                  <span className="cal-when num">{c.date}</span>
+                  <span className="cal-what">{c.what}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+        {doc.risks.length ? (
+          <>
+            <h3>{ko ? '위험과 확인할 것' : 'Risks and checks'}</h3>
+            <ul className="ai-reasons">
+              {doc.risks.map((r, i) => (
+                <li key={i}>
+                  <b>{r.title}</b> {r.detail}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {doc.advisorQuestions.length ? (
+          <>
+            <h3>{ko ? 'Advisor에게 물어볼 것' : 'Ask your advisor'}</h3>
+            <ol className="panel-ol">
+              {doc.advisorQuestions.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+        <p className="br-note">{ko ? '학기별 과목은 아래 계획의 "AI 전략" 카드에 있어요. 학점·졸업 학기는 코드가 다시 계산한 값이에요.' : 'The term-by-term courses are on the "AI strategy" card below; credits and graduation are recomputed by code.'}</p>
+      </details>
+      <form className="doc-ask" onSubmit={send}>
+        <input
+          type="text"
+          value={q}
+          maxLength={1000}
+          disabled={!!s.busy}
+          placeholder={ko ? '만약 ~라면? 예: MATH 114가 C-면? 2028년에 편입 지원하면?' : 'What if...? e.g. MATH 114 is a C-? I apply to transfer in 2028?'}
+          aria-label={ko ? 'AI에게 만약을 물어보기' : 'Ask the AI a what-if'}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button type="submit" className="btn sm" disabled={!!s.busy || !q.trim()}>
+          {busy ? `${elapsed}s` : ko ? '물어보기' : 'Ask'}
+        </button>
+      </form>
+      {d.asked.length ? <p className="muted small">{ko ? `물어본 것: ${d.asked.join(' / ')}` : `Asked: ${d.asked.join(' / ')}`}</p> : null}
+    </section>
+  )
+}
+
 /** Dated things to decide or file, from the official calendar and policies (code-computed). */
 function DecisionCalendar() {
   const s = useStore()
@@ -531,6 +674,7 @@ function AiBox({ recName }: { recName?: string }) {
     d.open = true
     d.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  if (s.doc) return <DocBox />
   if (s.provider) {
     const lines = aiKeyLines(s.analysis, recName, ko)
     return (
@@ -580,7 +724,7 @@ function AiBox({ recName }: { recName?: string }) {
       {running ? (
         <p className="ai-wait" role="status" aria-live="polite">
           <i className="spin" aria-hidden="true" />
-          {ko ? 'AI가 계획을 읽고 있어요' : 'The AI is reading your plan'} <span className="muted num">{elapsed}s</span>
+          {s.busy?.phase === 'check' ? (ko ? '코드 검증에서 나온 문제를 AI가 고치고 있어요' : 'The AI is fixing what code verification found') : ko ? 'AI가 전략 문서를 쓰고 있어요 · 보통 1분 안팎' : 'The AI is writing your strategy · about a minute'} <span className="muted num">{elapsed}s</span>
           <button type="button" className="btn sm" onClick={s.cancel}>
             {ko ? '취소' : 'Cancel'}
           </button>
@@ -590,15 +734,15 @@ function AiBox({ recName }: { recName?: string }) {
           <div className="ai-box-row">
             <p>
               <b>{ko ? 'AI 상담' : 'AI advice'}</b>
-              <span>{ko ? 'AI가 이 계획을 읽고 핵심을 3줄로 알려 줘요.' : 'The AI reads this plan and gives you 3 key points.'}</span>
+              <span>{ko ? '내 상황에 맞춘 전략 문서를 AI가 쓰고, 코드가 과목·학점·선수과목을 검증해요.' : 'The AI writes a strategy for your situation; code checks every course, credit and prerequisite.'}</span>
             </p>
             <button
               type="button"
               className="btn primary lg ai-go"
               disabled={!!s.busy || (asked && !sendOk)}
-              onClick={() => (sendOk ? void s.runAdvise(s.goalExtra) : setAsked(true))}
+              onClick={() => (sendOk ? void s.runStrategy(s.goalExtra) : setAsked(true))}
             >
-              {ko ? 'AI 상담 받기' : 'Get AI advice'}
+              {ko ? 'AI 전략 문서 받기' : 'Get my AI strategy'}
             </button>
           </div>
           {asked && !sendOk ? (

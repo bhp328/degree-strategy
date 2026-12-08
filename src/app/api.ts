@@ -1,5 +1,5 @@
 import type { AnalyzeRequest, ReviseRequest } from './apiTypes'
-import type { AdviseRequest } from '../ai/schema'
+import type { AdviseRequest, StrategyRequest } from '../ai/schema'
 import { hasAiConsents, hasConsent, markConsentNeeded } from './consent'
 import { getTurnstileToken } from './turnstile'
 
@@ -144,6 +144,9 @@ export async function advise(req: AdviseRequest, signal?: AbortSignal): Promise<
   adviseCache.set(key, out)
   return out
 }
+
+/** v3 strategy document (create, repair, follow-up). Long answers: the worker allows up to 16k output tokens. */
+export const strategy = (req: StrategyRequest, signal?: AbortSignal): Promise<ApiData> => post('/api/strategy', req, signal)
 
 export async function health(): Promise<{ ok: boolean; provider?: string }> {
   try {

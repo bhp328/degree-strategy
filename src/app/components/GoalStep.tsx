@@ -10,6 +10,7 @@ import { HelpLinks } from './HelpLinks'
 import { MajorNotice } from './MajorNotice'
 import { useSendConsent, useStoreConsent } from '../consent'
 import { ConsentPrompt, PrivacyNotice, SendConsent } from './PrivacyNotice'
+import { prefillLife, type LifeContext } from '../../ai/life'
 
 /**
  * v2 goal step (docs/DESIGN-v2.md): no typing needed. The automatic diagnosis and code-built plans show first;
@@ -29,6 +30,68 @@ export function useElapsed(startedAt: number | undefined): number {
 }
 
 /** Segmented choice. With `none`, nothing lit means the default and tapping the lit option clears it (keeps each row at 3 options). */
+const LIFE_Q = {
+  ko: {
+    title: '나에 대해 (AI 전략용)',
+    sub: '답한 만큼 AI 전략에 반영돼요. 모르면 건너뛰세요. 다시 누르면 선택이 풀려요.',
+    prefilled: '성적표 기준으로 미리 골랐어요',
+    afterGrad: ['졸업 후', { 'job-kr': '한국 취업', 'job-us': '미국 취업', 'grad-school': '대학원', undecided: '미정' }],
+    transfer: ['편입', { yes: '지원할 거예요', maybe: '고민 중', no: '안 해요' }],
+    usIntern: ['Fairfax에서 미국 인턴(CPT)', { yes: '꼭 하고 싶어요', maybe: '할 수도', no: '안 해요' }],
+    gpaGoal: ['GPA 목표', { scholarship: '3.5 이상 (장학금)', keep: '떨어지지만 않게', none: '상관없어요' }],
+    budget: ['추가 학비(여름·17학점 이상)', { tight: '최대한 피하기', normal: '도움 되면 괜찮아요', flexible: '빨리 끝나면 괜찮아요' }],
+    workHours: ['주당 일·사업 시간', { '0': '없음', '10': '10시간', '20': '20시간', '30': '30시간+' }],
+    risk: ['계획 스타일', { safe: '여유 있게', balanced: '중간', bold: '빡빡해도 빨리' }],
+  },
+  en: {
+    title: 'About you (for the AI strategy)',
+    sub: 'Each answer shapes the AI strategy. Skip what you do not know; tap again to clear.',
+    prefilled: 'Pre-filled from your record',
+    afterGrad: ['After graduation', { 'job-kr': 'Job in Korea', 'job-us': 'Job in the US', 'grad-school': 'Grad school', undecided: 'Undecided' }],
+    transfer: ['Transfer', { yes: 'Will apply', maybe: 'Maybe', no: 'No' }],
+    usIntern: ['US internship at Fairfax (CPT)', { yes: 'Want one', maybe: 'Maybe', no: 'No' }],
+    gpaGoal: ['GPA goal', { scholarship: '3.5+ (scholarship)', keep: 'Keep it from dropping', none: 'No target' }],
+    budget: ['Extra tuition (summer, 17+ cr)', { tight: 'Avoid it', normal: 'If it helps', flexible: 'Fine to finish sooner' }],
+    workHours: ['Weekly work/business hours', { '0': 'None', '10': '10 h', '20': '20 h', '30': '30 h+' }],
+    risk: ['Plan style', { safe: 'With slack', balanced: 'Balanced', bold: 'Heavy but faster' }],
+  },
+} as const
+
+/** Life-context interview: 7 tap questions, each skippable (tap again to clear). */
+function LifeQuestions({ life, onChange, disabled, ko, prefilled }: { life: LifeContext; onChange: (l: LifeContext) => void; disabled: boolean; ko: boolean; prefilled: boolean }) {
+  const t = LIFE_Q[ko ? 'ko' : 'en']
+  const keys = ['afterGrad', 'transfer', 'usIntern', 'gpaGoal', 'budget', 'workHours', 'risk'] as const
+  return (
+    <section className="g2-card life-card" aria-label={t.title}>
+      <h2 className="h2">{t.title}</h2>
+      <p className="g2-card-sub">{t.sub}</p>
+      <div className="q-rows">
+        {keys.map((k) => {
+          const [label, opts] = t[k] as readonly [string, Record<string, string>]
+          const cur = life[k] === undefined ? null : String(life[k])
+          return (
+            <Chips<string | null>
+              key={k}
+              label={label}
+              hint={k === 'gpaGoal' && prefilled ? t.prefilled : undefined}
+              value={cur}
+              none={null}
+              disabled={disabled}
+              options={Object.entries(opts).map(([v, label]) => ({ v, label }))}
+              onPick={(v) => {
+                const next: LifeContext = { ...life }
+                if (v === null) delete next[k]
+                else (next as Record<string, unknown>)[k] = k === 'workHours' ? Number(v) : v
+                onChange(next)
+              }}
+            />
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 function Chips<T extends string | number | null>({ label, hint, value, options, onPick, disabled, none }: { label: string; hint?: string; value: T | T[]; options: { v: T; label: string }[]; onPick: (v: T) => void; disabled?: boolean; none?: T }) {
   const on = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v)
   return (
@@ -87,7 +150,7 @@ const L = {
     aimOpts: { fast: '빨리 졸업', gpa: 'GPA 관리', transfer: '편입', career: '취업·인턴' } as Record<Aim, string>,
     more: '추가 메모',
     morePh: '예: Spring 2027 등록: MATH 203, CDS 302 / 수학 부담 적게',
-    advise: 'AI 상담 받기',
+    advise: 'AI 전략 문서 받기',
     profile: '프로필 확인',
     credits: '취득',
     inprog: '수강 중',
@@ -100,7 +163,7 @@ const L = {
     sampleCond: '예시 학생 조건',
     change: '바꾸기',
     adv: '조건·메모 바꾸기',
-    aiFold: 'AI 상담 (선택)',
+    aiFold: 'AI 전략 문서 (선택) · 나에 대해 7가지',
   },
   en: {
     answer: 'Projected graduation',
@@ -140,7 +203,7 @@ const L = {
     aimOpts: { fast: 'Graduate sooner', gpa: 'Raise GPA', transfer: 'Transfer', career: 'Jobs/intern' } as Record<Aim, string>,
     more: 'Extra notes',
     morePh: 'e.g. Registered Spring 2027: MATH 203, CDS 302 / keep math load light',
-    advise: 'Get AI advice',
+    advise: 'Get my AI strategy',
     profile: 'Check profile',
     credits: 'Earned',
     inprog: 'In progress',
@@ -153,7 +216,7 @@ const L = {
     sampleCond: 'Sample student',
     change: 'Change',
     adv: 'Change conditions & notes',
-    aiFold: 'AI advice (optional)',
+    aiFold: 'AI strategy document (optional) · 7 questions about you',
   },
 }
 
@@ -170,6 +233,13 @@ export function GoalStep() {
     s.setGoalExtra(v)
   }
   const running = s.busy?.kind === 'analyze'
+  const touchedLife = useRef(false)
+  // what the record already says (GPA -> scholarship goal) is pre-picked once; the student can change or clear it
+  useEffect(() => {
+    if (!profile || q.life) return
+    const st0 = computeStanding(profile.attempts)
+    s.setQuick({ ...q, life: prefillLife({ gpa: st0.gpa, mkStudent: /korea/i.test(profile.student.campus ?? '') }) })
+  }, [profile, q, s])
   const elapsed = useElapsed(running ? s.busy?.startedAt : undefined)
   const set = (patch: Partial<QuickAnswers>): void => {
     touched.current = true
@@ -395,8 +465,12 @@ export function GoalStep() {
 
             <details className="g2-ai">
             <summary>{l.aiFold}</summary>
+            <LifeQuestions life={q.life ?? {}} onChange={(life) => {
+                touchedLife.current = true
+                set({ life })
+              }} disabled={running} ko={ko} prefilled={!touchedLife.current && q.life?.gpaGoal !== undefined} />
             <PrivacyNotice profile={s.profile} goal={s.goalFor(extra)} lang={s.lang} />
-            <ConsentPrompt lang={s.lang} disabled={running} onContinue={() => void s.runAdvise(extra)} />
+            <ConsentPrompt lang={s.lang} disabled={running} onContinue={() => void s.runStrategy(extra)} />
 
             <div id="ai-consent">
               <SendConsent lang={s.lang} disabled={running} />
@@ -404,7 +478,7 @@ export function GoalStep() {
             {!running ? (
               <div className="row-actions">
                 {!sendOk ? <span className="muted small">{l.needConsent.replace(' ↓', '')}</span> : null}
-                <button type="button" className="btn lg" disabled={!sendOk} onClick={() => void s.runAdvise(extra)}>
+                <button type="button" className="btn lg" disabled={!sendOk} onClick={() => void s.runStrategy(extra)}>
                   {l.advise}
                 </button>
               </div>
