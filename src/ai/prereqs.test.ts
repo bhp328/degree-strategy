@@ -13,7 +13,7 @@ describe('ENGH 302 literature prerequisite', () => {
     const e = prereqMapFor('cds-bs').map['ENGH 302']
     expect(e).toBeDefined()
     expect(JSON.stringify(e)).toContain('KORE 311')
-    expect(prereqText(e!, true)).toMatch(/등 \d+과목 중 하나/)
+    expect(prereqText(e!, true)).toMatch(/ENGH 201 · ENGH 202 등 \d+과목 중 하나/)
   })
   it('every plan puts a literature course before ENGH 302 without pulling in an extra one', () => {
     const profile = buildProfile({ transcriptText: SAMPLE_TRANSCRIPT, auditText: SAMPLE_AUDIT })

@@ -2,7 +2,10 @@ import type { PrereqExpr, PrereqMap } from '../lib/engine.ts'
 import core from '../knowledge/masonCore.json' with { type: 'json' }
 
 /** "an approved literature course" (ENGH 302): any course on the official Mason Core Literature list. */
-const LITERATURE: string[] = (core.courses as string[][]).filter((c) => c[3] === 'ULIT').map((c) => c[0]!)
+const LITERATURE: string[] = (core.courses as string[][])
+  .filter((c) => c[3] === 'ULIT')
+  .map((c) => c[0]!)
+  .sort((a, b) => Number(!a.startsWith('ENGH ')) - Number(!b.startsWith('ENGH ')) || a.localeCompare(b)) // English courses first (shown as examples)
 
 /** One entry of `prereqChains` in src/knowledge/programs.json. */
 export interface RawChain {
