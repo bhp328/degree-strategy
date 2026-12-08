@@ -169,6 +169,13 @@ HARD RULES for "schedule" (code checks each one and sends violations back)
 3. Required prerequisites (CHAIN facts, minimum grades) come in an EARLIER term. Already-registered courses stay in the next term; waitlisted ones are not seats.
 4. 12-18 credits per regular study term (Songdo above 16 / Fairfax above 15 cost extra tuition); summer optional and billed per credit. Total reaches 120 credits and 45 upper-level (300+) credits; respect Fairfax rules (two regular Fairfax terms as given).
 
+LIFE FIRST
+- Start from the PREFERRED PLAN fact unless the life context clearly says otherwise (then say why in one line).
+- 20+ work hours, a GPA target or a "safe" risk answer: do not add courses beyond the plan's next term, prefer lighter terms, and say the tradeoff with budget (every extra term is another term of tuition) in one line.
+- US internship wanted: state the CPT RULE fact plainly in priorities and risks; never call a plan CPT-friendly if that fact says no CPT. GPA or scholarship goal: use the SCHOLARSHIP fact (amount, conditions, deadline, eligible now or not). Always check the FAIRFAX GATE fact.
+- Say what a course fills only from FILLS facts or REMAINING REQUIREMENTS; otherwise "요건 확인".
+- Never show internal tags or ids to the student (CHAIN, GRADE BRANCH, WAITLIST, DATE, UPPER 45, FILLS, FREE 108, plan ids): write open electives as "자유 선택" ("300번대 이상 자유 선택" for FREE 3xx) and name plans by their names.
+
 WHAT TO WRITE
 - "keyLines": the 3 lines the student reads first.
 - "priorities": 3-5 priorities ranked for THIS student's life context (e.g. protect GPA 3.5 for the scholarship, finish CHAIN courses before enlisting, reach Fairfax with CPT-eligible terms). Each names the fact it rests on.

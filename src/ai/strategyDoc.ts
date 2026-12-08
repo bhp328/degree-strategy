@@ -242,7 +242,36 @@ export async function runStrategyDoc(profile: AcademicProfile, goal: string, tra
       repaired = true
     }
   }
-  return { ok: true, doc, check, repaired, provider: meta.provider, model: meta.model }
+  return { ok: true, doc: cleanDoc(doc, lang), check, repaired, provider: meta.provider, model: meta.model }
+}
+
+const TAGS = /\b(?:GRADE BRANCH NOTE|GRADE BRANCH|CHAIN|WAITLIST|UPPER 45|FILLS|CPT RULE|FAIRFAX GATE|PREFERRED PLAN|DATE)\b:?\s*/g
+
+/** Prose the student reads, without the internal fact tags or slot codes (course codes in the schedule stay). */
+export function cleanText(x: string, lang: 'ko' | 'en'): string {
+  return x
+    .replace(TAGS, '')
+    .replace(/\bFREE ([1-4])\d\d\b/g, (_, d: string) => (Number(d) >= 3 ? (lang === 'ko' ? '300번대 이상 자유 선택' : 'upper-level free elective') : lang === 'ko' ? '자유 선택' : 'free elective'))
+    .replace(/\(\s*\)/g, '')
+    .replace(/ {2,}/g, ' ')
+    .trim()
+}
+
+export function cleanDoc(d: StrategyDoc, lang: 'ko' | 'en'): StrategyDoc {
+  const t = (x: string) => cleanText(x, lang)
+  return {
+    ...d,
+    keyLines: d.keyLines.map(t),
+    understanding: t(d.understanding),
+    priorities: d.priorities.map((p) => ({ title: t(p.title), why: t(p.why) })),
+    nextTerm: { ...d.nextTerm, courses: d.nextTerm.courses.map((c) => ({ code: c.code, why: t(c.why) })), alternatives: d.nextTerm.alternatives.map((a) => ({ when: t(a.when), action: t(a.action) })) },
+    branches: d.branches.map((a) => ({ when: t(a.when), action: t(a.action) })),
+    schedule: d.schedule.map((m) => (m.note ? { ...m, note: t(m.note) } : m)),
+    calendar: d.calendar.map((c) => ({ date: c.date, what: t(c.what) })),
+    risks: d.risks.map((r) => ({ title: t(r.title), detail: t(r.detail) })),
+    advisorQuestions: d.advisorQuestions.map(t),
+    ...(d.changes ? { changes: d.changes.map(t) } : {}),
+  }
 }
 
 /** A previous document cut to the request limits (follow-up / repair rounds). */

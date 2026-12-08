@@ -6,7 +6,7 @@ import { buildStrategyMessages } from './prompt'
 import { lifeLines, prefillLife } from './life'
 import type { Strategy, StrategyDoc, StrategyRequest } from './schema'
 import { StrategyRequestSchema } from './schema'
-import { runStrategyDoc, trimDoc, verifyDoc, type DocTransport } from './strategyDoc'
+import { cleanText, runStrategyDoc, trimDoc, verifyDoc, type DocTransport } from './strategyDoc'
 
 const profile = buildProfile({ transcriptText: SAMPLE_TRANSCRIPT, auditText: SAMPLE_AUDIT })
 // synthetic goal (no real registration): military from Fall 2027, last two terms at Fairfax
@@ -100,5 +100,12 @@ describe('life context', () => {
     expect(lifeLines({ gpaGoal: 'scholarship', workHours: 20 })).toEqual(["GPA: must stay at 3.5+ (Dean's Merit scholarship)", 'Weekly work/business hours: about 20'])
     expect(lifeLines(undefined)).toEqual([])
     expect(prefillLife({ gpa: 3.73, mkStudent: true })).toEqual({ gpaGoal: 'scholarship' })
+  })
+})
+
+describe('cleanText', () => {
+  it('drops internal fact tags and slot codes from prose', () => {
+    expect(cleanText('CHAIN CDS 403 needs CDS 230; take FREE 108 and FREE 310 (GRADE BRANCH MATH 114)', 'ko')).toBe('CDS 403 needs CDS 230; take 자유 선택 and 300번대 이상 자유 선택 (MATH 114)')
+    expect(cleanText('WAITLIST 순서대로 CLIM 101', 'ko')).toBe('순서대로 CLIM 101')
   })
 })

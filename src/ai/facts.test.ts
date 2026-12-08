@@ -29,6 +29,15 @@ describe('adviceFacts', () => {
     const first = facts.find((x) => x.startsWith('CHAIN '))!.match(/, (.+?)\) <-/)![1]
     for (const c of chains) expect(c).not.toContain(`, ${first})`)
   })
+  it('adds the Fairfax gate, CPT rule, scholarship and what each course fills', () => {
+    const f = adviceFacts(profile, goal, { lang: 'ko', plan: 'standard', life: { usIntern: 'yes' } }, '2026-12-08').join('\n')
+    expect(f).toMatch(/^PREFERRED PLAN .*"표준 속도"/m)
+    expect(f).toMatch(/^FAIRFAX GATE .*semesters 1-5/m)
+    expect(f).toMatch(/^CPT RULE .*2 regular Fairfax terms.*no CPT during study/m)
+    expect(f).toMatch(/^SCHOLARSHIP Dean's Merit .*2026-12-13/m)
+    expect(f).toMatch(/^FILLS .*CDS 230=Core Required Courses/m)
+    expect(adviceFacts(profile, goal, { lang: 'ko' }, '2026-12-08').some((x) => x.startsWith('CPT RULE'))).toBe(false)
+  })
   it('fits the advise request and appears in the prompt', () => {
     const req = buildAnalyzeRequest(profile, goal, { asOf: '2026-12-08', lang: 'ko' })
     const body = { goal: req.goal, lang: req.lang, context: req.context, candidates: [{ id: 'standard', name: '표준 속도', graduationTerm: 'Spring 2031', terms: 6, summers: 0, maxLoad: 16, openCredits: 0, semesters: [] }], facts }
