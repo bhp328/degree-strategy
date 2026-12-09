@@ -3,7 +3,7 @@
  * from the Mason Korea three-year calendar and policy facts (src/knowledge/policies.json).
  * Code computes every date; nothing here is guessed by AI.
  */
-import cal from '../knowledge/mkCalendar.json'
+import cal from '../knowledge/mkCalendar.json' with { type: 'json' }
 import { parseTerm } from '../lib/terms.ts'
 
 type Lang = 'ko' | 'en'

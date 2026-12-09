@@ -35,3 +35,6 @@ private/
 
 # AI eval outputs (synthetic cases only, but keep them out of Git)
 eval/out/
+
+# Multi-agent isolated git worktrees
+.worktrees/

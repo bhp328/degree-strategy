@@ -71,5 +71,39 @@
   "ai": { "binding": "AI" },
 
   // Do not keep invocation logs; the Worker itself never logs request content.
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+
+  // Option A staging environment: isolated Worker (`degree-strategy-staging`) with Cloudflare's official
+  // Always-Pass dummy Turnstile keys (`scripts/deploy-staging.sh --go`), keeping production protected.
+  "env": {
+    "staging": {
+      "name": "degree-strategy-staging",
+      "vars": {
+        "PROVIDER_ORDER": "patriotai,gemini,groq,openrouter",
+        "PATRIOTAI_MODEL": "gpt-5.4,claude-sonnet-4-6",
+        "PATRIOTAI_TIMEOUT_MS": "60000",
+        "OPENROUTER_MODEL": "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free",
+        "TURNSTILE_REQUIRED": "1",
+        "GEMINI_TIER": "free",
+        "GEMINI_MODEL": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
+        "GEMINI_THINKING_LEVEL": "low",
+        "GROQ_MODEL": "openai/gpt-oss-120b",
+        "WORKERS_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+        "MAX_OUTPUT_TOKENS": "7000",
+        "DAILY_CALL_CAP": "400",
+        "RATE_LIMIT_PER_MIN": "10",
+        "USER_DAILY_UNITS": "32",
+        "CASE_RETENTION_DAYS": "365",
+        "STORE_DAILY_CAP": "500"
+      },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+      ],
+      "durable_objects": { "bindings": [{ "name": "DAILY_CAP", "class_name": "DailyCap" }] },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "degree-strategy", "database_id": "30ae2ce0-7955-47dd-8b37-1ca0a7ccce53", "migrations_dir": "migrations" }
+      ],
+      "ai": { "binding": "AI" }
+    }
+  }
 }

@@ -1,4 +1,14 @@
-# 다음 행동 (2026-12-09, Worker 기동 버그 수정 · UI/모바일 마감 · 전 기능 E2E 검증 완료 · 재배포 전)
+# 현재 상태 & 다음 행동 (2026-12-09, v3 · Worktree 체계·스테이징·eval:v3 정리 중)
+
+- **다음 행동 1개**: 아래 3건에 대한 사용자 승인 후 실행 — ① private GitHub 저장소 연결·`git push` 백업, ② `scripts/deploy-staging.sh --go`(더미 Turnstile 스테이징), ③ `scripts/deploy-beta.sh --go`(운영 재배포 후 Brave·휴대폰 확인).
+- **상태**: 브랜치 `rebuild` (`HEAD`), 미배포·원격 백업 없음(`git remote` 미설정). 루트 `rebuild`·`PROGRESS.md`는 Antigravity(Neon) 단독 관리, Claude Code는 `.worktrees/claude`, Codex는 `.worktrees/codex` 사용.
+- **최근 검증 (2026-12-09)**: `worker/index.ts` `STRATEGY_BODY_BYTES` export 버그 수정(`69ceea2`), 테스트 47파일 `411/411`, `tsc -b`, `oxlint`, `vite build`, 데스크톱·390px E2E + 로컬 PatriotAI(`/api/strategy`) 동작 확인 완료.
+
+---
+
+## 지난 기록
+
+### 2026-12-09, Worker 기동 버그 수정 · UI/모바일 마감 · 전 기능 E2E 검증 완료 · 재배포 전
 
 - **다음 행동 1개**: 사용자가 재배포(`scripts/deploy-beta.sh --go`) 승인 → 실제 운영 배포본에서 Brave·휴대폰 Turnstile 및 PatriotAI 최종 확인.
 - **상태**: 브랜치 `rebuild`, 미배포·미푸시. 미커밋은 사용자의 `docs/DIRECTIVES.md`만. 로컬 서버(`vite :5183` + `wrangler dev :8787`) 실행 중.

@@ -1,15 +1,21 @@
 #!/bin/bash
 # Beta deploy for Degree Strategy (docs/DEPLOY.md). Free plan only; never enables paid features.
 #
-#   scripts/deploy-beta.sh          check only: login, existing resources, keys present (changes nothing)
-#   scripts/deploy-beta.sh --go     create D1 + Turnstile widget if missing, build, deploy, set secrets, health check
+#   scripts/deploy-beta.sh                    check only: login, existing resources, keys present (changes nothing)
+#   scripts/deploy-beta.sh --go               create D1 + Turnstile widget if missing, build, deploy, set secrets, health check
+#   scripts/deploy-beta.sh --go --rotate-turnstile  also rotate existing Turnstile widget secret immediately
 #
 # Secrets come from api.dev.vars and the Turnstile API and go straight into `wrangler secret put` through stdin.
 # Nothing secret is printed or written to disk (the Turnstile secret lives only in a shell variable).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GO=0; [ "${1:-}" = "--go" ] && GO=1
+GO=0
+ROTATE=0
+for arg in "$@"; do
+  [ "$arg" = "--go" ] && GO=1
+  [ "$arg" = "--rotate-turnstile" ] && ROTATE=1
+done
 NAME=degree-strategy
 VARS=api.dev.vars
 CFG="$HOME/Library/Preferences/.wrangler/config/default.toml"
@@ -60,10 +66,12 @@ if [ -z "$WID" ]; then
   OUT=$(api -X POST "https://api.cloudflare.com/client/v4/accounts/$ACC/challenges/widgets" --data "{\"name\":\"$NAME beta\",\"domains\":[\"$HOST\"],\"mode\":\"managed\"}")
   WID=$(printf '%s' "$OUT" | js 'console.log(j.result?.sitekey??"")')
   TS_SECRET=$(printf '%s' "$OUT" | js 'console.log(j.result?.secret??"")')
-else
+elif [ $ROTATE -eq 1 ]; then
   TS_SECRET=$(api -X POST "https://api.cloudflare.com/client/v4/accounts/$ACC/challenges/widgets/$WID/rotate_secret" --data '{"invalidate_immediately":true}' | js 'console.log(j.result?.secret??"")')
+else
+  echo "  reusing existing widget & secret (pass --rotate-turnstile to rotate)"
 fi
-[ -n "$WID" ] && [ -n "$TS_SECRET" ] || { echo "Turnstile widget failed"; exit 1; }
+[ -n "$WID" ] || { echo "Turnstile widget failed"; exit 1; }
 echo "  widget ready (site key is public: $WID)"
 
 say "6. Build and deploy"
@@ -76,8 +84,10 @@ for k in PATRIOTAI_ENDPOINT PATRIOTAI_API_KEY GEMINI_API_KEY GROQ_API_KEY OPENRO
   if [ -n "$v" ]; then printf '%s' "$v" | W secret put "$k" >/dev/null; echo "  $k set"; fi
 done
 v=""
-printf '%s' "$TS_SECRET" | W secret put TURNSTILE_SECRET >/dev/null && echo "  TURNSTILE_SECRET set"
-TS_SECRET=""
+if [ -n "$TS_SECRET" ]; then
+  printf '%s' "$TS_SECRET" | W secret put TURNSTILE_SECRET >/dev/null && echo "  TURNSTILE_SECRET set"
+  TS_SECRET=""
+fi
 
 say "8. Health"
 sleep 5

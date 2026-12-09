@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:all": "bash scripts/dev-all.sh",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
@@ -12,6 +13,7 @@
     "test": "vitest run",
     "check:real": "node scripts/check-real.mts",
     "eval": "node scripts/eval-ai.mts",
+    "eval:v3": "node scripts/run-eval-v3.mjs",
     "export:cases": "node scripts/export-cases.mts",
     "dev:worker": "wrangler dev",
     "check:browser": "node scripts/check-browser.mjs"

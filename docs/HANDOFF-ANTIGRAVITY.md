@@ -1,3 +1,5 @@
+> **[아카이브 · 2026-12-09]** 이 문서는 2026-12-07 인계 시점 기록입니다. 현재 유효한 3-에이전트(Neon 총지휘·Claude Code·Codex) 규약은 루트 [AGENTS.md](file:///Users/byeonghun/Projects/degree-strategy/AGENTS.md)를 따릅니다.
+
 # Claude → Antigravity 인계 계획 (2026-12-07, 아직 실행 안 함)
 
 Claude 토큰이 바닥날 때만 실행한다. 그 전엔 이 파일만 둔다.
