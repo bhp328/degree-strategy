@@ -1,8 +1,9 @@
-# 현재 상태 & 다음 행동 (2026-12-09, v3 · Worktree 체계·스테이징·eval:v3 정리 중)
+# 현재 상태 & 다음 행동 (2026-12-09, GitHub Private 백업 · 스테이징 · 운영 v3 재배포 완료)
 
-- **다음 행동 1개**: 아래 3건에 대한 사용자 승인 후 실행 — ① private GitHub 저장소 연결·`git push` 백업, ② `scripts/deploy-staging.sh --go`(더미 Turnstile 스테이징), ③ `scripts/deploy-beta.sh --go`(운영 재배포 후 Brave·휴대폰 확인).
-- **상태**: 브랜치 `rebuild` (`HEAD`), 미배포·원격 백업 없음(`git remote` 미설정). 루트 `rebuild`·`PROGRESS.md`는 Antigravity(Neon) 단독 관리, Claude Code는 `.worktrees/claude`, Codex는 `.worktrees/codex` 사용.
-- **최근 검증 (2026-12-09)**: `worker/index.ts` `STRATEGY_BODY_BYTES` export 버그 수정(`69ceea2`), 테스트 47파일 `411/411`, `tsc -b`, `oxlint`, `vite build`, 데스크톱·390px E2E + 로컬 PatriotAI(`/api/strategy`) 동작 확인 완료.
+- **다음 행동 1개**: 사용자가 Brave/휴대폰에서 운영(`https://degree-strategy.reclaim-evidence.workers.dev`) `예시로 30초 체험` → `AI 전략 문서 받기` 1회 확인 + [GPT-TEST-BRIEF.md](file:///Users/byeonghun/Projects/degree-strategy/docs/GPT-TEST-BRIEF.md) Q3·Q4 채워 GPT에 붙여넣기.
+- **상태**: 브랜치 `rebuild`, Private GitHub 백업 완료(`https://github.com/bhp328/degree-strategy`), 스테이징 배포 완료(`https://degree-strategy-staging.reclaim-evidence.workers.dev`, 더미 Turnstile), 운영 베타 배포 완료(`https://degree-strategy.reclaim-evidence.workers.dev`, `openChain: ['patriotai']`, Turnstile ON, `storage: true`). 루트 `rebuild`·`PROGRESS.md`는 Antigravity(Neon) 단독 관리, Claude Code는 `.worktrees/claude`, Codex는 `.worktrees/codex` 사용.
+- **최근 검증 (2026-12-09)**: 테스트 47파일 `411/411`, `tsc -b`, `oxlint`, `vite build`, `npm run eval:v3`(PatriotAI `gpt-5.4` 2사례 검증 오류 `0건`), 데스크톱·390px E2E 확인 완료.
+- **다음 개발 후보 (Worktree 배정 대기)**: Global Gateway 요건 처리, 이유 없는 300번대 선택 과목 설명, CPT 불가 시 OPT·3번째 Fairfax 학기 비교, 입대 시기 점검.
 
 ---
 

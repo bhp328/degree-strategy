@@ -5,9 +5,9 @@
 ---
 
 ## 1. 기본 정보 (웹사이트 · 저장소 · 기술 스택)
-- **운영 베타 URL**: `https://degree-strategy.reclaim-evidence.workers.dev` (Turnstile 봇 검증 상시 적용; 최근 `rebuild` 커밋 반영 전)
-- **스테이징 URL (준비됨, 승인 후 배포)**: `https://degree-strategy-staging.reclaim-evidence.workers.dev` (Cloudflare 공식 Always-Pass 더미 Turnstile 적용 예정)
-- **GitHub 저장소**: 아직 원격(`git remote`) 미연결 (로컬 `rebuild` 브랜치; Private 백업 예정)
+- **운영 베타 URL**: `https://degree-strategy.reclaim-evidence.workers.dev` (최신 v3 배포 완료, Turnstile 봇 검증 상시 ON)
+- **스테이징 URL**: `https://degree-strategy-staging.reclaim-evidence.workers.dev` (최신 v3 배포 완료, Cloudflare 공식 Always-Pass 더미 Turnstile)
+- **GitHub 저장소**: `https://github.com/bhp328/degree-strategy` (Private)
 - **프로젝트 구조 & 스택**:
   - 프론트엔드: React 19 + TypeScript + Vite (`src/app/`, `src/lib/` 브라우저 내 PDF 파싱 `pdfjs-dist`, `src/plan/` 결정론적 학기 스케줄러·학비 밴드·Plan B)
   - 백엔드/보안: Cloudflare Workers + D1 + Durable Object (`worker/index.ts`, `guard.ts`, `providers.ts`, `storage.ts`)
