@@ -279,16 +279,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const snapshot = (): Saved => ({ v: 1, lang, stage, profile: profile ? stripPii(profile) : null, isSample, goal, strategies, selectedId, analysis, provider, history: history.slice(-30), lastChange, constraints, militaryTerms, quick, goalExtra, doc })
 
-  // persistence: everything stays in this browser
+  // persistence: everything stays in this browser; flush on pagehide so instant reloads never drop edits
   useEffect(() => {
-    const id = setTimeout(() => {
+    const flush = (): void => {
       try {
         localStorage.setItem(KEY, JSON.stringify(snapshot()))
       } catch {
         /* storage full or blocked: the app keeps working in memory */
       }
-    }, 250)
-    return () => clearTimeout(id)
+    }
+    const id = setTimeout(flush, 60)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      clearTimeout(id)
+      window.removeEventListener('pagehide', flush)
+    }
   }, [lang, stage, profile, isSample, goal, strategies, selectedId, analysis, provider, history, lastChange, constraints, militaryTerms, quick, goalExtra, doc])
 
   /* ---------- derived ---------- */

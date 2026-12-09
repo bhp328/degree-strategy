@@ -1,3 +1,13 @@
+# 다음 행동 (2026-12-09, Worker 기동 버그 수정 · UI/모바일 마감 · 전 기능 E2E 검증 완료 · 재배포 전)
+
+- **다음 행동 1개**: 사용자가 재배포(`scripts/deploy-beta.sh --go`) 승인 → 실제 운영 배포본에서 Brave·휴대폰 Turnstile 및 PatriotAI 최종 확인.
+- **상태**: 브랜치 `rebuild`, 미배포·미푸시. 미커밋은 사용자의 `docs/DIRECTIVES.md`만. 로컬 서버(`vite :5183` + `wrangler dev :8787`) 실행 중.
+- **이번 수정**:
+  1. `worker/index.ts:60` `export const STRATEGY_BODY_BYTES` → 비함수 top-level export로 `wrangler dev`(workerd) 기동 실패하던 버그 수정 (`const`로 변경 → `/api/health` 및 로컬 PatriotAI 전략 문서 생성·후속 질문 200 OK 확인).
+  2. `src/app/styles.css`: `.doc-badge.warn` 미정의 `--text-1` → `--text`, `.doc-ask input` 높이/테두리 통일(`--h-md`, `--border-strong`), 모바일(`<=760px`) `.side` 하단 여백 확보(`padding-bottom: max(var(--dock-h), 72px)+...`)로 플로팅 AI 버튼이 인쇄 버튼과 겹치던 현상 해소.
+  3. `src/app/store.tsx`: `localStorage` 저장 디바운스 `250ms` → `60ms` + `pagehide` 즉시 flush(언어 전환·수정 직후 새로고침 유지).
+- **검증**: `npm test` 47파일 411/411 통과, `tsc -b`, `oxlint`, `vite build` 통과. 브라우저 E2E(1440px·390px, KO·EN, 수동/예시/조건·7문항/후보교체/카드수정·추가·Undo/로컬 AI `/api/strategy` 생성·후속질문/인쇄 시트/초기화) 콘솔 오류 0건, 가로 넘침 0px.
+
 # 다음 행동 (2026-12-08, AI 전략 문서(v3) · 블라인드 재평가 2차 3/3 승 · 재배포 전)
 
 - **다음 행동 1개**: 사용자가 재배포(`scripts/deploy-beta.sh --go`) 승인 → 실제 운영 모델(PatriotAI GPT-5.4)로 "AI 전략 문서 받기"를 사용자 Brave·휴대폰에서 확인(Turnstile).

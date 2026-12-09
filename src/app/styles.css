@@ -3113,7 +3113,7 @@ dialog.policy::backdrop {
     height: auto;
     border-right: 0;
     border-top: 1px solid var(--border);
-    padding: var(--sp-3) var(--sp-4);
+    padding: var(--sp-4) var(--sp-4) calc(max(var(--dock-h), 72px) + var(--sp-4) + env(safe-area-inset-bottom, 0px));
     gap: var(--sp-2);
   }
 
@@ -3139,7 +3139,7 @@ dialog.policy::backdrop {
   }
 
   .main {
-    padding: var(--sp-4) var(--sp-4) calc(var(--dock-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px));
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
   }
 
   .cmp,
@@ -3652,7 +3652,7 @@ dialog.policy::backdrop {
   border-color: currentColor;
 }
 .doc-badge.warn {
-  color: var(--text-1);
+  color: var(--text);
   background: var(--bg-sub);
 }
 .doc-issues,
@@ -3680,9 +3680,10 @@ dialog.policy::backdrop {
 .doc-ask input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  height: var(--h-md);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
   font: inherit;
   font-size: var(--t-sm);
 }

@@ -57,7 +57,7 @@ function fail(status: number, error: string, message: string, extra: Partial<Api
 }
 
 /** Request body limit for /api/strategy (context + facts + reference plans + the previous document). */
-export const STRATEGY_BODY_BYTES = 64 * 1024
+const STRATEGY_BODY_BYTES = 64 * 1024
 
 /** The strategy document is long (full schedule, branches, calendar): at least 12k output tokens, at most 16k. */
 function docOutputTokens(env: Env): number {
